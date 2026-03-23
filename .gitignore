@@ -3,3 +3,18 @@
 CLAUDE.md
 test.php
 wp-config.php
+
+# 테마 및 플러그인
+wp-content/themes/
+wp-content/plugins/
+
+# 업로드 파일
+wp-content/uploads/
+
+# 캐시
+wp-content/cache/
+wp-content/advanced-cache.php
+wp-content/wp-cache-config.php
+
+# Wordfence 로그
+wp-content/wflogs/
