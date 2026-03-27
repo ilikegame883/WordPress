@@ -47,6 +47,17 @@ class ThisGun_Custom_Auth {
 
         // Handle password reset link from email
         add_action('init', [$this, 'handle_password_reset_link']);
+
+        // 한글 사용자명 허용
+        add_filter('sanitize_user', [$this, 'allow_korean_username'], 10, 3);
+    }
+
+    public function allow_korean_username($username, $raw_username, $strict) {
+        if ($strict) {
+            // 영문, 숫자, 한글만 허용
+            $username = preg_replace('/[^a-zA-Z0-9\x{AC00}-\x{D7A3}]/u', '', $raw_username);
+        }
+        return $username;
     }
 
     // ─────────────────────────────────────────────────
@@ -762,8 +773,12 @@ function tgCheckPwStrength(val) {
         $login_url = home_url('/login/');
         $terms_url = home_url('/이용약관/');
         $privacy_url = home_url('/개인정보처리방침/');
+        $captcha_enabled = defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY;
 
         ob_start();
+        if ($captcha_enabled) {
+            echo '<script src="https://www.google.com/recaptcha/api.js" async defer></script>';
+        }
         echo $this->get_auth_styles();
         ?>
 <div class="tg-auth-wrap">
@@ -829,6 +844,14 @@ function tgCheckPwStrength(val) {
             <input type="checkbox" id="tg-reg-privacy" required>
             <label for="tg-reg-privacy"><a href="<?php echo esc_url($privacy_url); ?>" target="_blank">개인정보처리방침</a>에 동의합니다 (필수)</label>
         </div>
+
+        <?php if ( defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY ) : ?>
+        <div class="tg-form-group tg-captcha-group">
+            <label>보안 인증</label>
+            <div class="g-recaptcha" id="tg-recaptcha" data-sitekey="<?php echo esc_attr(THISGUN_RECAPTCHA_SITE_KEY); ?>"></div>
+            <div class="tg-field-msg" id="tg-captcha-msg"></div>
+        </div>
+        <?php endif; ?>
 
         <button type="submit" class="tg-submit-btn" id="tg-reg-submit">회원가입</button>
     </form>
@@ -970,6 +993,18 @@ function tgCheckPwStrength(val) {
             return;
         }
 
+        // reCAPTCHA 검증
+        var captchaResponse = "";
+        <?php if ($captcha_enabled) : ?>
+        if (typeof grecaptcha !== "undefined") {
+            captchaResponse = grecaptcha.getResponse();
+            if (!captchaResponse) {
+                tgShowAlert("tg-reg-alert", "error", "보안 인증(reCAPTCHA)을 완료해주세요.");
+                return;
+            }
+        }
+        <?php endif; ?>
+
         var btn = document.getElementById("tg-reg-submit");
         var origText = btn.textContent;
         btn.disabled = true;
@@ -983,6 +1018,7 @@ function tgCheckPwStrength(val) {
         fd.append("password", password);
         fd.append("password2", password2);
         fd.append("nickname", nickname);
+        if (captchaResponse) fd.append("g-recaptcha-response", captchaResponse);
 
         fetch(tgAjaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
         .then(function(r){ return r.json(); })
@@ -996,12 +1032,14 @@ function tgCheckPwStrength(val) {
                 tgShowAlert("tg-reg-alert", "error", data.data.message);
                 btn.disabled = false;
                 btn.textContent = origText;
+                if (typeof grecaptcha !== "undefined") grecaptcha.reset();
             }
         })
         .catch(function(){
             tgShowAlert("tg-reg-alert", "error", "네트워크 오류가 발생했습니다. 다시 시도해주세요.");
             btn.disabled = false;
             btn.textContent = origText;
+            if (typeof grecaptcha !== "undefined") grecaptcha.reset();
         });
     });
 })();
@@ -1583,16 +1621,38 @@ function tgCheckPwStrength(val) {
             wp_send_json_error(['message' => '너무 많은 가입 시도가 감지되었습니다. 1시간 후에 다시 시도해주세요.']);
         }
 
-        $username = sanitize_user($_POST['username'] ?? '');
+        // reCAPTCHA 서버 검증
+        if ( defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY
+          && defined('THISGUN_RECAPTCHA_SECRET_KEY') && THISGUN_RECAPTCHA_SECRET_KEY ) {
+            $recaptcha_response = $_POST['g-recaptcha-response'] ?? '';
+            if (empty($recaptcha_response)) {
+                wp_send_json_error(['message' => '보안 인증(reCAPTCHA)을 완료해주세요.']);
+            }
+            $verify = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
+                'body' => [
+                    'secret'   => THISGUN_RECAPTCHA_SECRET_KEY,
+                    'response' => $recaptcha_response,
+                    'remoteip' => $ip,
+                ],
+            ]);
+            $verify_body = json_decode(wp_remote_retrieve_body($verify), true);
+            if (empty($verify_body['success'])) {
+                wp_send_json_error(['message' => '보안 인증에 실패했습니다. 다시 시도해주세요.']);
+            }
+        }
+
+        $raw_username = trim($_POST['username'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';
         $password2 = $_POST['password2'] ?? '';
         $nickname = sanitize_text_field($_POST['nickname'] ?? '');
 
         // Validate username: 3-20 chars, alphanumeric + Korean
-        if (!preg_match('/^[a-zA-Z0-9\x{AC00}-\x{D7A3}]{3,20}$/u', $username)) {
+        if (!preg_match('/^[a-zA-Z0-9\x{AC00}-\x{D7A3}]{3,20}$/u', $raw_username)) {
             wp_send_json_error(['message' => '사용자명은 3~20자의 영문, 한글, 숫자만 사용할 수 있습니다.']);
         }
+        // sanitize_user는 한글을 제거하므로, 검증 통과 후 직접 사용
+        $username = $raw_username;
 
         // Validate email
         if (!is_email($email)) {
