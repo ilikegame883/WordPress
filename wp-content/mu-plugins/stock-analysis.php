@@ -1,0 +1,2939 @@
+<?php
+/**
+ * Plugin Name: Thisgun Stock Technical Analysis (주식 기술적 분석)
+ * Description: 주식 기술적 분석 대시보드 - 캔들스틱 차트, 이동평균선, RSI, 볼린저 밴드 (shortcode: [thisgun_stock_analysis])
+ * Author: ThisGun
+ * Version: 1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/* ──────────────────────────────────────────────
+ *  1. Constants & Helpers
+ * ────────────────────────────────────────────── */
+
+define( 'THISGUN_SA_API_URL', 'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo' );
+define( 'THISGUN_SA_RATE_LIMIT', 20 );
+
+function thisgun_sa_check_rate_limit() {
+    $ip  = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
+    $key = 'thisgun_sa_rl_' . md5( $ip );
+    $data = get_transient( $key );
+
+    if ( false === $data ) {
+        set_transient( $key, array( 'count' => 1, 'start' => time() ), HOUR_IN_SECONDS );
+        return true;
+    }
+    if ( $data['count'] >= THISGUN_SA_RATE_LIMIT ) {
+        return false;
+    }
+    $data['count']++;
+    set_transient( $key, $data, HOUR_IN_SECONDS );
+    return true;
+}
+
+function thisgun_sa_fmt_price( $val ) {
+    $val = trim( (string) $val );
+    return is_numeric( $val ) ? number_format( (int) $val ) : $val;
+}
+
+function thisgun_sa_fmt_change( $val ) {
+    $num = (int) $val;
+    if ( $num > 0 ) return '▲ ' . number_format( $num );
+    if ( $num < 0 ) return '▼ ' . number_format( abs( $num ) );
+    return '0';
+}
+
+function thisgun_sa_fmt_pct( $val ) {
+    $num  = (float) $val;
+    $sign = $num > 0 ? '+' : '';
+    return $sign . number_format( $num, 2 ) . '%';
+}
+
+function thisgun_sa_fmt_volume( $val ) {
+    $num = (float) $val;
+    if ( $num >= 100000000 ) {
+        return number_format( $num / 100000000, 1 ) . '억';
+    } elseif ( $num >= 10000 ) {
+        return number_format( $num / 10000, 0 ) . '만';
+    }
+    return number_format( $num );
+}
+
+function thisgun_sa_fmt_large( $val ) {
+    $num = (float) $val;
+    if ( $num <= 0 ) return '0';
+    $jo  = floor( $num / 1000000000000 );
+    $eok = floor( ( $num - $jo * 1000000000000 ) / 100000000 );
+    if ( $jo > 0 && $eok > 0 ) return number_format( $jo ) . '조 ' . number_format( $eok ) . '억';
+    if ( $jo > 0 ) return number_format( $jo ) . '조';
+    if ( $eok > 0 ) return number_format( $eok ) . '억';
+    return number_format( $num );
+}
+
+function thisgun_sa_fmt_date( $raw ) {
+    $raw = trim( (string) $raw );
+    if ( strlen( $raw ) < 8 ) return $raw;
+    $formatted = substr( $raw, 0, 4 ) . '.' . substr( $raw, 4, 2 ) . '.' . substr( $raw, 6, 2 );
+
+    // 오늘/어제/n일 전 표시
+    $data_date = substr( $raw, 0, 4 ) . '-' . substr( $raw, 4, 2 ) . '-' . substr( $raw, 6, 2 );
+    $today = current_time( 'Y-m-d' );
+    $diff = (int) ( ( strtotime( $today ) - strtotime( $data_date ) ) / 86400 );
+
+    if ( $diff === 0 ) {
+        $formatted .= ' (오늘)';
+    } elseif ( $diff === 1 ) {
+        $formatted .= ' (어제)';
+    } elseif ( $diff >= 2 && $diff <= 7 ) {
+        $formatted .= ' (' . $diff . '일 전)';
+    }
+
+    return $formatted;
+}
+
+/* ──────────────────────────────────────────────
+ *  2. API Fetch Functions
+ * ────────────────────────────────────────────── */
+
+/**
+ * Fetch stock price data from data.go.kr API.
+ * Returns array of items sorted by date ascending.
+ */
+function thisgun_sa_fetch_stock( $params = array() ) {
+    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+        return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
+    }
+
+    $defaults = array(
+        'numOfRows'  => 60,
+        'pageNo'     => 1,
+        'resultType' => 'json',
+    );
+    $params = wp_parse_args( $params, $defaults );
+
+    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    $cache_key = 'thisgun_sa_' . md5( wp_json_encode( $params ) );
+    $cached = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        return $cached;
+    }
+
+    $url = THISGUN_SA_API_URL . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY );
+    foreach ( $params as $k => $v ) {
+        if ( $v !== '' ) {
+            $url .= '&' . $k . '=' . rawurlencode( $v );
+        }
+    }
+
+    $resp = wp_remote_get( $url, array(
+        'timeout' => 20,
+        'headers' => array( 'Accept' => 'application/json' ),
+    ) );
+
+    if ( is_wp_error( $resp ) ) {
+        return new WP_Error( 'api_fail', 'API 요청 실패: ' . $resp->get_error_message() );
+    }
+
+    $code = wp_remote_retrieve_response_code( $resp );
+    $raw  = wp_remote_retrieve_body( $resp );
+
+    if ( $code === 403 || $code === 401 ) {
+        return new WP_Error( 'not_approved', '서비스 준비 중입니다. data.go.kr에서 API 활용 신청 후 이용 가능합니다.' );
+    }
+    if ( $code !== 200 ) {
+        return new WP_Error( 'api_fail', 'API 응답 오류 (HTTP ' . $code . ')' );
+    }
+
+    $body = json_decode( $raw, true );
+
+    if ( isset( $body['response']['header']['resultCode'] ) ) {
+        $rc = $body['response']['header']['resultCode'];
+        if ( $rc === 'SERVICE_ACCESS_DENIED' || $rc === '30' ) {
+            return new WP_Error( 'not_approved', '서비스 준비 중입니다. data.go.kr에서 API 활용 신청 후 이용 가능합니다.' );
+        }
+    }
+
+    $items = array();
+    if ( isset( $body['response']['body']['items']['item'] ) ) {
+        $items = $body['response']['body']['items']['item'];
+        if ( isset( $items['basDt'] ) ) {
+            $items = array( $items );
+        }
+    }
+
+    $total = $body['response']['body']['totalCount'] ?? 0;
+
+    $result = array(
+        'totalCount' => (int) $total,
+        'items'      => $items,
+    );
+
+    set_transient( $cache_key, $result, $ttl );
+    return $result;
+}
+
+/* ──────────────────────────────────────────────
+ *  3. Technical Analysis Calculations (PHP)
+ * ────────────────────────────────────────────── */
+
+/**
+ * Calculate all technical indicators from price data.
+ * $items: array sorted date ascending, each with clpr, mkp, hipr, lopr, trqu, vs, fltRt
+ */
+function thisgun_sa_calculate_indicators( $items ) {
+    if ( empty( $items ) ) {
+        return null;
+    }
+
+    $closes  = array_map( function( $i ) { return (float) $i['clpr']; }, $items );
+    $volumes = array_map( function( $i ) { return (float) $i['trqu']; }, $items );
+    $count   = count( $closes );
+
+    $latest = $items[0]; // Most recent day (index 0 after API returns desc, then reversed)
+
+    $indicators = array();
+
+    // --- Moving Averages ---
+    $ma5  = thisgun_sa_calc_ma( $closes, 5 );
+    $ma20 = thisgun_sa_calc_ma( $closes, 20 );
+    $ma60 = thisgun_sa_calc_ma( $closes, 60 );
+
+    $indicators['ma'] = array(
+        'ma5'       => $ma5,
+        'ma20'      => $ma20,
+        'ma60'      => $ma60,
+        'signal'    => thisgun_sa_detect_cross( $closes, 5, 20 ),
+    );
+
+    // --- RSI (14-day) ---
+    $indicators['rsi'] = thisgun_sa_calc_rsi( $closes, 14 );
+
+    // --- Volume Analysis ---
+    $vol_5avg = $count >= 6 ? array_sum( array_slice( $volumes, 1, 5 ) ) / 5 : 0;
+    $vol_today = $volumes[0];
+    $indicators['volume'] = array(
+        'today'     => $vol_today,
+        'avg5'      => $vol_5avg,
+        'ratio'     => $vol_5avg > 0 ? round( $vol_today / $vol_5avg, 2 ) : 0,
+        'surge'     => $vol_5avg > 0 && $vol_today >= $vol_5avg * 2,
+    );
+
+    // --- Bollinger Bands (20-day, 2 std) ---
+    $indicators['bollinger'] = thisgun_sa_calc_bollinger( $closes, 20, 2 );
+
+    // --- Latest price data (for AI summary) ---
+    $indicators['latest'] = array(
+        'clpr'  => (int) $latest['clpr'],
+        'vs'    => (int) $latest['vs'],
+        'fltRt' => $latest['fltRt'],
+        'trqu'  => (int) $latest['trqu'],
+        'basDt' => $latest['basDt'],
+    );
+
+    return $indicators;
+}
+
+function thisgun_sa_calc_ma( $closes, $period ) {
+    if ( count( $closes ) < $period ) {
+        return null;
+    }
+    $sum = 0;
+    for ( $i = 0; $i < $period; $i++ ) {
+        $sum += $closes[ $i ];
+    }
+    return round( $sum / $period, 0 );
+}
+
+function thisgun_sa_detect_cross( $closes, $short_p, $long_p ) {
+    $n = count( $closes );
+    if ( $n < $long_p + 1 ) return 'none';
+
+    // Current MAs
+    $short_now = array_sum( array_slice( $closes, 0, $short_p ) ) / $short_p;
+    $long_now  = array_sum( array_slice( $closes, 0, $long_p ) ) / $long_p;
+
+    // Previous day MAs
+    $short_prev = array_sum( array_slice( $closes, 1, $short_p ) ) / $short_p;
+    $long_prev  = array_sum( array_slice( $closes, 1, $long_p ) ) / $long_p;
+
+    if ( $short_prev <= $long_prev && $short_now > $long_now ) {
+        return 'golden'; // Golden cross
+    }
+    if ( $short_prev >= $long_prev && $short_now < $long_now ) {
+        return 'dead'; // Dead cross
+    }
+    if ( $short_now > $long_now ) {
+        return 'above'; // Short above long (bullish)
+    }
+    return 'below'; // Short below long (bearish)
+}
+
+function thisgun_sa_calc_rsi( $closes, $period = 14 ) {
+    $n = count( $closes );
+    if ( $n < $period + 1 ) return null;
+
+    // Calculate price changes (closes are newest first)
+    $gains = array();
+    $losses = array();
+    for ( $i = 0; $i < $n - 1; $i++ ) {
+        $change = $closes[ $i ] - $closes[ $i + 1 ]; // newer - older
+        if ( $change > 0 ) {
+            $gains[] = $change;
+            $losses[] = 0;
+        } else {
+            $gains[] = 0;
+            $losses[] = abs( $change );
+        }
+    }
+
+    // Use first $period changes (most recent)
+    $avg_gain = array_sum( array_slice( $gains, 0, $period ) ) / $period;
+    $avg_loss = array_sum( array_slice( $losses, 0, $period ) ) / $period;
+
+    if ( $avg_loss == 0 ) return 100;
+
+    $rs  = $avg_gain / $avg_loss;
+    $rsi = 100 - ( 100 / ( 1 + $rs ) );
+
+    return round( $rsi, 1 );
+}
+
+function thisgun_sa_calc_bollinger( $closes, $period = 20, $mult = 2 ) {
+    if ( count( $closes ) < $period ) return null;
+
+    $slice = array_slice( $closes, 0, $period );
+    $mean  = array_sum( $slice ) / $period;
+
+    $variance = 0;
+    foreach ( $slice as $v ) {
+        $variance += pow( $v - $mean, 2 );
+    }
+    $std = sqrt( $variance / $period );
+
+    $upper  = round( $mean + $mult * $std, 0 );
+    $middle = round( $mean, 0 );
+    $lower  = round( $mean - $mult * $std, 0 );
+    $current = $closes[0];
+
+    $position = 'middle';
+    if ( $current >= $upper ) $position = 'above_upper';
+    elseif ( $current <= $lower ) $position = 'below_lower';
+    elseif ( $current > $middle ) $position = 'upper_half';
+    elseif ( $current < $middle ) $position = 'lower_half';
+
+    $width = $upper > 0 ? round( ( $upper - $lower ) / $middle * 100, 2 ) : 0;
+
+    return array(
+        'upper'    => $upper,
+        'middle'   => $middle,
+        'lower'    => $lower,
+        'position' => $position,
+        'width'    => $width,
+        'pct'      => ( $upper - $lower ) > 0 ? round( ( $current - $lower ) / ( $upper - $lower ) * 100, 1 ) : 50,
+    );
+}
+
+/* ──────────────────────────────────────────────
+ *  4. Build HTML for Technical Analysis (server-side)
+ * ────────────────────────────────────────────── */
+
+function thisgun_sa_build_analysis_html( $items, $indicators ) {
+    if ( empty( $items ) || empty( $indicators ) ) {
+        return '<div class="tg-sa-empty">분석 데이터가 부족합니다.</div>';
+    }
+
+    $latest = $items[0];
+    $close  = (int) $latest['clpr'];
+    $vs     = (int) $latest['vs'];
+    $fltRt  = (float) $latest['fltRt'];
+    $volume = (float) $latest['trqu'];
+    $dir    = $vs > 0 ? 'up' : ( $vs < 0 ? 'down' : 'flat' );
+
+    ob_start();
+    ?>
+    <!-- Stock Info Card -->
+    <div class="tg-sa-card tg-sa-info-card">
+        <div class="tg-sa-info-header">
+            <div>
+                <div class="tg-sa-stock-name"><?php echo esc_html( $latest['itmsNm'] ); ?></div>
+                <div class="tg-sa-stock-code"><?php echo esc_html( $latest['srtnCd'] ?? '' ); ?> · <?php echo esc_html( $latest['mrktCls'] ?? '' ); ?></div>
+            </div>
+            <div class="tg-sa-price-block tg-sa-<?php echo $dir; ?>">
+                <div class="tg-sa-cur-price"><?php echo thisgun_sa_fmt_price( $close ); ?>원</div>
+                <div class="tg-sa-cur-change"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+            </div>
+        </div>
+        <div class="tg-sa-info-grid">
+            <div class="tg-sa-info-item"><span>시가</span><strong><?php echo thisgun_sa_fmt_price( $latest['mkp'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>고가</span><strong class="tg-sa-c-up"><?php echo thisgun_sa_fmt_price( $latest['hipr'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>저가</span><strong class="tg-sa-c-down"><?php echo thisgun_sa_fmt_price( $latest['lopr'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>거래량</span><strong><?php echo thisgun_sa_fmt_volume( $volume ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>기준일</span><strong><?php echo thisgun_sa_fmt_date( $latest['basDt'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>시가총액</span><strong><?php echo thisgun_sa_fmt_large( $latest['mrktTotAmt'] ?? 0 ); ?></strong></div>
+        </div>
+    </div>
+
+    <!-- Candlestick Chart -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📊 캔들스틱 차트 (최근 <?php echo count( $items ); ?>거래일)</div>
+        <div class="tg-sa-candle-wrap">
+            <?php echo thisgun_sa_build_candlestick( $items ); ?>
+        </div>
+    </div>
+
+    <!-- Moving Averages -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📈 이동평균선 분석</div>
+        <?php echo thisgun_sa_build_ma_html( $indicators['ma'], $close ); ?>
+    </div>
+
+    <!-- RSI -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">⚡ RSI (상대강도지수)</div>
+        <?php echo thisgun_sa_build_rsi_html( $indicators['rsi'] ); ?>
+    </div>
+
+    <!-- Volume Analysis -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📊 거래량 분석</div>
+        <?php echo thisgun_sa_build_volume_html( $indicators['volume'] ); ?>
+    </div>
+
+    <!-- Bollinger Bands -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">🎯 볼린저 밴드 (20일, 2σ)</div>
+        <?php echo thisgun_sa_build_bollinger_html( $indicators['bollinger'], $close ); ?>
+    </div>
+
+    <!-- Lightweight Charts Section -->
+    <input type="hidden" id="tg-sa-searched-code" value="<?php echo esc_attr( $latest['srtnCd'] ?? '' ); ?>">
+    <div class="tg-sa-card tg-sa-lw-section">
+        <div class="tg-sa-card-title">📊 캔들스틱 차트 (Lightweight Charts)</div>
+        <div id="tradingview_tab1_chart" style="width:100%;"></div>
+    </div>
+    <?php
+    return ob_get_clean();
+}
+
+function thisgun_sa_build_candlestick( $items ) {
+    $reversed = array_reverse( $items ); // oldest first for chart
+    $all_highs = array_map( function($i){ return (float)$i['hipr']; }, $reversed );
+    $all_lows  = array_map( function($i){ return (float)$i['lopr']; }, $reversed );
+
+    $max_price = max( $all_highs );
+    $min_price = min( $all_lows );
+    $range     = $max_price - $min_price;
+    if ( $range <= 0 ) $range = 1;
+
+    $chart_h = 220; // px
+
+    $html = '<div class="tg-sa-candle-chart">';
+    // Y-axis labels
+    $html .= '<div class="tg-sa-candle-yaxis">';
+    $html .= '<span>' . thisgun_sa_fmt_price( $max_price ) . '</span>';
+    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.75 ) ) . '</span>';
+    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.5 ) ) . '</span>';
+    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.25 ) ) . '</span>';
+    $html .= '<span>' . thisgun_sa_fmt_price( $min_price ) . '</span>';
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-candle-area">';
+    // Grid lines
+    $html .= '<div class="tg-sa-candle-grid">';
+    for ( $g = 0; $g < 5; $g++ ) {
+        $html .= '<div class="tg-sa-grid-line" style="top:' . ( $g * 25 ) . '%;"></div>';
+    }
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-candle-container">';
+    foreach ( $reversed as $idx => $item ) {
+        $open  = (float) $item['mkp'];
+        $high  = (float) $item['hipr'];
+        $low   = (float) $item['lopr'];
+        $close = (float) $item['clpr'];
+
+        $is_up = $close >= $open;
+        $body_top    = $is_up ? $close : $open;
+        $body_bottom = $is_up ? $open : $close;
+        $body_h      = max( ( $body_top - $body_bottom ) / $range * $chart_h, 1 );
+        $wick_top_h  = ( $high - $body_top ) / $range * $chart_h;
+        $wick_bot_h  = ( $body_bottom - $low ) / $range * $chart_h;
+        $candle_bot  = ( $low - $min_price ) / $range * $chart_h;
+
+        $cls    = $is_up ? 'tg-sa-candle-up' : 'tg-sa-candle-down';
+        $date   = thisgun_sa_fmt_date( $item['basDt'] );
+        $title  = $date . ' | 시:' . thisgun_sa_fmt_price($open) . ' 고:' . thisgun_sa_fmt_price($high) . ' 저:' . thisgun_sa_fmt_price($low) . ' 종:' . thisgun_sa_fmt_price($close);
+
+        $html .= '<div class="tg-sa-candle ' . $cls . '" title="' . esc_attr($title) . '" style="bottom:' . round($candle_bot,1) . 'px;">';
+        $html .= '<div class="tg-sa-wick-top" style="height:' . round($wick_top_h,1) . 'px;"></div>';
+        $html .= '<div class="tg-sa-candle-body" style="height:' . round($body_h,1) . 'px;"></div>';
+        $html .= '<div class="tg-sa-wick-bot" style="height:' . round($wick_bot_h,1) . 'px;"></div>';
+        $html .= '</div>';
+    }
+    $html .= '</div></div>';
+
+    // X-axis date labels (show every 10th)
+    $html .= '<div class="tg-sa-candle-xaxis">';
+    $total = count($reversed);
+    for ( $i = 0; $i < $total; $i++ ) {
+        if ( $i === 0 || $i === $total - 1 || $i % 10 === 0 ) {
+            $d = $reversed[$i]['basDt'];
+            $label = substr($d,4,2) . '/' . substr($d,6,2);
+            $left = $total > 1 ? round( $i / ($total - 1) * 100, 1 ) : 0;
+            $html .= '<span style="left:' . $left . '%;">' . $label . '</span>';
+        }
+    }
+    $html .= '</div>';
+
+    $html .= '</div>';
+    return $html;
+}
+
+function thisgun_sa_build_ma_html( $ma, $current_price ) {
+    $html = '<div class="tg-sa-ma-grid">';
+
+    $ma_items = array(
+        array( 'label' => '5일 (단기)', 'value' => $ma['ma5'], 'color' => '#ef4444' ),
+        array( 'label' => '20일 (중기)', 'value' => $ma['ma20'], 'color' => '#f59e0b' ),
+        array( 'label' => '60일 (장기)', 'value' => $ma['ma60'], 'color' => '#3b82f6' ),
+    );
+
+    foreach ( $ma_items as $m ) {
+        $val = $m['value'];
+        $html .= '<div class="tg-sa-ma-item">';
+        $html .= '<div class="tg-sa-ma-dot" style="background:' . $m['color'] . ';"></div>';
+        $html .= '<div class="tg-sa-ma-label">' . $m['label'] . '</div>';
+        if ( $val !== null ) {
+            $diff = $current_price - $val;
+            $diff_pct = $val > 0 ? round( $diff / $val * 100, 2 ) : 0;
+            $dir_cls = $diff > 0 ? 'tg-sa-c-up' : ( $diff < 0 ? 'tg-sa-c-down' : '' );
+            $html .= '<div class="tg-sa-ma-val">' . thisgun_sa_fmt_price( $val ) . '원</div>';
+            $html .= '<div class="tg-sa-ma-diff ' . $dir_cls . '">';
+            $html .= '현재가 대비 ' . ( $diff > 0 ? '+' : '' ) . thisgun_sa_fmt_pct( $diff_pct );
+            $html .= '</div>';
+        } else {
+            $html .= '<div class="tg-sa-ma-val">데이터 부족</div>';
+        }
+        $html .= '</div>';
+    }
+    $html .= '</div>';
+
+    // Cross signal
+    $signal = $ma['signal'];
+    $signal_map = array(
+        'golden' => array( '🔥 골든크로스 발생!', '단기 이동평균선이 중기선을 상향 돌파했습니다. 매수 신호로 해석됩니다.', 'tg-sa-signal-bull' ),
+        'dead'   => array( '💀 데드크로스 발생!', '단기 이동평균선이 중기선을 하향 돌파했습니다. 매도 신호로 해석됩니다.', 'tg-sa-signal-bear' ),
+        'above'  => array( '📈 정배열 (단기 > 중기)', '단기선이 중기선 위에 위치합니다. 상승 추세가 유지되고 있습니다.', 'tg-sa-signal-bull' ),
+        'below'  => array( '📉 역배열 (단기 < 중기)', '단기선이 중기선 아래에 위치합니다. 하락 추세가 유지되고 있습니다.', 'tg-sa-signal-bear' ),
+        'none'   => array( '— 판단 불가', '데이터가 부족하여 크로스 신호를 판단할 수 없습니다.', 'tg-sa-signal-neutral' ),
+    );
+    $sig = $signal_map[ $signal ] ?? $signal_map['none'];
+
+    $html .= '<div class="tg-sa-signal ' . $sig[2] . '">';
+    $html .= '<div class="tg-sa-signal-title">' . $sig[0] . '</div>';
+    $html .= '<div class="tg-sa-signal-desc">' . $sig[1] . '</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
+function thisgun_sa_build_rsi_html( $rsi ) {
+    if ( $rsi === null ) {
+        return '<div class="tg-sa-empty-indicator">RSI 계산에 충분한 데이터가 없습니다 (최소 15일 필요)</div>';
+    }
+
+    $zone = 'neutral';
+    $zone_text = '중립 구간';
+    $zone_color = '#6b7280';
+    if ( $rsi <= 30 ) {
+        $zone = 'oversold';
+        $zone_text = '과매도 (매수 관심 구간)';
+        $zone_color = '#2563eb';
+    } elseif ( $rsi >= 70 ) {
+        $zone = 'overbought';
+        $zone_text = '과매수 (매도 관심 구간)';
+        $zone_color = '#dc2626';
+    }
+
+    $html = '<div class="tg-sa-rsi-wrap">';
+    $html .= '<div class="tg-sa-rsi-value" style="color:' . $zone_color . ';">RSI ' . $rsi . '</div>';
+    $html .= '<div class="tg-sa-rsi-bar">';
+    $html .= '<div class="tg-sa-rsi-zone tg-sa-rsi-oversold"></div>';
+    $html .= '<div class="tg-sa-rsi-zone tg-sa-rsi-neutral"></div>';
+    $html .= '<div class="tg-sa-rsi-zone tg-sa-rsi-overbought"></div>';
+    $html .= '<div class="tg-sa-rsi-marker" style="left:' . min( max( $rsi, 0 ), 100 ) . '%;"></div>';
+    $html .= '<div class="tg-sa-rsi-labels"><span>0</span><span>30</span><span>50</span><span>70</span><span>100</span></div>';
+    $html .= '</div>';
+    $html .= '<div class="tg-sa-rsi-text" style="color:' . $zone_color . ';">' . $zone_text . '</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
+function thisgun_sa_build_volume_html( $vol ) {
+    $ratio = $vol['ratio'];
+    $bar_w = min( $ratio * 50, 100 );
+    $ref_w = 50; // 50% = 1x average
+
+    $html = '<div class="tg-sa-vol-wrap">';
+    $html .= '<div class="tg-sa-vol-grid">';
+    $html .= '<div class="tg-sa-vol-item"><span>오늘 거래량</span><strong>' . thisgun_sa_fmt_volume( $vol['today'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-vol-item"><span>5일 평균</span><strong>' . thisgun_sa_fmt_volume( $vol['avg5'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-vol-item"><span>배율</span><strong>' . number_format( $ratio, 2 ) . '배</strong></div>';
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-vol-bar-wrap">';
+    $html .= '<div class="tg-sa-vol-bar-label">5일 평균 대비</div>';
+    $html .= '<div class="tg-sa-vol-bar-bg">';
+    $html .= '<div class="tg-sa-vol-bar-ref" style="width:' . $ref_w . '%;"></div>';
+    $surge_cls = $vol['surge'] ? 'tg-sa-vol-surge' : '';
+    $html .= '<div class="tg-sa-vol-bar-fill ' . $surge_cls . '" style="width:' . round($bar_w,1) . '%;"></div>';
+    $html .= '</div>';
+    $html .= '</div>';
+
+    if ( $vol['surge'] ) {
+        $html .= '<div class="tg-sa-vol-alert">⚠️ 거래량 급증! 평소 대비 ' . number_format( $ratio, 1 ) . '배 거래되고 있습니다.</div>';
+    }
+    $html .= '</div>';
+
+    return $html;
+}
+
+function thisgun_sa_build_bollinger_html( $bb, $current ) {
+    if ( $bb === null ) {
+        return '<div class="tg-sa-empty-indicator">볼린저 밴드 계산에 충분한 데이터가 없습니다 (최소 20일 필요)</div>';
+    }
+
+    $pos_map = array(
+        'above_upper' => array( '상단밴드 돌파 (과매수 가능)', '#dc2626' ),
+        'below_lower' => array( '하단밴드 이탈 (과매도 가능)', '#2563eb' ),
+        'upper_half'  => array( '중심선 상단 (상승 우위)', '#f59e0b' ),
+        'lower_half'  => array( '중심선 하단 (하락 우위)', '#6b7280' ),
+        'middle'      => array( '중심선 부근 (중립)', '#6b7280' ),
+    );
+    $pos_info = $pos_map[ $bb['position'] ] ?? $pos_map['middle'];
+
+    $html = '<div class="tg-sa-bb-wrap">';
+    $html .= '<div class="tg-sa-bb-grid">';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-upper"><span>상단밴드</span><strong>' . thisgun_sa_fmt_price( $bb['upper'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-middle"><span>중심선 (MA20)</span><strong>' . thisgun_sa_fmt_price( $bb['middle'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-lower"><span>하단밴드</span><strong>' . thisgun_sa_fmt_price( $bb['lower'] ) . '</strong></div>';
+    $html .= '</div>';
+
+    // Position bar
+    $html .= '<div class="tg-sa-bb-bar">';
+    $html .= '<div class="tg-sa-bb-bar-bg">';
+    $html .= '<div class="tg-sa-bb-bar-marker" style="left:' . min(max($bb['pct'],0),100) . '%;"></div>';
+    $html .= '</div>';
+    $html .= '<div class="tg-sa-bb-bar-labels"><span>하단</span><span>중심</span><span>상단</span></div>';
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-bb-position" style="color:' . $pos_info[1] . ';">';
+    $html .= '현재 위치: ' . $pos_info[0];
+    $html .= '</div>';
+    $html .= '<div class="tg-sa-bb-width">밴드 폭: ' . $bb['width'] . '% (';
+    $html .= $bb['width'] < 5 ? '수렴 — 큰 변동 예상' : ( $bb['width'] > 15 ? '확대 — 변동성 높음' : '보통' );
+    $html .= ')</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
+/* ──────────────────────────────────────────────
+ *  5. AJAX Handlers
+ * ────────────────────────────────────────────── */
+
+add_action( 'wp_ajax_thisgun_sa_search', 'thisgun_sa_ajax_search' );
+add_action( 'wp_ajax_nopriv_thisgun_sa_search', 'thisgun_sa_ajax_search' );
+
+function thisgun_sa_ajax_search() {
+    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+        wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
+    }
+
+    $itms_nm = isset( $_POST['itms_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['itms_nm'] ) ) : '';
+    if ( empty( $itms_nm ) || mb_strlen( $itms_nm ) < 2 ) {
+        wp_send_json_error( array( 'message' => '종목명을 2글자 이상 입력해주세요.' ) );
+    }
+
+    // 캐시 확인 (캐시 히트 시 rate limit 카운트 안 함)
+    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    $search_cache_key = 'thisgun_sa_search_' . md5( $itms_nm );
+    $cached_result = get_transient( $search_cache_key );
+    if ( false !== $cached_result ) {
+        wp_send_json_success( $cached_result );
+        return;
+    }
+
+    // 캐시 미스일 때만 rate limit 체크
+    if ( ! thisgun_sa_check_rate_limit() ) {
+        wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다 (시간당 20회). 잠시 후 다시 시도해주세요.' ), 429 );
+    }
+
+    // 한글 → 영문 종목명 매핑 (API에 영문으로 등록된 종목들)
+    $name_map = array(
+        '네이버' => 'NAVER', '카카오' => '카카오', '삼성전자' => '삼성전자',
+        'LG에너지솔루션' => 'LG에너지솔루션', 'SK하이닉스' => 'SK하이닉스',
+        '현대차' => '현대차', '현대자동차' => '현대차',
+        '셀트리온' => '셀트리온', '기아' => '기아',
+        'KB금융' => 'KB금융', '신한지주' => '신한지주',
+        'LG전자' => 'LG전자', 'SK텔레콤' => 'SK텔레콤',
+        '포스코홀딩스' => 'POSCO홀딩스',
+    );
+
+    // 1차: 입력 그대로 검색
+    $result = thisgun_sa_fetch_stock( array(
+        'itmsNm'    => $itms_nm,
+        'numOfRows' => 60,
+        'pageNo'    => 1,
+    ) );
+
+    if ( is_wp_error( $result ) ) {
+        wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+    }
+
+    // 2차: 결과 없으면 매핑 테이블로 재시도
+    if ( empty( $result['items'] ) && isset( $name_map[ $itms_nm ] ) ) {
+        $result = thisgun_sa_fetch_stock( array(
+            'itmsNm'    => $name_map[ $itms_nm ],
+            'numOfRows' => 60,
+            'pageNo'    => 1,
+        ) );
+    }
+
+    // 3차: 대문자로 재시도
+    if ( empty( $result['items'] ) ) {
+        $upper = mb_strtoupper( $itms_nm );
+        if ( $upper !== $itms_nm ) {
+            $result = thisgun_sa_fetch_stock( array(
+                'itmsNm'    => $upper,
+                'numOfRows' => 60,
+                'pageNo'    => 1,
+            ) );
+        }
+    }
+
+    if ( empty( $result['items'] ) ) {
+        wp_send_json_error( array( 'message' => '"' . esc_html( $itms_nm ) . '" 검색 결과가 없습니다. 영문 종목명(예: NAVER)으로도 시도해보세요.' ) );
+    }
+
+    // Items from API are in descending date order (newest first)
+    $items = $result['items'];
+
+    // Calculate indicators
+    $indicators = thisgun_sa_calculate_indicators( $items );
+
+    // Build HTML server-side
+    $html = thisgun_sa_build_analysis_html( $items, $indicators );
+
+    $response_data = array(
+        'html'       => $html,
+        'stock_name' => $items[0]['itmsNm'],
+        'stock_code' => $items[0]['srtnCd'] ?? '',
+        'count'      => count( $items ),
+        'indicators' => $indicators,
+    );
+
+    // 결과 캐시 저장
+    set_transient( $search_cache_key, $response_data, $ttl );
+
+    wp_send_json_success( $response_data );
+}
+
+// AI 분석 AJAX
+add_action( 'wp_ajax_thisgun_sa_ai', 'thisgun_sa_ajax_ai' );
+add_action( 'wp_ajax_nopriv_thisgun_sa_ai', 'thisgun_sa_ajax_ai' );
+
+function thisgun_sa_ajax_ai() {
+    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+        wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다.' ), 403 );
+    }
+    if ( ! thisgun_sa_check_rate_limit() ) {
+        wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다.' ), 429 );
+    }
+
+    $stock_name = sanitize_text_field( $_POST['stock_name'] ?? '' );
+    $indicators_json = stripslashes( $_POST['indicators'] ?? '{}' );
+    $indicators = json_decode( $indicators_json, true );
+
+    if ( empty( $stock_name ) || empty( $indicators ) ) {
+        wp_send_json_error( array( 'message' => '분석할 데이터가 없습니다. 먼저 종목을 검색해주세요.' ) );
+    }
+
+    // 규칙 기반 분석 (즉시 + 정확)
+    $reply = thisgun_sa_generate_analysis( $stock_name, $indicators );
+    wp_send_json_success( array( 'analysis' => $reply ) );
+}
+
+function thisgun_sa_generate_analysis( $name, $ind ) {
+    $lines = [];
+    $bullish = 0; // 강세 신호 카운트
+    $bearish = 0; // 약세 신호 카운트
+
+    // 1. 현재가 분석
+    if ( isset( $ind['latest'] ) ) {
+        $l = $ind['latest'];
+        $price = number_format( $l['clpr'] );
+        $vs = (int) $l['vs'];
+        $rate = floatval( $l['fltRt'] );
+        $dir = $vs >= 0 ? '상승' : '하락';
+        $lines[] = "📊 {$name} 현재가 {$price}원, 전일 대비 {$dir} ({$l['fltRt']}%)";
+        if ( $rate > 2 ) $bullish += 2;
+        elseif ( $rate > 0 ) $bullish++;
+        elseif ( $rate < -2 ) $bearish += 2;
+        elseif ( $rate < 0 ) $bearish++;
+    }
+
+    // 2. 이동평균선 분석
+    if ( isset( $ind['ma'] ) ) {
+        $ma = $ind['ma'];
+        $price = $ind['latest']['clpr'] ?? 0;
+
+        if ( $ma['ma5'] && $ma['ma20'] ) {
+            if ( $price > $ma['ma5'] && $price > $ma['ma20'] ) {
+                $lines[] = "📈 이동평균선: 현재가가 5일선(" . number_format($ma['ma5']) . ")과 20일선(" . number_format($ma['ma20']) . ") 위에 위치 → 단기·중기 상승 추세";
+                $bullish += 2;
+            } elseif ( $price < $ma['ma5'] && $price < $ma['ma20'] ) {
+                $lines[] = "📉 이동평균선: 현재가가 5일선(" . number_format($ma['ma5']) . ")과 20일선(" . number_format($ma['ma20']) . ") 아래에 위치 → 단기·중기 하락 추세";
+                $bearish += 2;
+            } elseif ( $price > $ma['ma5'] && $price < $ma['ma20'] ) {
+                $lines[] = "↔️ 이동평균선: 5일선(" . number_format($ma['ma5']) . ") 위, 20일선(" . number_format($ma['ma20']) . ") 아래 → 단기 반등 시도 중";
+                $bullish++;
+            } else {
+                $lines[] = "↔️ 이동평균선: 5일선(" . number_format($ma['ma5']) . ") 아래, 20일선(" . number_format($ma['ma20']) . ") 위 → 단기 조정 구간";
+                $bearish++;
+            }
+        }
+
+        if ( ! empty( $ma['signal'] ) ) {
+            if ( $ma['signal'] === 'golden' ) {
+                $lines[] = "⭐ 골든크로스 발생! 5일선이 20일선을 상향 돌파 → 매수 관심 구간";
+                $bullish += 3;
+            } elseif ( $ma['signal'] === 'dead' ) {
+                $lines[] = "⚠️ 데드크로스 발생! 5일선이 20일선을 하향 돌파 → 하락 주의";
+                $bearish += 3;
+            }
+        }
+
+        if ( $ma['ma60'] ) {
+            if ( $price > $ma['ma60'] ) {
+                $lines[] = "60일 장기 이동평균(" . number_format($ma['ma60']) . ") 위에 위치 → 장기 상승 추세 유지";
+                $bullish++;
+            } else {
+                $lines[] = "60일 장기 이동평균(" . number_format($ma['ma60']) . ") 아래에 위치 → 장기 하락 추세";
+                $bearish++;
+            }
+        }
+    }
+
+    // 3. RSI 분석
+    if ( isset( $ind['rsi'] ) && isset( $ind['rsi']['value'] ) ) {
+        $rsi = round( $ind['rsi']['value'], 1 );
+        if ( $rsi <= 30 ) {
+            $lines[] = "🔵 RSI {$rsi} → 과매도 구간 (30 이하). 반등 가능성이 높아지는 영역";
+            $bullish += 2;
+        } elseif ( $rsi >= 70 ) {
+            $lines[] = "🔴 RSI {$rsi} → 과매수 구간 (70 이상). 단기 조정 가능성 있는 영역";
+            $bearish += 2;
+        } elseif ( $rsi >= 50 ) {
+            $lines[] = "⚪ RSI {$rsi} → 중립 상단 (매수세 우위)";
+            $bullish++;
+        } else {
+            $lines[] = "⚪ RSI {$rsi} → 중립 하단 (매도세 우위)";
+            $bearish++;
+        }
+    }
+
+    // 4. 볼린저 밴드 분석
+    if ( isset( $ind['bollinger'] ) && isset( $ind['bollinger']['upper'] ) ) {
+        $b = $ind['bollinger'];
+        $price = $ind['latest']['clpr'] ?? 0;
+        $upper = $b['upper'];
+        $lower = $b['lower'];
+        $middle = $b['middle'];
+
+        if ( $price >= $upper ) {
+            $lines[] = "📍 볼린저 밴드: 상단 밴드(" . number_format($upper) . ") 돌파 → 과열 구간, 되돌림 주의";
+            $bearish++;
+        } elseif ( $price <= $lower ) {
+            $lines[] = "📍 볼린저 밴드: 하단 밴드(" . number_format($lower) . ") 이탈 → 과매도 구간, 반등 관심";
+            $bullish++;
+        } elseif ( $price > $middle ) {
+            $lines[] = "📍 볼린저 밴드: 중간선(" . number_format($middle) . ") 위 → 상단 밴드(" . number_format($upper) . ") 방향";
+        } else {
+            $lines[] = "📍 볼린저 밴드: 중간선(" . number_format($middle) . ") 아래 → 하단 밴드(" . number_format($lower) . ") 방향";
+        }
+    }
+
+    // 5. 거래량 분석
+    if ( isset( $ind['volume'] ) ) {
+        $v = $ind['volume'];
+        $ratio = round( $v['ratio'], 1 );
+        if ( $v['surge'] ) {
+            $lines[] = "🔥 거래량 급증! 5일 평균 대비 {$ratio}배 → 시장 관심 집중 (변동성 확대 주의)";
+        } elseif ( $ratio >= 1.5 ) {
+            $lines[] = "📊 거래량 5일 평균 대비 {$ratio}배 → 평소보다 활발한 거래";
+        } elseif ( $ratio <= 0.5 ) {
+            $lines[] = "📊 거래량 5일 평균 대비 {$ratio}배 → 거래 위축 (관망세)";
+        } else {
+            $lines[] = "📊 거래량 5일 평균 대비 {$ratio}배 → 평균 수준";
+        }
+    }
+
+    // 6. 종합 판단
+    $lines[] = "";
+    $total = $bullish + $bearish;
+    if ( $total === 0 ) {
+        $lines[] = "🔍 종합: 뚜렷한 방향성 없이 중립적인 상태";
+    } elseif ( $bullish > $bearish * 2 ) {
+        $lines[] = "🔍 종합: 기술적 지표 대부분이 강세 신호 (강세 {$bullish} vs 약세 {$bearish})";
+    } elseif ( $bullish > $bearish ) {
+        $lines[] = "🔍 종합: 강세 신호가 우세하나 일부 약세 신호도 존재 (강세 {$bullish} vs 약세 {$bearish})";
+    } elseif ( $bearish > $bullish * 2 ) {
+        $lines[] = "🔍 종합: 기술적 지표 대부분이 약세 신호 (강세 {$bullish} vs 약세 {$bearish})";
+    } elseif ( $bearish > $bullish ) {
+        $lines[] = "🔍 종합: 약세 신호가 우세하나 일부 강세 신호도 존재 (강세 {$bullish} vs 약세 {$bearish})";
+    } else {
+        $lines[] = "🔍 종합: 강세와 약세 신호가 혼재 (강세 {$bullish} vs 약세 {$bearish})";
+    }
+
+    $lines[] = "";
+    $lines[] = "⚠️ 본 분석은 기술적 지표에 기반한 참고 정보이며, 투자 판단은 본인의 책임입니다.";
+
+    return implode( "\n", $lines );
+}
+
+function thisgun_sa_build_indicator_summary( $name, $ind ) {
+    $lines = array();
+    $lines[] = "종목: {$name}";
+
+    if ( isset( $ind['latest'] ) ) {
+        $l = $ind['latest'];
+        $lines[] = "현재가: " . number_format( $l['clpr'] ) . "원, 전일대비: " . number_format( $l['vs'] ) . "원 (" . $l['fltRt'] . "%)";
+        $lines[] = "거래량: " . number_format( $l['trqu'] );
+    }
+
+    if ( isset( $ind['ma'] ) ) {
+        $ma = $ind['ma'];
+        if ( isset( $ma['ma5'] ) ) $lines[] = "5일 이동평균: " . number_format( $ma['ma5'] );
+        if ( isset( $ma['ma20'] ) ) $lines[] = "20일 이동평균: " . number_format( $ma['ma20'] );
+        if ( isset( $ma['ma60'] ) ) $lines[] = "60일 이동평균: " . number_format( $ma['ma60'] );
+        if ( ! empty( $ma['signal'] ) ) $lines[] = "이동평균 신호: " . $ma['signal'];
+    }
+
+    if ( isset( $ind['rsi'] ) ) {
+        $lines[] = "RSI(14일): " . round( $ind['rsi']['value'], 1 ) . " (" . $ind['rsi']['zone'] . ")";
+    }
+
+    if ( isset( $ind['bollinger'] ) ) {
+        $b = $ind['bollinger'];
+        $lines[] = "볼린저밴드 - 상단: " . number_format( $b['upper'] ) . ", 중간: " . number_format( $b['middle'] ) . ", 하단: " . number_format( $b['lower'] );
+        if ( ! empty( $b['position'] ) ) $lines[] = "볼린저 위치: " . $b['position'];
+    }
+
+    if ( isset( $ind['volume'] ) ) {
+        $v = $ind['volume'];
+        $lines[] = "거래량 5일평균 대비: " . round( $v['ratio'], 1 ) . "배";
+        if ( ! empty( $v['surge'] ) ) $lines[] = "거래량 상태: 급증";
+    }
+
+    return implode( "\n", $lines );
+}
+
+// Tab 2: Market Overview AJAX
+add_action( 'wp_ajax_thisgun_sa_market', 'thisgun_sa_ajax_market' );
+add_action( 'wp_ajax_nopriv_thisgun_sa_market', 'thisgun_sa_ajax_market' );
+
+function thisgun_sa_ajax_market() {
+    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+        wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다.' ), 403 );
+    }
+
+    $cache_key = 'thisgun_sa_market_' . date('Ymd');
+    $cached = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        wp_send_json_success( array( 'html' => $cached ) );
+    }
+
+    // Try today, then go back up to 5 days to find trading day
+    $html = '';
+    $target_date = '';
+    for ( $d = 0; $d <= 5; $d++ ) {
+        $try_date = date( 'Ymd', strtotime( "-{$d} days" ) );
+        $result = thisgun_sa_fetch_stock( array(
+            'basDt'     => $try_date,
+            'numOfRows' => 100,
+            'pageNo'    => 1,
+        ) );
+        if ( ! is_wp_error( $result ) && ! empty( $result['items'] ) ) {
+            $target_date = $try_date;
+            break;
+        }
+    }
+
+    if ( empty( $target_date ) || is_wp_error( $result ) || empty( $result['items'] ) ) {
+        wp_send_json_error( array( 'message' => '시장 데이터를 가져올 수 없습니다. 잠시 후 다시 시도해주세요.' ) );
+    }
+
+    $items = $result['items'];
+
+    // Build market overview HTML
+    $html = thisgun_sa_build_market_html( $items, $target_date );
+
+    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    set_transient( $cache_key, $html, $ttl );
+
+    wp_send_json_success( array( 'html' => $html ) );
+}
+
+function thisgun_sa_build_market_html( $items, $date_str ) {
+    ob_start();
+    $date_fmt = thisgun_sa_fmt_date( $date_str );
+
+    // Sort by volume desc for top traded
+    $by_volume = $items;
+    usort( $by_volume, function( $a, $b ) {
+        return (float) $b['trqu'] - (float) $a['trqu'];
+    } );
+
+    // Sort by fltRt for gainers/losers
+    $by_change = $items;
+    usort( $by_change, function( $a, $b ) {
+        return (float) $b['fltRt'] - (float) $a['fltRt'];
+    } );
+
+    // Sort by market cap
+    $by_cap = $items;
+    usort( $by_cap, function( $a, $b ) {
+        return (float) ( $b['mrktTotAmt'] ?? 0 ) - (float) ( $a['mrktTotAmt'] ?? 0 );
+    } );
+
+    $top_gainers = array_slice( $by_change, 0, 10 );
+    $top_losers  = array_slice( array_reverse( $by_change ), 0, 10 );
+    $top_volume  = array_slice( $by_volume, 0, 10 );
+    $top_cap     = array_slice( $by_cap, 0, 10 );
+    ?>
+
+    <div class="tg-sa-market-date">📅 기준일: <?php echo esc_html( $date_fmt ); ?></div>
+
+    <!-- Volume Top 10 -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">🔥 거래량 상위 TOP 10</div>
+        <div class="tg-sa-table-wrap">
+            <table class="tg-sa-table">
+                <thead><tr><th>#</th><th>종목명</th><th>현재가</th><th>전일대비</th><th>등락률</th><th>거래량</th></tr></thead>
+                <tbody>
+                <?php foreach ( $top_volume as $i => $stk ) :
+                    $vs = (int)$stk['vs'];
+                    $cls = $vs > 0 ? 'tg-sa-row-up' : ( $vs < 0 ? 'tg-sa-row-down' : '' );
+                    $td_cls = $vs > 0 ? 'tg-sa-td-up' : ( $vs < 0 ? 'tg-sa-td-down' : 'tg-sa-td-flat' );
+                ?>
+                <tr class="<?php echo $cls; ?>">
+                    <td><?php echo $i + 1; ?></td>
+                    <td class="tg-sa-td-name"><?php echo esc_html($stk['itmsNm']); ?></td>
+                    <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_change($vs); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct($stk['fltRt']); ?></td>
+                    <td><?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></td>
+                </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Top Gainers -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📈 상승률 TOP 10</div>
+        <div class="tg-sa-stock-grid">
+        <?php foreach ( $top_gainers as $stk ) :
+            $flt = (float)$stk['fltRt'];
+            if ( $flt <= 0 ) continue;
+        ?>
+            <div class="tg-sa-stock-card tg-sa-stock-up">
+                <div class="tg-sa-sc-name"><?php echo esc_html($stk['itmsNm']); ?></div>
+                <div class="tg-sa-sc-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?>원</div>
+                <div class="tg-sa-sc-change tg-sa-c-up"><?php echo thisgun_sa_fmt_pct($flt); ?></div>
+                <div class="tg-sa-sc-vol">거래량 <?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></div>
+            </div>
+        <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- Top Losers -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📉 하락률 TOP 10</div>
+        <div class="tg-sa-stock-grid">
+        <?php foreach ( $top_losers as $stk ) :
+            $flt = (float)$stk['fltRt'];
+            if ( $flt >= 0 ) continue;
+        ?>
+            <div class="tg-sa-stock-card tg-sa-stock-down">
+                <div class="tg-sa-sc-name"><?php echo esc_html($stk['itmsNm']); ?></div>
+                <div class="tg-sa-sc-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?>원</div>
+                <div class="tg-sa-sc-change tg-sa-c-down"><?php echo thisgun_sa_fmt_pct($flt); ?></div>
+                <div class="tg-sa-sc-vol">거래량 <?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></div>
+            </div>
+        <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- Market Cap Top 10 -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">🏢 시가총액 상위 TOP 10</div>
+        <div class="tg-sa-table-wrap">
+            <table class="tg-sa-table">
+                <thead><tr><th>#</th><th>종목명</th><th>현재가</th><th>등락률</th><th>시가총액</th><th>거래량</th></tr></thead>
+                <tbody>
+                <?php foreach ( $top_cap as $i => $stk ) :
+                    $vs = (int)$stk['vs'];
+                    $td_cls = $vs > 0 ? 'tg-sa-td-up' : ( $vs < 0 ? 'tg-sa-td-down' : 'tg-sa-td-flat' );
+                ?>
+                <tr>
+                    <td><?php echo $i + 1; ?></td>
+                    <td class="tg-sa-td-name"><?php echo esc_html($stk['itmsNm']); ?></td>
+                    <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct($stk['fltRt']); ?></td>
+                    <td><?php echo thisgun_sa_fmt_large($stk['mrktTotAmt'] ?? 0); ?></td>
+                    <td><?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></td>
+                </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <?php
+    return ob_get_clean();
+}
+
+/* ──────────────────────────────────────────────
+ *  5b. Stock Screener AJAX Handler
+ * ────────────────────────────────────────────── */
+
+add_action( 'wp_ajax_thisgun_sa_screening', 'thisgun_sa_ajax_screening' );
+add_action( 'wp_ajax_nopriv_thisgun_sa_screening', 'thisgun_sa_ajax_screening' );
+
+function thisgun_sa_score_stock( $stock ) {
+    $score = 50; // Base score
+
+    $fltRt = floatval( $stock['fltRt'] ?? 0 );
+    $vs    = intval( $stock['vs'] ?? 0 );
+    $clpr  = intval( $stock['clpr'] ?? 0 );
+    $mkp   = intval( $stock['mkp'] ?? 0 );
+    $hipr  = intval( $stock['hipr'] ?? 0 );
+    $lopr  = intval( $stock['lopr'] ?? 0 );
+    $trqu  = intval( $stock['trqu'] ?? 0 );
+
+    // 1. 등락률 점수 (-5~+5 → -10~+10점)
+    $score += min( 10, max( -10, $fltRt * 2 ) );
+
+    // 2. 양봉/음봉 (종가 > 시가 = 양봉)
+    if ( $clpr > $mkp ) {
+        $score += 5;
+    } elseif ( $clpr < $mkp ) {
+        $score -= 5;
+    }
+
+    // 3. 윗꼬리/아랫꼬리 비율
+    $body         = abs( $clpr - $mkp );
+    $upper_shadow = $hipr - max( $clpr, $mkp );
+    $lower_shadow = min( $clpr, $mkp ) - $lopr;
+    if ( $body > 0 ) {
+        if ( $lower_shadow > $body * 2 ) {
+            $score += 5; // 긴 아래꼬리 (매수세)
+        }
+        if ( $upper_shadow > $body * 2 ) {
+            $score -= 5; // 긴 윗꼬리 (매도 압력)
+        }
+    }
+
+    // 4. 종가 위치 (고가-저가 범위에서 종가 위치)
+    $range = $hipr - $lopr;
+    if ( $range > 0 ) {
+        $position = ( $clpr - $lopr ) / $range; // 0=저가, 1=고가
+        $score += ( $position - 0.5 ) * 10; // -5 ~ +5
+    }
+
+    // Clamp 0-100
+    return max( 0, min( 100, round( $score ) ) );
+}
+
+function thisgun_sa_get_signals( $stock ) {
+    $signals = array();
+    $fltRt = floatval( $stock['fltRt'] ?? 0 );
+    $clpr  = intval( $stock['clpr'] ?? 0 );
+    $mkp   = intval( $stock['mkp'] ?? 0 );
+    $hipr  = intval( $stock['hipr'] ?? 0 );
+    $lopr  = intval( $stock['lopr'] ?? 0 );
+
+    if ( $fltRt > 3 ) {
+        $signals[] = array( 'text' => '급등', 'color' => '#e74c3c' );
+    }
+    if ( $fltRt > 0 && $clpr > $mkp ) {
+        $signals[] = array( 'text' => '양봉', 'color' => '#27ae60' );
+    }
+    if ( $fltRt < -3 ) {
+        $signals[] = array( 'text' => '급락', 'color' => '#3498db' );
+    }
+    if ( $fltRt < 0 && $clpr < $mkp ) {
+        $signals[] = array( 'text' => '음봉', 'color' => '#e67e22' );
+    }
+    if ( $clpr == $hipr && $hipr > 0 ) {
+        $signals[] = array( 'text' => '고가마감', 'color' => '#e74c3c' );
+    }
+    if ( $clpr == $lopr && $lopr > 0 ) {
+        $signals[] = array( 'text' => '저가마감', 'color' => '#3498db' );
+    }
+
+    // 캔들 패턴
+    $body         = abs( $clpr - $mkp );
+    $upper_shadow = $hipr - max( $clpr, $mkp );
+    $lower_shadow = min( $clpr, $mkp ) - $lopr;
+    if ( $body > 0 && $lower_shadow > $body * 2 ) {
+        $signals[] = array( 'text' => '망치형', 'color' => '#27ae60' );
+    }
+    if ( $body > 0 && $upper_shadow > $body * 2 ) {
+        $signals[] = array( 'text' => '유성형', 'color' => '#e67e22' );
+    }
+
+    $range = $hipr - $lopr;
+    if ( $range > 0 ) {
+        $pos = ( $clpr - $lopr ) / $range;
+        if ( $pos > 0.8 ) {
+            $signals[] = array( 'text' => '상승세', 'color' => '#d32f2f' );
+        } elseif ( $pos < 0.2 ) {
+            $signals[] = array( 'text' => '하락세', 'color' => '#1565c0' );
+        }
+    }
+
+    return $signals;
+}
+
+function thisgun_sa_ajax_screening() {
+    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+        wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
+    }
+
+    // Check cache first
+    $cache_key = 'thisgun_sa_screening_' . date( 'Ymd' );
+    $cached    = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        wp_send_json_success( array( 'html' => $cached ) );
+    }
+
+    // Fetch 100 stocks for the most recent trading day
+    $items       = array();
+    $target_date = '';
+    for ( $d = 0; $d <= 5; $d++ ) {
+        $try_date = date( 'Ymd', strtotime( "-{$d} days" ) );
+        $result   = thisgun_sa_fetch_stock( array(
+            'basDt'     => $try_date,
+            'numOfRows' => 100,
+            'pageNo'    => 1,
+        ) );
+        if ( ! is_wp_error( $result ) && ! empty( $result['items'] ) ) {
+            $items       = $result['items'];
+            $target_date = $try_date;
+            break;
+        }
+    }
+
+    if ( empty( $items ) ) {
+        wp_send_json_error( array( 'message' => '시장 데이터를 가져올 수 없습니다. 잠시 후 다시 시도해주세요.' ) );
+    }
+
+    // Filter out foreign stocks (900xxx codes)
+    $items = array_filter( $items, function( $s ) {
+        $code = $s['srtnCd'] ?? '';
+        return ! preg_match( '/^9/', $code );
+    } );
+    $items = array_values( $items );
+
+    // Score all stocks
+    $scored = array();
+    foreach ( $items as $stk ) {
+        $score   = thisgun_sa_score_stock( $stk );
+        $signals = thisgun_sa_get_signals( $stk );
+        $scored[] = array(
+            'stock'   => $stk,
+            'score'   => $score,
+            'signals' => $signals,
+        );
+    }
+
+    // Sort by score desc
+    usort( $scored, function( $a, $b ) {
+        return $b['score'] - $a['score'];
+    } );
+
+    // ── Box Range + Volume Increase Detection ──
+    $box_stocks = array();
+    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+
+    // Try to find a trading day ~5 days ago
+    $dates_to_try = array();
+    $today_ts = strtotime( $target_date );
+    for ( $i = 3; $i <= 7; $i++ ) {
+        $d = date( 'Ymd', $today_ts - ( $i * 86400 ) );
+        $dates_to_try[] = $d;
+    }
+
+    $old_items = null;
+    $old_date_used = '';
+    foreach ( $dates_to_try as $old_date ) {
+        $old_cache = 'thisgun_sa_box_' . $old_date;
+        $old_cached = get_transient( $old_cache );
+        if ( false !== $old_cached ) {
+            $old_items = $old_cached;
+            $old_date_used = $old_date;
+            break;
+        }
+
+        $old_result = thisgun_sa_fetch_stock( array(
+            'basDt'     => $old_date,
+            'numOfRows' => 100,
+            'pageNo'    => 1,
+        ) );
+        if ( ! is_wp_error( $old_result ) && ! empty( $old_result['items'] ) ) {
+            $old_items = $old_result['items'];
+            $old_date_used = $old_date;
+            set_transient( $old_cache, $old_items, $ttl );
+            break;
+        }
+    }
+
+    if ( $old_items ) {
+        // Index old items by stock code
+        $old_map = array();
+        foreach ( $old_items as $oi ) {
+            $old_map[ $oi['srtnCd'] ] = $oi;
+        }
+
+        foreach ( $items as $stock ) {
+            $code = $stock['srtnCd'];
+            if ( ! isset( $old_map[ $code ] ) ) continue;
+
+            $old       = $old_map[ $code ];
+            $cur_price = (int) $stock['clpr'];
+            $old_price = (int) $old['clpr'];
+            $cur_vol   = (int) $stock['trqu'];
+            $old_vol   = (int) $old['trqu'];
+
+            if ( $old_price == 0 || $old_vol == 0 ) continue;
+
+            $price_change_pct = abs( ( $cur_price - $old_price ) / $old_price * 100 );
+            $vol_change_ratio = $cur_vol / $old_vol;
+
+            // Box range: price within +/-3%, Volume increase: 1.3x+
+            if ( $price_change_pct <= 3 && $vol_change_ratio >= 1.3 ) {
+                $box_stocks[] = array(
+                    'stock'            => $stock,
+                    'old_price'        => $old_price,
+                    'price_change_pct' => round( $price_change_pct, 2 ),
+                    'price_direction'  => $cur_price >= $old_price ? '+' : '-',
+                    'vol_ratio'        => round( $vol_change_ratio, 1 ),
+                    'old_vol'          => $old_vol,
+                );
+            }
+        }
+
+        // Sort by volume ratio desc (most volume increase first)
+        usort( $box_stocks, function( $a, $b ) {
+            return $b['vol_ratio'] <=> $a['vol_ratio'];
+        } );
+
+        // Top 15
+        $box_stocks = array_slice( $box_stocks, 0, 15 );
+    }
+
+    // Build HTML
+    $html = thisgun_sa_build_screening_html( $scored, $target_date, $box_stocks, $old_date_used );
+
+    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    set_transient( $cache_key, $html, $ttl );
+
+    wp_send_json_success( array( 'html' => $html ) );
+}
+
+/* ──────────────────────────────────────────────
+ *  Chart Data AJAX (for box range modal)
+ * ────────────────────────────────────────────── */
+
+add_action( 'wp_ajax_thisgun_sa_chart_data', 'thisgun_sa_ajax_chart_data' );
+add_action( 'wp_ajax_nopriv_thisgun_sa_chart_data', 'thisgun_sa_ajax_chart_data' );
+
+function thisgun_sa_ajax_chart_data() {
+    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+        wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
+    }
+
+    $name = sanitize_text_field( $_POST['code'] ?? '' );
+    if ( empty( $name ) ) {
+        wp_send_json_error( array( 'message' => '종목명이 필요합니다.' ) );
+    }
+
+    // Check cache
+    $cache_key = 'thisgun_sa_chart_' . md5( $name );
+    $cached = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        wp_send_json_success( $cached );
+    }
+
+    // Fetch 30 days of data by itmsNm (종목명)
+    $result = thisgun_sa_fetch_stock( array(
+        'itmsNm'     => $name,
+        'numOfRows'  => 30,
+        'pageNo'     => 1,
+        'resultType' => 'json',
+    ) );
+
+    if ( is_wp_error( $result ) ) {
+        wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+    }
+
+    if ( empty( $result['items'] ) ) {
+        wp_send_json_error( array( 'message' => '해당 종목의 데이터를 찾을 수 없습니다.' ) );
+    }
+
+    $raw_items = $result['items'];
+
+    // API returns newest first; reverse to oldest first
+    $sorted = array_reverse( $raw_items );
+
+    $items = array();
+    $closes = array();
+    foreach ( $sorted as $row ) {
+        $open   = (int) ( $row['mkp']  ?? 0 );
+        $high   = (int) ( $row['hipr'] ?? 0 );
+        $low    = (int) ( $row['lopr'] ?? 0 );
+        $close  = (int) ( $row['clpr'] ?? 0 );
+        $volume = (int) ( $row['trqu'] ?? 0 );
+        $date_raw = $row['basDt'] ?? '';
+        $date_fmt = strlen( $date_raw ) >= 8
+            ? substr( $date_raw, 0, 4 ) . '-' . substr( $date_raw, 4, 2 ) . '-' . substr( $date_raw, 6, 2 )
+            : $date_raw;
+
+        $items[] = array(
+            'date'   => $date_fmt,
+            'open'   => $open,
+            'high'   => $high,
+            'low'    => $low,
+            'close'  => $close,
+            'volume' => $volume,
+        );
+        $closes[] = $close;
+    }
+
+    $count = count( $closes );
+
+    // Calculate 5-day MA (from latest 5 closes)
+    $ma5 = null;
+    if ( $count >= 5 ) {
+        $ma5 = round( array_sum( array_slice( $closes, $count - 5, 5 ) ) / 5 );
+    }
+
+    // Calculate 20-day MA (from latest 20 closes)
+    $ma20 = null;
+    if ( $count >= 20 ) {
+        $ma20 = round( array_sum( array_slice( $closes, $count - 20, 20 ) ) / 20 );
+    }
+
+    $stock_name = $raw_items[0]['itmsNm'] ?? '';
+    $stock_code = $raw_items[0]['srtnCd'] ?? '';
+
+    // Calculate MA5 series (for each day that has 5+ prior days)
+    $ma5_series = array();
+    for ( $i = 4; $i < $count; $i++ ) {
+        $sum = 0;
+        for ( $j = $i - 4; $j <= $i; $j++ ) {
+            $sum += $items[$j]['close'];
+        }
+        $ma5_series[] = array( 'time' => $items[$i]['date'], 'value' => round( $sum / 5 ) );
+    }
+
+    // Calculate MA20 series
+    $ma20_series = array();
+    for ( $i = 19; $i < $count; $i++ ) {
+        $sum = 0;
+        for ( $j = $i - 19; $j <= $i; $j++ ) {
+            $sum += $items[$j]['close'];
+        }
+        $ma20_series[] = array( 'time' => $items[$i]['date'], 'value' => round( $sum / 20 ) );
+    }
+
+    // Rename 'date' to 'time' for Lightweight Charts compatibility
+    foreach ( $items as &$it ) {
+        $it['time'] = $it['date'];
+        unset( $it['date'] );
+    }
+    unset( $it );
+
+    $data = array(
+        'items'      => $items,
+        'ma5'        => $ma5,
+        'ma20'       => $ma20,
+        'ma5_series' => $ma5_series,
+        'ma20_series'=> $ma20_series,
+        'stockName'  => $stock_name,
+        'stockCode'  => $stock_code,
+    );
+
+    set_transient( $cache_key, $data, 1800 ); // 30 min cache
+
+    wp_send_json_success( $data );
+}
+
+function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = array(), $old_date_str = '' ) {
+    $date_fmt = thisgun_sa_fmt_date( $date_str );
+
+    // 날짜 레이블
+    $data_date = substr( $date_str, 0, 4 ) . '-' . substr( $date_str, 4, 2 ) . '-' . substr( $date_str, 6, 2 );
+    $diff = (int) ( ( strtotime( current_time( 'Y-m-d' ) ) - strtotime( $data_date ) ) / 86400 );
+    $day_label = $diff === 0 ? '오늘의' : ( $diff === 1 ? '어제의' : substr( $date_str, 4, 2 ) . '/' . substr( $date_str, 6, 2 ) );
+
+    // Separate bullish and bearish
+    $bullish = array_filter( $scored, function( $s ) { return $s['score'] >= 70; } );
+    $bearish = array_filter( $scored, function( $s ) { return $s['score'] <= 30; } );
+    $top_bull = array_slice( $bullish, 0, 10 );
+    $top_bear = array_slice( array_values( $bearish ), 0, 10 );
+
+    // 비교 기준일 레이블
+    $old_date_label = '';
+    if ( ! empty( $old_date_str ) ) {
+        $old_diff = (int) ( ( strtotime( $data_date ) - strtotime( substr( $old_date_str, 0, 4 ) . '-' . substr( $old_date_str, 4, 2 ) . '-' . substr( $old_date_str, 6, 2 ) ) ) / 86400 );
+        $old_date_label = $old_diff . '거래일';
+    }
+
+    ob_start();
+    ?>
+    <div class="tg-sa-market-date">📅 기준일: <?php echo esc_html( $date_fmt ); ?> · 분석 대상: <?php echo count( $scored ); ?>종목</div>
+
+    <!-- Section Box: 박스권 + 거래량 증가 종목 -->
+    <div class="tg-sa-card tg-sa-scr-section-box">
+        <div class="tg-sa-card-title">📦 박스권 + 거래량 증가 종목</div>
+        <div class="tg-sa-box-subtitle">최근 <?php echo esc_html( $old_date_label ?: '5거래일' ); ?>간 가격 변동 3% 이내이면서 거래량이 1.3배 이상 증가한 종목</div>
+        <?php if ( empty( $box_stocks ) ) : ?>
+            <div class="tg-sa-empty">현재 박스권 + 거래량 증가 조건을 충족하는 종목이 없습니다.</div>
+        <?php else : ?>
+            <div class="tg-sa-box-cards">
+            <?php foreach ( $box_stocks as $rank => $bitem ) :
+                $bstk       = $bitem['stock'];
+                $vol_ratio  = $bitem['vol_ratio'];
+                $prc_chg    = $bitem['price_change_pct'];
+                $prc_dir    = $bitem['price_direction'];
+                $old_price  = $bitem['old_price'];
+                $old_vol    = $bitem['old_vol'];
+                $cur_price  = (int) $bstk['clpr'];
+                $cur_vol    = (int) $bstk['trqu'];
+                $fltRt      = floatval( $bstk['fltRt'] ?? 0 );
+                $vs         = intval( $bstk['vs'] ?? 0 );
+                $mrkt       = esc_html( $bstk['mrktCls'] ?? '' );
+
+                // Volume badge
+                if ( $vol_ratio >= 2.0 ) {
+                    $vol_badge_cls  = 'tg-sa-box-vol-explode';
+                    $vol_badge_text = '거래량 폭증';
+                    $vol_badge_icon = '🔥🔥';
+                } elseif ( $vol_ratio >= 1.5 ) {
+                    $vol_badge_cls  = 'tg-sa-box-vol-surge';
+                    $vol_badge_text = '거래량 급증';
+                    $vol_badge_icon = '🔥';
+                } else {
+                    $vol_badge_cls  = 'tg-sa-box-vol-up';
+                    $vol_badge_text = '거래량 증가';
+                    $vol_badge_icon = '📈';
+                }
+            ?>
+                <div class="tg-sa-box-card">
+                    <div class="tg-sa-box-card-rank"><?php echo $rank + 1; ?></div>
+                    <div class="tg-sa-box-card-header">
+                        <div class="tg-sa-box-card-name"><?php echo esc_html( $bstk['itmsNm'] ); ?></div>
+                        <?php if ( $mrkt ) : ?>
+                            <span class="tg-sa-box-market-badge"><?php echo $mrkt; ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="tg-sa-box-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>">
+                        <?php echo thisgun_sa_fmt_price( $cur_price ); ?>원
+                        <span class="tg-sa-box-card-daily">(<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</span>
+                        <span class="tg-sa-box-badge-box">📊 박스권</span>
+                    </div>
+                    <div class="tg-sa-box-card-compare">
+                        <?php echo esc_html( $old_date_label ?: '5거래일' ); ?> 전 대비 가격변동: <strong><?php echo $prc_dir . $prc_chg; ?>%</strong>
+                    </div>
+                    <div class="tg-sa-box-card-vol">
+                        거래량 변화: <strong><?php echo $vol_ratio; ?>배 증가</strong> <?php echo $vol_badge_icon; ?>
+                        <span class="tg-sa-box-vol-detail">(<?php echo thisgun_sa_fmt_volume( $old_vol ); ?> → <?php echo thisgun_sa_fmt_volume( $cur_vol ); ?>)</span>
+                    </div>
+                    <div class="tg-sa-box-tags">
+                        <span class="tg-sa-box-tag tg-sa-box-tag-box">박스권</span>
+                        <span class="tg-sa-box-tag <?php echo $vol_badge_cls; ?>"><?php echo $vol_badge_text; ?></span>
+                        <span class="tg-sa-box-tag tg-sa-box-tag-supply">수급관심</span>
+                        <?php if ( $vol_ratio >= 2.0 ) : ?>
+                            <span class="tg-sa-box-tag tg-sa-box-tag-breakout">횡보돌파 가능</span>
+                        <?php endif; ?>
+                    </div>
+                    <button class="tg-sa-box-chart-btn" data-code="<?php echo esc_attr( $bstk['srtnCd'] ); ?>" data-name="<?php echo esc_attr( $bstk['itmsNm'] ); ?>">📊 차트 보기</button>
+                </div>
+            <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <div class="tg-sa-box-footer">
+            <div class="tg-sa-box-footer-tip">💡 박스권에서 거래량이 증가하는 것은 수급 변화(매집)의 간접적 신호일 수 있습니다.</div>
+            <div class="tg-sa-box-footer-warn">⚠️ 본 정보는 참고용이며, 투자 판단은 본인의 책임입니다.</div>
+        </div>
+    </div>
+
+    <!-- Section A: 관심 종목 (강세 TOP 10) -->
+    <div class="tg-sa-card tg-sa-scr-section-bull">
+        <div class="tg-sa-card-title">🔥 <?php echo $day_label; ?> 관심 종목 (기술적 강세 TOP 10)</div>
+        <?php if ( empty( $top_bull ) ) : ?>
+            <div class="tg-sa-empty">오늘 기술적 강세 조건(70점+)을 충족하는 종목이 없습니다.</div>
+        <?php else : ?>
+            <div class="tg-sa-scr-cards">
+            <?php foreach ( $top_bull as $rank => $item ) :
+                $stk   = $item['stock'];
+                $score = $item['score'];
+                $sigs  = $item['signals'];
+                $fltRt = floatval( $stk['fltRt'] ?? 0 );
+                $vs    = intval( $stk['vs'] ?? 0 );
+                $stars = $score >= 90 ? 5 : ( $score >= 80 ? 4 : 3 );
+                $star_str = str_repeat( '⭐', $stars );
+                $mrkt  = esc_html( $stk['mrktCls'] ?? '' );
+            ?>
+                <div class="tg-sa-scr-card tg-sa-scr-card-bull">
+                    <div class="tg-sa-scr-card-rank"><?php echo $rank + 1; ?></div>
+                    <div class="tg-sa-scr-card-header">
+                        <div class="tg-sa-scr-card-name"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
+                        <?php if ( $mrkt ) : ?>
+                            <span class="tg-sa-scr-market-badge"><?php echo $mrkt; ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?>원</div>
+                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+                    <div class="tg-sa-scr-score-wrap">
+                        <div class="tg-sa-scr-score-bar">
+                            <div class="tg-sa-scr-score-fill tg-sa-scr-score-high" style="width:<?php echo $score; ?>%;"></div>
+                        </div>
+                        <span class="tg-sa-scr-score-num tg-sa-scr-score-num-high"><?php echo $score; ?>점</span>
+                    </div>
+                    <div class="tg-sa-scr-stars"><?php echo $star_str; ?></div>
+                    <?php if ( ! empty( $sigs ) ) : ?>
+                        <div class="tg-sa-scr-signals">
+                            <?php foreach ( array_slice( $sigs, 0, 4 ) as $sig ) : ?>
+                                <span class="tg-sa-scr-signal-tag" style="background:<?php echo esc_attr( $sig['color'] ); ?>;"><?php echo esc_html( $sig['text'] ); ?></span>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Section B: 주의 종목 (약세 TOP 10) -->
+    <div class="tg-sa-card tg-sa-scr-section-bear">
+        <div class="tg-sa-card-title">⚠️ <?php echo $day_label; ?> 주의 종목 (기술적 약세 TOP 10)</div>
+        <?php if ( empty( $top_bear ) ) : ?>
+            <div class="tg-sa-empty">오늘 기술적 약세 조건(30점-)을 충족하는 종목이 없습니다.</div>
+        <?php else : ?>
+            <div class="tg-sa-scr-cards">
+            <?php foreach ( $top_bear as $rank => $item ) :
+                $stk   = $item['stock'];
+                $score = $item['score'];
+                $sigs  = $item['signals'];
+                $fltRt = floatval( $stk['fltRt'] ?? 0 );
+                $vs    = intval( $stk['vs'] ?? 0 );
+                $stars = $score <= 10 ? 1 : ( $score <= 20 ? 1 : 2 );
+                $star_str = str_repeat( '⭐', $stars );
+                $mrkt  = esc_html( $stk['mrktCls'] ?? '' );
+            ?>
+                <div class="tg-sa-scr-card tg-sa-scr-card-bear">
+                    <div class="tg-sa-scr-card-rank"><?php echo $rank + 1; ?></div>
+                    <div class="tg-sa-scr-card-header">
+                        <div class="tg-sa-scr-card-name"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
+                        <?php if ( $mrkt ) : ?>
+                            <span class="tg-sa-scr-market-badge tg-sa-scr-market-badge-bear"><?php echo $mrkt; ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?>원</div>
+                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+                    <div class="tg-sa-scr-score-wrap">
+                        <div class="tg-sa-scr-score-bar">
+                            <div class="tg-sa-scr-score-fill tg-sa-scr-score-low" style="width:<?php echo $score; ?>%;"></div>
+                        </div>
+                        <span class="tg-sa-scr-score-num tg-sa-scr-score-num-low"><?php echo $score; ?>점</span>
+                    </div>
+                    <div class="tg-sa-scr-stars"><?php echo $star_str; ?></div>
+                    <?php if ( ! empty( $sigs ) ) : ?>
+                        <div class="tg-sa-scr-signals">
+                            <?php foreach ( array_slice( $sigs, 0, 4 ) as $sig ) : ?>
+                                <span class="tg-sa-scr-signal-tag" style="background:<?php echo esc_attr( $sig['color'] ); ?>;"><?php echo esc_html( $sig['text'] ); ?></span>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Section C: 전체 스크리닝 결과 -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📊 전체 스크리닝 결과 (<?php echo count( $scored ); ?>종목)</div>
+        <div class="tg-sa-table-wrap">
+            <table class="tg-sa-table tg-sa-scr-table" id="tg-sa-scr-table">
+                <thead>
+                    <tr>
+                        <th data-sort="rank" class="tg-sa-sortable">순위</th>
+                        <th data-sort="name" class="tg-sa-sortable">종목명</th>
+                        <th data-sort="market">시장</th>
+                        <th data-sort="price" class="tg-sa-sortable">현재가</th>
+                        <th data-sort="change" class="tg-sa-sortable">등락률</th>
+                        <th data-sort="volume" class="tg-sa-sortable">거래량</th>
+                        <th data-sort="score" class="tg-sa-sortable tg-sa-sort-active">점수 ▼</th>
+                        <th>신호</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ( $scored as $rank => $item ) :
+                    $stk   = $item['stock'];
+                    $score = $item['score'];
+                    $sigs  = $item['signals'];
+                    $fltRt = floatval( $stk['fltRt'] ?? 0 );
+                    $vs    = intval( $stk['vs'] ?? 0 );
+                    $td_cls = $vs > 0 ? 'tg-sa-td-up' : ( $vs < 0 ? 'tg-sa-td-down' : 'tg-sa-td-flat' );
+                    $score_cls = $score >= 70 ? 'tg-sa-scr-badge-high' : ( $score <= 30 ? 'tg-sa-scr-badge-low' : 'tg-sa-scr-badge-mid' );
+                ?>
+                    <tr data-rank="<?php echo $rank + 1; ?>" data-name="<?php echo esc_attr( $stk['itmsNm'] ); ?>" data-price="<?php echo intval( $stk['clpr'] ); ?>" data-change="<?php echo $fltRt; ?>" data-volume="<?php echo intval( $stk['trqu'] ); ?>" data-score="<?php echo $score; ?>">
+                        <td><?php echo $rank + 1; ?></td>
+                        <td class="tg-sa-td-name"><?php echo esc_html( $stk['itmsNm'] ); ?></td>
+                        <td><span class="tg-sa-scr-market-sm"><?php echo esc_html( $stk['mrktCls'] ?? '' ); ?></span></td>
+                        <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?></td>
+                        <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct( $fltRt ); ?></td>
+                        <td><?php echo thisgun_sa_fmt_volume( $stk['trqu'] ); ?></td>
+                        <td><span class="tg-sa-scr-badge <?php echo $score_cls; ?>"><?php echo $score; ?></span></td>
+                        <td class="tg-sa-scr-signals-cell">
+                            <?php foreach ( array_slice( $sigs, 0, 3 ) as $sig ) : ?>
+                                <span class="tg-sa-scr-signal-sm" style="background:<?php echo esc_attr( $sig['color'] ); ?>;"><?php echo esc_html( $sig['text'] ); ?></span>
+                            <?php endforeach; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 면책 문구 -->
+    <div class="tg-sa-disclaimer" style="margin-top:8px;">
+        <span class="tg-sa-disclaimer-icon">⚠️</span>
+        <div>본 스크리닝은 당일 기술적 지표(가격, 거래량, 캔들 패턴)에 기반한 자동 분류이며, 종목 추천이 아닙니다. 투자 판단은 본인의 책임입니다.</div>
+    </div>
+    <?php
+    return ob_get_clean();
+}
+
+/* ──────────────────────────────────────────────
+ *  6. Shortcode: [thisgun_stock_analysis]
+ * ────────────────────────────────────────────── */
+
+add_shortcode( 'thisgun_stock_analysis', function() {
+    ob_start();
+
+    $nonce    = wp_create_nonce( 'thisgun_sa_nonce' );
+    $ajax_url = admin_url( 'admin-ajax.php' );
+    $has_key  = defined( 'THISGUN_DATA_GO_KR_KEY' ) && ! empty( THISGUN_DATA_GO_KR_KEY );
+    ?>
+    <style>
+    /* ── Stock Analysis Dashboard ── */
+    .tg-sa-wrap{max-width:960px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif}
+
+    /* Disclaimer */
+    .tg-sa-disclaimer{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #f59e0b;border-radius:12px;padding:14px 20px;margin-bottom:24px;display:flex;align-items:center;gap:10px;font-size:13px;color:#92400e;line-height:1.5}
+    .tg-sa-disclaimer-icon{font-size:20px;flex-shrink:0}
+
+    /* Hero */
+    .tg-sa-hero{background:linear-gradient(135deg,#1a237e 0%,#283593 100%);border-radius:20px;padding:48px 32px 40px;text-align:center;margin-bottom:32px;position:relative;overflow:hidden}
+    .tg-sa-hero::before{content:'';position:absolute;top:-50%;right:-30%;width:60%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%);pointer-events:none}
+    .tg-sa-hero-icon{font-size:48px;margin-bottom:12px;display:block}
+    .tg-sa-hero h2{color:#fff;font-size:28px;font-weight:800;margin:0 0 8px;letter-spacing:-.5px}
+    .tg-sa-hero p{color:rgba(255,255,255,.75);font-size:15px;margin:0 0 28px}
+
+    /* Tabs */
+    .tg-sa-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:28px}
+    .tg-sa-tab{padding:10px 24px;border-radius:25px;border:2px solid rgba(255,255,255,.25);background:transparent;color:rgba(255,255,255,.8);font-size:14px;font-weight:600;cursor:pointer;transition:all .2s}
+    .tg-sa-tab:hover{background:rgba(255,255,255,.1);color:#fff}
+    .tg-sa-tab.active{background:#fff;color:#1a237e;border-color:#fff}
+
+    /* Search */
+    .tg-sa-search-box{display:flex;gap:10px;max-width:560px;margin:0 auto 20px;position:relative}
+    .tg-sa-search-box input{flex:1;padding:14px 20px;border:none;border-radius:12px;font-size:16px;background:#fff;color:#1e293b;box-shadow:0 4px 20px rgba(0,0,0,.15);outline:none;transition:box-shadow .2s}
+    .tg-sa-search-box input::placeholder{color:#94a3b8}
+    .tg-sa-search-box input:focus{box-shadow:0 4px 24px rgba(26,35,126,.3)}
+    .tg-sa-search-box button{padding:14px 28px;border:none;border-radius:12px;background:#fff;color:#1a237e;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+    .tg-sa-search-box button:hover{background:#e8eaf6;transform:translateY(-1px)}
+    .tg-sa-search-box button:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+    /* Popular tags */
+    .tg-sa-tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+    .tg-sa-tag{padding:6px 16px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);border-radius:20px;color:rgba(255,255,255,.9);font-size:13px;cursor:pointer;transition:all .2s;text-decoration:none}
+    .tg-sa-tag:hover{background:rgba(255,255,255,.25);color:#fff;transform:translateY(-1px)}
+
+    /* Tab Content Areas */
+    .tg-sa-tab-content{display:none}
+    .tg-sa-tab-content.active{display:block}
+
+    /* Loading */
+    .tg-sa-loading{text-align:center;padding:48px 20px;display:none}
+    .tg-sa-spinner{display:inline-block;width:40px;height:40px;border:3px solid #e2e8f0;border-top-color:#1a237e;border-radius:50%;animation:tgSaSpin 0.8s linear infinite}
+    @keyframes tgSaSpin{to{transform:rotate(360deg)}}
+    .tg-sa-loading-text{color:#64748b;font-size:14px;margin-top:12px}
+
+    /* Message */
+    .tg-sa-message{text-align:center;padding:48px 20px;display:none}
+    .tg-sa-message-icon{font-size:48px;margin-bottom:12px;display:block}
+    .tg-sa-message-text{color:#64748b;font-size:15px;line-height:1.6}
+
+    /* Cards */
+    .tg-sa-card{background:#fff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;margin-bottom:24px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+    .tg-sa-card-title{padding:20px 24px;font-size:17px;font-weight:700;color:#1e293b;border-bottom:1px solid #f1f5f9}
+
+    /* Info Card */
+    .tg-sa-info-card .tg-sa-info-header{display:flex;justify-content:space-between;align-items:center;padding:24px;border-bottom:1px solid #f1f5f9;flex-wrap:wrap;gap:16px}
+    .tg-sa-stock-name{font-size:22px;font-weight:800;color:#1e293b}
+    .tg-sa-stock-code{font-size:13px;color:#94a3b8;margin-top:2px}
+    .tg-sa-price-block{text-align:right}
+    .tg-sa-cur-price{font-size:28px;font-weight:800;letter-spacing:-.5px}
+    .tg-sa-cur-change{font-size:15px;font-weight:600;margin-top:2px}
+    .tg-sa-up .tg-sa-cur-price,.tg-sa-up .tg-sa-cur-change{color:#d32f2f}
+    .tg-sa-down .tg-sa-cur-price,.tg-sa-down .tg-sa-cur-change{color:#1565c0}
+    .tg-sa-flat .tg-sa-cur-price,.tg-sa-flat .tg-sa-cur-change{color:#757575}
+    .tg-sa-c-up{color:#d32f2f!important}
+    .tg-sa-c-down{color:#1565c0!important}
+    .tg-sa-info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+    .tg-sa-info-item{padding:14px 16px;text-align:center;border-right:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9}
+    .tg-sa-info-item:nth-child(3n){border-right:none}
+    .tg-sa-info-item:nth-last-child(-n+3){border-bottom:none}
+    .tg-sa-info-item span{font-size:12px;color:#94a3b8;display:block;margin-bottom:4px}
+    .tg-sa-info-item strong{font-size:15px;color:#1e293b}
+
+    /* Candlestick Chart */
+    .tg-sa-candle-wrap{padding:20px 24px 16px}
+    .tg-sa-candle-chart{position:relative;display:flex;gap:0}
+    .tg-sa-candle-yaxis{display:flex;flex-direction:column;justify-content:space-between;width:72px;flex-shrink:0;padding:0 8px 0 0;height:220px}
+    .tg-sa-candle-yaxis span{font-size:10px;color:#94a3b8;text-align:right;white-space:nowrap}
+    .tg-sa-candle-area{flex:1;height:220px;position:relative;overflow-x:auto;overflow-y:hidden}
+    .tg-sa-candle-grid{position:absolute;inset:0;pointer-events:none}
+    .tg-sa-grid-line{position:absolute;left:0;right:0;height:1px;background:#f1f5f9}
+    .tg-sa-candle-container{display:flex;align-items:flex-end;gap:2px;height:100%;min-width:max-content;padding:0 4px}
+    .tg-sa-candle{display:flex;flex-direction:column;align-items:center;width:10px;position:absolute;cursor:crosshair}
+    .tg-sa-candle{position:relative;display:inline-flex;flex-direction:column;align-items:center}
+    .tg-sa-wick-top,.tg-sa-wick-bot{width:1px;background:#9ca3af}
+    .tg-sa-candle-body{width:8px;min-height:1px;border-radius:1px}
+    .tg-sa-candle-up .tg-sa-wick-top,.tg-sa-candle-up .tg-sa-wick-bot{background:#d32f2f}
+    .tg-sa-candle-up .tg-sa-candle-body{background:#d32f2f}
+    .tg-sa-candle-down .tg-sa-wick-top,.tg-sa-candle-down .tg-sa-wick-bot{background:#1565c0}
+    .tg-sa-candle-down .tg-sa-candle-body{background:#1565c0}
+    .tg-sa-candle-xaxis{display:flex;justify-content:space-between;position:relative;height:24px;margin-top:8px;margin-left:72px}
+    .tg-sa-candle-xaxis span{font-size:10px;color:#94a3b8;position:absolute;transform:translateX(-50%);white-space:nowrap}
+
+    /* Moving Averages */
+    .tg-sa-ma-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid #f1f5f9}
+    .tg-sa-ma-item{padding:20px;text-align:center;border-right:1px solid #f1f5f9}
+    .tg-sa-ma-item:last-child{border-right:none}
+    .tg-sa-ma-dot{width:10px;height:10px;border-radius:50%;margin:0 auto 8px}
+    .tg-sa-ma-label{font-size:12px;color:#94a3b8;margin-bottom:6px}
+    .tg-sa-ma-val{font-size:18px;font-weight:700;color:#1e293b;margin-bottom:4px}
+    .tg-sa-ma-diff{font-size:13px;font-weight:600}
+    .tg-sa-signal{padding:16px 24px;display:flex;align-items:center;gap:12px}
+    .tg-sa-signal-bull{background:#fef2f2}
+    .tg-sa-signal-bear{background:#eff6ff}
+    .tg-sa-signal-neutral{background:#f9fafb}
+    .tg-sa-signal-title{font-size:15px;font-weight:700;white-space:nowrap}
+    .tg-sa-signal-desc{font-size:13px;color:#64748b;line-height:1.5}
+    .tg-sa-signal-bull .tg-sa-signal-title{color:#dc2626}
+    .tg-sa-signal-bear .tg-sa-signal-title{color:#2563eb}
+
+    /* RSI */
+    .tg-sa-rsi-wrap{padding:24px}
+    .tg-sa-rsi-value{font-size:32px;font-weight:800;text-align:center;margin-bottom:16px}
+    .tg-sa-rsi-bar{position:relative;margin-bottom:12px}
+    .tg-sa-rsi-bar{display:flex;height:24px;border-radius:12px;overflow:hidden;position:relative}
+    .tg-sa-rsi-zone{height:100%}
+    .tg-sa-rsi-oversold{width:30%;background:linear-gradient(90deg,#dbeafe,#93c5fd)}
+    .tg-sa-rsi-neutral{width:40%;background:linear-gradient(90deg,#f3f4f6,#e5e7eb,#f3f4f6)}
+    .tg-sa-rsi-overbought{width:30%;background:linear-gradient(90deg,#fca5a5,#fecaca)}
+    .tg-sa-rsi-marker{position:absolute;top:-4px;width:4px;height:32px;background:#1e293b;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 6px rgba(0,0,0,.3)}
+    .tg-sa-rsi-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:#94a3b8}
+    .tg-sa-rsi-text{text-align:center;font-size:15px;font-weight:700;margin-top:8px}
+    .tg-sa-empty-indicator{padding:24px;text-align:center;color:#94a3b8;font-size:14px}
+
+    /* Volume */
+    .tg-sa-vol-wrap{padding:24px}
+    .tg-sa-vol-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+    .tg-sa-vol-item{text-align:center}
+    .tg-sa-vol-item span{display:block;font-size:12px;color:#94a3b8;margin-bottom:4px}
+    .tg-sa-vol-item strong{font-size:18px;color:#1e293b}
+    .tg-sa-vol-bar-wrap{margin-bottom:12px}
+    .tg-sa-vol-bar-label{font-size:12px;color:#94a3b8;margin-bottom:6px}
+    .tg-sa-vol-bar-bg{height:20px;background:#f1f5f9;border-radius:10px;position:relative;overflow:hidden}
+    .tg-sa-vol-bar-ref{position:absolute;height:100%;background:rgba(59,130,246,.15);border-right:2px dashed #3b82f6}
+    .tg-sa-vol-bar-fill{position:absolute;height:100%;background:linear-gradient(90deg,#3b82f6,#60a5fa);border-radius:10px;transition:width .5s}
+    .tg-sa-vol-surge{background:linear-gradient(90deg,#dc2626,#ef4444)!important}
+    .tg-sa-vol-alert{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px 16px;color:#dc2626;font-weight:600;font-size:14px;text-align:center}
+
+    /* Bollinger */
+    .tg-sa-bb-wrap{padding:24px}
+    .tg-sa-bb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+    .tg-sa-bb-item{text-align:center;padding:16px;border-radius:12px}
+    .tg-sa-bb-item span{display:block;font-size:12px;color:#94a3b8;margin-bottom:4px}
+    .tg-sa-bb-item strong{font-size:18px;color:#1e293b}
+    .tg-sa-bb-upper{background:#fef2f2}
+    .tg-sa-bb-upper strong{color:#dc2626}
+    .tg-sa-bb-middle{background:#f9fafb}
+    .tg-sa-bb-lower{background:#eff6ff}
+    .tg-sa-bb-lower strong{color:#2563eb}
+    .tg-sa-bb-bar{margin-bottom:16px}
+    .tg-sa-bb-bar-bg{height:16px;background:linear-gradient(90deg,#dbeafe,#f3f4f6,#fecaca);border-radius:8px;position:relative}
+    .tg-sa-bb-bar-marker{position:absolute;top:-4px;width:6px;height:24px;background:#1e293b;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 6px rgba(0,0,0,.3)}
+    .tg-sa-bb-bar-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:#94a3b8}
+    .tg-sa-bb-position{text-align:center;font-size:15px;font-weight:700;margin-bottom:8px}
+    .tg-sa-bb-width{text-align:center;font-size:13px;color:#64748b}
+
+    /* Market Overview (Tab2) */
+    .tg-sa-market-date{text-align:center;font-size:14px;color:#64748b;margin-bottom:20px;font-weight:600}
+
+    /* Tables */
+    .tg-sa-table-wrap{overflow-x:auto}
+    .tg-sa-table{width:100%;border-collapse:collapse;font-size:14px}
+    .tg-sa-table thead{background:#f8fafc}
+    .tg-sa-table th{padding:12px 14px;text-align:center;font-weight:600;color:#64748b;font-size:13px;border-bottom:2px solid #e2e8f0;white-space:nowrap}
+    .tg-sa-table td{padding:10px 14px;text-align:center;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+    .tg-sa-table tbody tr:last-child td{border-bottom:none}
+    .tg-sa-table tbody tr:hover{background:#f8fafc}
+    .tg-sa-td-name{font-weight:600;color:#1e293b;text-align:left!important}
+    .tg-sa-td-price{font-weight:700;color:#1e293b}
+    .tg-sa-td-up{color:#d32f2f;font-weight:600}
+    .tg-sa-td-down{color:#1565c0;font-weight:600}
+    .tg-sa-td-flat{color:#757575}
+    .tg-sa-row-up{background:rgba(211,47,47,.03)}
+    .tg-sa-row-down{background:rgba(21,101,192,.03)}
+    .tg-sa-row-up:hover{background:rgba(211,47,47,.07)!important}
+    .tg-sa-row-down:hover{background:rgba(21,101,192,.07)!important}
+
+    /* Stock cards grid (gainers/losers) */
+    .tg-sa-stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:20px 24px}
+    .tg-sa-stock-card{padding:16px;border-radius:12px;border:1px solid #e2e8f0;text-align:center;transition:transform .2s,box-shadow .2s}
+    .tg-sa-stock-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1)}
+    .tg-sa-stock-up{background:#fff5f5;border-color:#fecaca}
+    .tg-sa-stock-down{background:#eff6ff;border-color:#bfdbfe}
+    .tg-sa-sc-name{font-size:14px;font-weight:700;color:#1e293b;margin-bottom:4px}
+    .tg-sa-sc-price{font-size:16px;font-weight:800;color:#1e293b;margin-bottom:2px}
+    .tg-sa-sc-change{font-size:14px;font-weight:700;margin-bottom:4px}
+    .tg-sa-sc-vol{font-size:11px;color:#94a3b8}
+
+    /* Tab 3: Links */
+    .tg-sa-links-section{margin-bottom:24px}
+    .tg-sa-links-title{font-size:17px;font-weight:700;color:#1e293b;margin-bottom:12px;padding-left:4px}
+    .tg-sa-links-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+    .tg-sa-link-card{display:flex;align-items:center;gap:14px;padding:18px 20px;background:#fff;border-radius:14px;border:1px solid #e2e8f0;text-decoration:none;color:inherit;transition:all .2s}
+    .tg-sa-link-card:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(0,0,0,.08);border-color:#c7d2fe}
+    .tg-sa-link-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .tg-sa-link-info{flex:1;min-width:0}
+    .tg-sa-link-name{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:2px}
+    .tg-sa-link-desc{font-size:12px;color:#94a3b8;line-height:1.4}
+    .tg-sa-link-arrow{color:#c7d2fe;font-size:18px;flex-shrink:0;transition:color .2s}
+    .tg-sa-link-card:hover .tg-sa-link-arrow{color:#6366f1}
+
+    /* Empty state */
+    .tg-sa-empty{text-align:center;padding:40px 20px;color:#94a3b8;font-size:14px}
+
+    /* ── Screening Tab (Tab 4) ── */
+    .tg-sa-scr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;padding:20px 24px}
+    .tg-sa-scr-card{position:relative;padding:20px 18px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.15);transition:transform .2s,box-shadow .2s}
+    .tg-sa-scr-card:hover{transform:translateY(-3px);box-shadow:0 6px 24px rgba(0,0,0,.12)}
+    .tg-sa-scr-card-bull{background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-color:#86efac}
+    .tg-sa-scr-card-bear{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-color:#fdba74}
+    .tg-sa-scr-card-rank{position:absolute;top:10px;right:14px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#64748b}
+    .tg-sa-scr-card-bull .tg-sa-scr-card-rank{background:rgba(34,197,94,.15);color:#166534}
+    .tg-sa-scr-card-bear .tg-sa-scr-card-rank{background:rgba(249,115,22,.15);color:#9a3412}
+    .tg-sa-scr-card-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+    .tg-sa-scr-card-name{font-size:15px;font-weight:800;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+    .tg-sa-scr-market-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(99,102,241,.12);color:#4f46e5}
+    .tg-sa-scr-market-badge-bear{background:rgba(249,115,22,.12);color:#c2410c}
+    .tg-sa-scr-card-price{font-size:20px;font-weight:800;margin-bottom:2px}
+    .tg-sa-scr-card-change{font-size:13px;font-weight:600;margin-bottom:10px}
+    .tg-sa-scr-score-wrap{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+    .tg-sa-scr-score-bar{flex:1;height:8px;border-radius:4px;background:#e2e8f0;overflow:hidden}
+    .tg-sa-scr-score-fill{height:100%;border-radius:4px;transition:width .4s}
+    .tg-sa-scr-score-high{background:linear-gradient(90deg,#22c55e,#16a34a)}
+    .tg-sa-scr-score-low{background:linear-gradient(90deg,#f97316,#dc2626)}
+    .tg-sa-scr-score-mid{background:linear-gradient(90deg,#facc15,#eab308)}
+    .tg-sa-scr-score-num{font-size:14px;font-weight:800;white-space:nowrap}
+    .tg-sa-scr-score-num-high{color:#16a34a}
+    .tg-sa-scr-score-num-low{color:#dc2626}
+    .tg-sa-scr-score-num-mid{color:#ca8a04}
+    .tg-sa-scr-stars{font-size:14px;margin-bottom:8px}
+    .tg-sa-scr-signals{display:flex;flex-wrap:wrap;gap:5px}
+    .tg-sa-scr-signal-tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;color:#fff;line-height:1.3}
+    .tg-sa-scr-signal-sm{display:inline-block;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:600;color:#fff;line-height:1.2}
+    .tg-sa-scr-signals-cell{text-align:left!important;white-space:normal!important}
+    .tg-sa-scr-badge{display:inline-block;min-width:36px;text-align:center;padding:4px 10px;border-radius:8px;font-size:13px;font-weight:800;color:#fff}
+    .tg-sa-scr-badge-high{background:linear-gradient(135deg,#22c55e,#16a34a)}
+    .tg-sa-scr-badge-low{background:linear-gradient(135deg,#f97316,#dc2626)}
+    .tg-sa-scr-badge-mid{background:linear-gradient(135deg,#facc15,#eab308);color:#422006}
+    .tg-sa-scr-market-sm{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;background:#f1f5f9;color:#64748b}
+    .tg-sa-sortable{cursor:pointer;user-select:none;position:relative}
+    .tg-sa-sortable:hover{background:#eef2ff}
+    .tg-sa-sort-active{background:#eef2ff;color:#4f46e5!important}
+    .tg-sa-scr-section-bull .tg-sa-card-title{background:linear-gradient(90deg,#f0fdf4,#fff);color:#166534}
+    .tg-sa-scr-section-bear .tg-sa-card-title{background:linear-gradient(90deg,#fff7ed,#fff);color:#9a3412}
+
+    /* ── Box Range + Volume Section ── */
+    .tg-sa-scr-section-box .tg-sa-card-title{background:linear-gradient(90deg,#f5f0ff,#fff);color:#6b21a8;font-size:18px}
+    .tg-sa-box-subtitle{padding:0 24px 16px;font-size:13px;color:#7c3aed;line-height:1.5;margin-top:-4px}
+    .tg-sa-box-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;padding:0 24px 20px}
+    .tg-sa-box-card{position:relative;padding:20px 18px 16px;border-radius:14px;background:linear-gradient(135deg,#f5f0ff,#ede7ff);border:1px solid #d8b4fe;border-left:4px solid #8e44ad;transition:transform .2s,box-shadow .2s}
+    .tg-sa-box-card:hover{transform:translateY(-3px);box-shadow:0 6px 24px rgba(142,68,173,.15)}
+    .tg-sa-box-card-rank{position:absolute;top:10px;right:14px;width:28px;height:28px;border-radius:50%;background:rgba(142,68,173,.12);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#7c3aed}
+    .tg-sa-box-card-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+    .tg-sa-box-card-name{font-size:15px;font-weight:800;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+    .tg-sa-box-market-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(142,68,173,.12);color:#7c3aed}
+    .tg-sa-box-card-price{font-size:18px;font-weight:800;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .tg-sa-box-card-daily{font-size:13px;font-weight:600}
+    .tg-sa-box-badge-box{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(34,197,94,.12);color:#16a34a}
+    .tg-sa-box-card-compare{font-size:13px;color:#64748b;margin-bottom:4px;line-height:1.5}
+    .tg-sa-box-card-compare strong{color:#1e293b}
+    .tg-sa-box-card-vol{font-size:13px;color:#64748b;margin-bottom:10px;line-height:1.5}
+    .tg-sa-box-card-vol strong{color:#8e44ad}
+    .tg-sa-box-vol-detail{font-size:11px;color:#94a3b8;margin-left:4px}
+    .tg-sa-box-tags{display:flex;flex-wrap:wrap;gap:5px}
+    .tg-sa-box-tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;color:#fff;line-height:1.3}
+    .tg-sa-box-tag-box{background:#22c55e}
+    .tg-sa-box-vol-explode{background:#dc2626}
+    .tg-sa-box-vol-surge{background:#f97316}
+    .tg-sa-box-vol-up{background:#3b82f6}
+    .tg-sa-box-tag-supply{background:#8b5cf6}
+    .tg-sa-box-tag-breakout{background:#ec4899}
+    .tg-sa-box-footer{padding:16px 24px;border-top:1px solid #e9d5ff}
+    .tg-sa-box-footer-tip{font-size:13px;color:#7c3aed;line-height:1.6;margin-bottom:4px}
+    .tg-sa-box-footer-warn{font-size:12px;color:#94a3b8;line-height:1.5}
+
+    /* Mobile */
+    @media(max-width:640px){
+        .tg-sa-hero{padding:36px 20px 32px;border-radius:16px}
+        .tg-sa-hero h2{font-size:22px}
+        .tg-sa-hero p{font-size:13px}
+        .tg-sa-search-box{flex-direction:column}
+        .tg-sa-search-box button{padding:12px}
+        .tg-sa-tabs{gap:6px}
+        .tg-sa-tab{padding:8px 16px;font-size:13px}
+        .tg-sa-info-card .tg-sa-info-header{flex-direction:column;align-items:flex-start}
+        .tg-sa-price-block{text-align:left}
+        .tg-sa-cur-price{font-size:24px}
+        .tg-sa-info-grid{grid-template-columns:repeat(2,1fr)}
+        .tg-sa-info-item:nth-child(3n){border-right:1px solid #f1f5f9}
+        .tg-sa-info-item:nth-child(2n){border-right:none}
+        .tg-sa-ma-grid{grid-template-columns:1fr}
+        .tg-sa-ma-item{border-right:none!important;border-bottom:1px solid #f1f5f9}
+        .tg-sa-ma-item:last-child{border-bottom:none}
+        .tg-sa-vol-grid{grid-template-columns:1fr}
+        .tg-sa-bb-grid{grid-template-columns:1fr}
+        .tg-sa-stock-grid{grid-template-columns:repeat(2,1fr);padding:12px}
+        .tg-sa-stock-card{padding:12px}
+        .tg-sa-links-grid{grid-template-columns:1fr}
+        .tg-sa-candle-yaxis{width:56px}
+        .tg-sa-candle-xaxis{margin-left:56px}
+        .tg-sa-scr-cards{grid-template-columns:repeat(2,1fr);padding:12px;gap:10px}
+        .tg-sa-scr-card{padding:14px 12px 12px}
+        .tg-sa-scr-card-name{font-size:13px;max-width:100px}
+        .tg-sa-scr-card-price{font-size:16px}
+        .tg-sa-scr-table{font-size:12px}
+        .tg-sa-scr-table th,.tg-sa-scr-table td{padding:8px 6px}
+        .tg-sa-box-cards{grid-template-columns:1fr;padding:0 12px 12px;gap:10px}
+        .tg-sa-box-card{padding:14px 12px 12px}
+        .tg-sa-box-card-name{font-size:13px;max-width:140px}
+        .tg-sa-box-card-price{font-size:16px}
+        .tg-sa-box-subtitle{padding:0 12px 12px;font-size:12px}
+        .tg-sa-box-footer{padding:12px}
+    }
+
+    /* Dark mode */
+    body.dark-mode .tg-sa-disclaimer{background:linear-gradient(135deg,#422006,#78350f);border-color:#92400e;color:#fde68a}
+    body.dark-mode .tg-sa-card{background:#1f2937;border-color:#374151;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+    body.dark-mode .tg-sa-card-title{color:#e4e4e7;border-bottom-color:#374151}
+    body.dark-mode .tg-sa-stock-name,body.dark-mode .tg-sa-td-name,body.dark-mode .tg-sa-td-price{color:#e4e4e7}
+    body.dark-mode .tg-sa-stock-code{color:#71717a}
+    body.dark-mode .tg-sa-info-item{border-color:#374151}
+    body.dark-mode .tg-sa-info-item span{color:#71717a}
+    body.dark-mode .tg-sa-info-item strong{color:#e4e4e7}
+    body.dark-mode .tg-sa-info-card .tg-sa-info-header{border-bottom-color:#374151}
+    body.dark-mode .tg-sa-ma-item{border-color:#374151!important}
+    body.dark-mode .tg-sa-ma-label{color:#71717a}
+    body.dark-mode .tg-sa-ma-val{color:#e4e4e7}
+    body.dark-mode .tg-sa-signal-bull{background:#451a1a}
+    body.dark-mode .tg-sa-signal-bear{background:#172554}
+    body.dark-mode .tg-sa-signal-neutral{background:#111827}
+    body.dark-mode .tg-sa-signal-desc{color:#9ca3af}
+    body.dark-mode .tg-sa-rsi-marker{background:#e4e4e7}
+    body.dark-mode .tg-sa-rsi-labels span{color:#71717a}
+    body.dark-mode .tg-sa-vol-item span{color:#71717a}
+    body.dark-mode .tg-sa-vol-item strong{color:#e4e4e7}
+    body.dark-mode .tg-sa-vol-bar-bg{background:#374151}
+    body.dark-mode .tg-sa-vol-alert{background:#451a1a;border-color:#7f1d1d;color:#fca5a5}
+    body.dark-mode .tg-sa-bb-item strong{color:#e4e4e7}
+    body.dark-mode .tg-sa-bb-upper{background:#451a1a}
+    body.dark-mode .tg-sa-bb-upper strong{color:#fca5a5}
+    body.dark-mode .tg-sa-bb-middle{background:#111827}
+    body.dark-mode .tg-sa-bb-lower{background:#172554}
+    body.dark-mode .tg-sa-bb-lower strong{color:#93c5fd}
+    body.dark-mode .tg-sa-bb-bar-bg{background:linear-gradient(90deg,#1e3a5f,#374151,#7f1d1d)}
+    body.dark-mode .tg-sa-bb-bar-marker{background:#e4e4e7}
+    body.dark-mode .tg-sa-bb-bar-labels span{color:#71717a}
+    body.dark-mode .tg-sa-bb-width{color:#9ca3af}
+    body.dark-mode .tg-sa-table thead{background:#111827}
+    body.dark-mode .tg-sa-table th{color:#9ca3af;border-bottom-color:#374151}
+    body.dark-mode .tg-sa-table td{border-bottom-color:#374151}
+    body.dark-mode .tg-sa-table tbody tr:hover{background:#111827}
+    body.dark-mode .tg-sa-row-up{background:rgba(211,47,47,.08)}
+    body.dark-mode .tg-sa-row-down{background:rgba(21,101,192,.08)}
+    body.dark-mode .tg-sa-stock-card{border-color:#374151}
+    body.dark-mode .tg-sa-stock-up{background:#451a1a;border-color:#7f1d1d}
+    body.dark-mode .tg-sa-stock-down{background:#172554;border-color:#1e3a5f}
+    body.dark-mode .tg-sa-sc-name{color:#e4e4e7}
+    body.dark-mode .tg-sa-sc-price{color:#e4e4e7}
+    body.dark-mode .tg-sa-sc-vol{color:#71717a}
+    body.dark-mode .tg-sa-market-date{color:#9ca3af}
+    body.dark-mode .tg-sa-link-card{background:#1f2937;border-color:#374151}
+    body.dark-mode .tg-sa-link-card:hover{border-color:#4f46e5;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+    body.dark-mode .tg-sa-link-name{color:#e4e4e7}
+    body.dark-mode .tg-sa-link-desc{color:#71717a}
+    body.dark-mode .tg-sa-link-arrow{color:#4f46e5}
+    body.dark-mode .tg-sa-links-title{color:#e4e4e7}
+    body.dark-mode .tg-sa-loading-text{color:#71717a}
+    body.dark-mode .tg-sa-message-text{color:#71717a}
+    body.dark-mode .tg-sa-empty{color:#71717a}
+    body.dark-mode .tg-sa-empty-indicator{color:#71717a}
+    body.dark-mode .tg-sa-grid-line{background:#374151}
+    body.dark-mode .tg-sa-candle-yaxis span{color:#71717a}
+    body.dark-mode .tg-sa-candle-xaxis span{color:#71717a}
+    body.dark-mode .tg-sa-wick-top,body.dark-mode .tg-sa-wick-bot{background:#6b7280}
+    body.dark-mode .tg-sa-vol-bar-label{color:#71717a}
+    body.dark-mode .tg-sa-bb-item span{color:#71717a}
+    /* Dark mode: Screening */
+    body.dark-mode .tg-sa-scr-card-bull{background:linear-gradient(135deg,#052e16,#14532d);border-color:#166534}
+    body.dark-mode .tg-sa-scr-card-bear{background:linear-gradient(135deg,#431407,#7c2d12);border-color:#9a3412}
+    body.dark-mode .tg-sa-scr-card-name{color:#e4e4e7}
+    body.dark-mode .tg-sa-scr-card-rank{color:#9ca3af}
+    body.dark-mode .tg-sa-scr-card-bull .tg-sa-scr-card-rank{background:rgba(34,197,94,.2);color:#4ade80}
+    body.dark-mode .tg-sa-scr-card-bear .tg-sa-scr-card-rank{background:rgba(249,115,22,.2);color:#fb923c}
+    body.dark-mode .tg-sa-scr-market-badge{background:rgba(99,102,241,.2);color:#a5b4fc}
+    body.dark-mode .tg-sa-scr-market-badge-bear{background:rgba(249,115,22,.2);color:#fdba74}
+    body.dark-mode .tg-sa-scr-score-bar{background:#374151}
+    body.dark-mode .tg-sa-scr-market-sm{background:#374151;color:#9ca3af}
+    body.dark-mode .tg-sa-sortable:hover{background:#1e293b}
+    body.dark-mode .tg-sa-sort-active{background:#1e293b;color:#a5b4fc!important}
+    body.dark-mode .tg-sa-scr-section-bull .tg-sa-card-title{background:linear-gradient(90deg,#052e16,#1f2937);color:#4ade80}
+    body.dark-mode .tg-sa-scr-section-bear .tg-sa-card-title{background:linear-gradient(90deg,#431407,#1f2937);color:#fb923c}
+    body.dark-mode .tg-sa-scr-badge-mid{color:#fef3c7}
+
+    /* Dark mode: Box Range Section */
+    body.dark-mode .tg-sa-scr-section-box .tg-sa-card-title{background:linear-gradient(90deg,#2d1b4e,#1f2937);color:#c084fc}
+    body.dark-mode .tg-sa-box-subtitle{color:#a78bfa}
+    body.dark-mode .tg-sa-box-card{background:linear-gradient(135deg,#2d1b4e,#1e1338);border-color:#6b21a8;border-left-color:#8e44ad}
+    body.dark-mode .tg-sa-box-card:hover{box-shadow:0 6px 24px rgba(142,68,173,.3)}
+    body.dark-mode .tg-sa-box-card-rank{background:rgba(142,68,173,.25);color:#c084fc}
+    body.dark-mode .tg-sa-box-card-name{color:#e4e4e7}
+    body.dark-mode .tg-sa-box-market-badge{background:rgba(142,68,173,.25);color:#c084fc}
+    body.dark-mode .tg-sa-box-badge-box{background:rgba(34,197,94,.2);color:#4ade80}
+    body.dark-mode .tg-sa-box-card-compare{color:#9ca3af}
+    body.dark-mode .tg-sa-box-card-compare strong{color:#e4e4e7}
+    body.dark-mode .tg-sa-box-card-vol{color:#9ca3af}
+    body.dark-mode .tg-sa-box-card-vol strong{color:#c084fc}
+    body.dark-mode .tg-sa-box-vol-detail{color:#71717a}
+    body.dark-mode .tg-sa-box-footer{border-top-color:#4c1d95}
+    body.dark-mode .tg-sa-box-footer-tip{color:#a78bfa}
+    body.dark-mode .tg-sa-box-footer-warn{color:#71717a}
+
+    /* ── Chart Modal ── */
+    .tg-sa-chart-backdrop{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:10000}
+    .tg-sa-chart-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;width:95%;max-width:1000px;max-height:90vh;overflow-y:auto;z-index:10001;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+    .tg-sa-chart-header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:1px solid #eee}
+    .tg-sa-chart-header h3{margin:0;font-size:18px}
+    .tg-sa-chart-close{background:none;border:none;font-size:24px;cursor:pointer;color:#999;padding:4px 8px}
+    .tg-sa-chart-close:hover{color:#333}
+    #tg-sa-chart-body{padding:20px 24px}
+    .tg-sa-chart-loading{text-align:center;padding:40px 20px;color:#888;font-size:15px}
+
+    /* Candle chart in modal */
+    .tg-sa-mchart{display:flex;align-items:flex-end;gap:3px;height:250px;position:relative;border-bottom:1px solid #ddd;padding-bottom:4px;overflow-x:auto}
+    .tg-sa-mcandle{display:flex;flex-direction:column;align-items:center;flex:0 0 16px;position:relative;height:100%;justify-content:flex-start}
+    .tg-sa-mwick{width:1px;background:#888}
+    .tg-sa-mbody{width:10px;min-height:1px;border-radius:1px}
+    .tg-sa-mcandle.up .tg-sa-mbody{background:#d32f2f}
+    .tg-sa-mcandle.down .tg-sa-mbody{background:#1565c0}
+    .tg-sa-mcandle.up .tg-sa-mwick{background:#d32f2f}
+    .tg-sa-mcandle.down .tg-sa-mwick{background:#1565c0}
+
+    /* Volume bars */
+    .tg-sa-mvol-wrap{display:flex;gap:3px;height:60px;align-items:flex-end;margin-top:8px;border-bottom:1px solid #ddd;padding-bottom:4px}
+    .tg-sa-mvol{flex:0 0 16px;border-radius:2px 2px 0 0}
+    .tg-sa-mvol.up{background:rgba(211,47,47,0.4)}
+    .tg-sa-mvol.down{background:rgba(21,101,192,0.4)}
+
+    /* Date labels */
+    .tg-sa-mdate-row{display:flex;gap:3px;margin-top:4px}
+    .tg-sa-mdate{flex:0 0 16px;font-size:9px;color:#999;text-align:center;writing-mode:vertical-lr;height:40px}
+
+    /* Summary grid */
+    .tg-sa-msummary{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+    .tg-sa-msum-item{background:#f8f9fa;padding:12px;border-radius:8px}
+    .tg-sa-msum-label{font-size:12px;color:#888;margin-bottom:4px}
+    .tg-sa-msum-value{font-size:16px;font-weight:700}
+
+    /* MA info */
+    .tg-sa-mma{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap}
+    .tg-sa-mma-item{padding:8px 16px;border-radius:8px;background:#f0f4ff;font-size:13px}
+
+    /* Button on card */
+    .tg-sa-box-chart-btn{background:#8e44ad;color:#fff;border:none;padding:6px 14px;border-radius:20px;font-size:12px;cursor:pointer;font-weight:600;margin-top:8px;transition:all 0.2s}
+    .tg-sa-box-chart-btn:hover{background:#7d3c98;transform:translateY(-1px)}
+
+    /* Dark mode - Chart Modal */
+    body.dark-mode .tg-sa-chart-dialog{background:#1a1a2e;color:#e4e4e7}
+    body.dark-mode .tg-sa-chart-header{border-bottom-color:#333}
+    body.dark-mode .tg-sa-chart-close{color:#888}
+    body.dark-mode .tg-sa-chart-close:hover{color:#ccc}
+    body.dark-mode .tg-sa-msum-item{background:#16213e}
+    body.dark-mode .tg-sa-mma-item{background:#16213e}
+    body.dark-mode .tg-sa-mdate{color:#666}
+    body.dark-mode #tg-sa-chart-body{color:#e4e4e7}
+    body.dark-mode .tg-sa-mchart{border-bottom-color:#333}
+    body.dark-mode .tg-sa-mvol-wrap{border-bottom-color:#333}
+
+    /* Mobile - Chart Modal */
+    @media (max-width:640px){
+        .tg-sa-chart-dialog{width:95%;max-height:90vh}
+        .tg-sa-msummary{grid-template-columns:1fr}
+        .tg-sa-mcandle,.tg-sa-mvol,.tg-sa-mdate{flex:0 0 12px}
+        .tg-sa-mbody{width:8px}
+    }
+    </style>
+
+    <div class="tg-sa-wrap">
+        <!-- Disclaimer -->
+        <div class="tg-sa-disclaimer">
+            <span class="tg-sa-disclaimer-icon">⚠️</span>
+            <div>본 정보는 투자 참고용이며, 투자 판단은 본인의 책임입니다. 본 사이트는 투자자문업을 영위하지 않습니다.</div>
+        </div>
+
+        <!-- Hero -->
+        <div class="tg-sa-hero">
+            <span class="tg-sa-hero-icon">📊</span>
+            <h2>주식 기술적 분석 대시보드</h2>
+            <p>캔들스틱 차트, 이동평균선, RSI, 볼린저 밴드 등 기술적 지표 분석</p>
+
+            <!-- Tabs -->
+            <div class="tg-sa-tabs">
+                <button class="tg-sa-tab active" data-tab="analysis" onclick="tgSaTab('analysis')">📈 기술적 분석</button>
+                <button class="tg-sa-tab" data-tab="market" onclick="tgSaTab('market')">🌐 시장 동향</button>
+                <button class="tg-sa-tab" data-tab="news" onclick="tgSaTab('news')">📰 공시/뉴스</button>
+                <button class="tg-sa-tab" data-tab="screening" onclick="tgSaTab('screening')">📊 스크리닝</button>
+            </div>
+
+            <?php if ( ! $has_key ) : ?>
+                <div style="background:rgba(255,255,255,.1);border-radius:12px;padding:16px;color:rgba(255,255,255,.9);font-size:14px;">
+                    API 키가 설정되지 않았습니다.
+                </div>
+            <?php else : ?>
+                <!-- Search (Tab 1 only) -->
+                <div id="tg-sa-search-area">
+                    <div class="tg-sa-search-box">
+                        <input type="text" id="tg-sa-input" placeholder="종목명을 입력하세요 (예: 삼성전자)" maxlength="50" autocomplete="off">
+                        <button type="button" id="tg-sa-btn" onclick="tgSaSearch()">분석</button>
+                    </div>
+                    <div class="tg-sa-tags">
+                        <a class="tg-sa-tag" onclick="tgSaQuick('삼성전자')">삼성전자</a>
+                        <a class="tg-sa-tag" onclick="tgSaQuick('SK하이닉스')">SK하이닉스</a>
+                        <a class="tg-sa-tag" onclick="tgSaQuick('네이버')">네이버</a>
+                        <a class="tg-sa-tag" onclick="tgSaQuick('카카오')">카카오</a>
+                        <a class="tg-sa-tag" onclick="tgSaQuick('현대차')">현대차</a>
+                        <a class="tg-sa-tag" onclick="tgSaQuick('LG에너지솔루션')">LG에너지솔루션</a>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tab 1: Analysis -->
+        <div class="tg-sa-tab-content active" id="tg-sa-tab-analysis">
+            <div class="tg-sa-loading" id="tg-sa-loading">
+                <div class="tg-sa-spinner"></div>
+                <div class="tg-sa-loading-text">60일 기술적 분석 데이터를 계산하고 있습니다...</div>
+            </div>
+            <div class="tg-sa-message" id="tg-sa-message">
+                <span class="tg-sa-message-icon" id="tg-sa-msg-icon">🔍</span>
+                <div class="tg-sa-message-text" id="tg-sa-msg-text"></div>
+            </div>
+            <div id="tg-sa-results"></div>
+            <div id="tg-sa-ai-wrap" style="display:none;margin-top:20px;">
+                <button id="tg-sa-ai-btn" style="width:100%;padding:16px;background:linear-gradient(135deg,#8e44ad,#3498db);color:#fff;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;transition:all 0.2s;">🤖 AI 기술적 분석 요청</button>
+                <div id="tg-sa-ai-result" style="display:none;margin-top:16px;background:#f8f9ff;border:1px solid #d5d8dc;border-radius:10px;padding:20px;line-height:1.8;font-size:14px;color:#333;"></div>
+            </div>
+        </div>
+
+        <!-- Tab 2: Market Overview -->
+        <div class="tg-sa-tab-content" id="tg-sa-tab-market">
+            <div class="tg-sa-loading" id="tg-sa-market-loading">
+                <div class="tg-sa-spinner"></div>
+                <div class="tg-sa-loading-text">시장 동향을 불러오고 있습니다...</div>
+            </div>
+            <div class="tg-sa-message" id="tg-sa-market-message">
+                <span class="tg-sa-message-icon" id="tg-sa-market-msg-icon">📊</span>
+                <div class="tg-sa-message-text" id="tg-sa-market-msg-text"></div>
+            </div>
+            <div id="tg-sa-market-results"></div>
+        </div>
+
+        <!-- Tab 3: News & Disclosure Links -->
+        <div class="tg-sa-tab-content" id="tg-sa-tab-news">
+            <?php echo thisgun_sa_render_news_tab(); ?>
+        </div>
+
+        <!-- Tab 4: Stock Screening -->
+        <div class="tg-sa-tab-content" id="tg-sa-tab-screening">
+            <div class="tg-sa-loading" id="tg-sa-screening-loading">
+                <div class="tg-sa-spinner"></div>
+                <div class="tg-sa-loading-text">종목 스크리닝 데이터를 분석하고 있습니다...</div>
+            </div>
+            <div class="tg-sa-message" id="tg-sa-screening-message">
+                <span class="tg-sa-message-icon" id="tg-sa-screening-msg-icon">📊</span>
+                <div class="tg-sa-message-text" id="tg-sa-screening-msg-text"></div>
+            </div>
+            <div id="tg-sa-screening-results"></div>
+        </div>
+    </div>
+
+    <!-- Chart Modal -->
+    <div id="tg-sa-chart-modal" style="display:none;">
+        <div class="tg-sa-chart-backdrop"></div>
+        <div class="tg-sa-chart-dialog">
+            <div class="tg-sa-chart-header">
+                <h3 id="tg-sa-chart-title">종목명</h3>
+                <button class="tg-sa-chart-close">&times;</button>
+            </div>
+            <div id="tg-sa-chart-body">
+                <div class="tg-sa-chart-loading">차트 데이터 로딩 중...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function(){
+        var ajaxUrl = <?php echo wp_json_encode( $ajax_url ); ?>;
+        var nonce   = <?php echo wp_json_encode( $nonce ); ?>;
+        var isSearching = false;
+        var marketLoaded = false;
+        var screeningLoaded = false;
+
+        /* Tab switching */
+        window.tgSaTab = function(tab) {
+            document.querySelectorAll('.tg-sa-tab').forEach(function(t){ t.classList.remove('active'); });
+            document.querySelectorAll('.tg-sa-tab-content').forEach(function(c){ c.classList.remove('active'); });
+            document.querySelector('.tg-sa-tab[data-tab="'+tab+'"]').classList.add('active');
+            document.getElementById('tg-sa-tab-'+tab).classList.add('active');
+
+            var searchArea = document.getElementById('tg-sa-search-area');
+            if (searchArea) {
+                searchArea.style.display = tab === 'analysis' ? '' : 'none';
+            }
+
+            if (tab === 'market' && !marketLoaded) {
+                loadMarket();
+            }
+            if (tab === 'screening' && !screeningLoaded) {
+                loadScreening();
+            }
+        };
+
+        /* Search */
+        var input = document.getElementById('tg-sa-input');
+        if (input) {
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') { e.preventDefault(); tgSaSearch(); }
+            });
+        }
+
+        /* 이전 검색 결과 복원 (localStorage) */
+        try {
+            var last = JSON.parse(localStorage.getItem('tg_sa_last'));
+            if (last && last.html && last.name) {
+                // 30분(1800초) 이내 데이터만 복원
+                if (Date.now() - last.time < 1800000) {
+                    if (input) input.value = last.name;
+                    document.getElementById('tg-sa-results').innerHTML = last.html;
+                    window._saStockName = last.stock_name || '';
+                    window._saStockCode = last.stock_code || '';
+                    window._saIndicators = last.indicators || {};
+                    document.getElementById('tg-sa-ai-wrap').style.display = 'block';
+
+                    // Restore Lightweight Charts from cache
+                    var cachedName = last.stock_name || last.name || '';
+                    if (cachedName) {
+                        var fd_restore = new FormData();
+                        fd_restore.append('action', 'thisgun_sa_chart_data');
+                        fd_restore.append('nonce', nonce);
+                        fd_restore.append('code', cachedName);
+                        fetch(ajaxUrl, {method:'POST', body:fd_restore, credentials:'same-origin'})
+                            .then(function(r){ return r.json(); })
+                            .then(function(res){
+                                if (res.success) { renderLWChart(res.data, 'tab1'); }
+                            });
+                    }
+                }
+            }
+        } catch(e) {}
+
+        window.tgSaQuick = function(name) {
+            var inp = document.getElementById('tg-sa-input');
+            if (inp) { inp.value = name; }
+            tgSaSearch();
+        };
+
+        window.tgSaSearch = function() {
+            var inp = document.getElementById('tg-sa-input');
+            if (!inp) return;
+            var val = inp.value.trim();
+            if (val.length < 2) {
+                showMsg('analysis', '✏️', '종목명을 2글자 이상 입력해주세요.');
+                return;
+            }
+            if (isSearching) return;
+            isSearching = true;
+
+            var btn = document.getElementById('tg-sa-btn');
+            if (btn) btn.disabled = true;
+
+            showLoading('analysis', true);
+            hideMsg('analysis');
+            document.getElementById('tg-sa-results').innerHTML = '';
+
+            var fd = new FormData();
+            fd.append('action', 'thisgun_sa_search');
+            fd.append('nonce', nonce);
+            fd.append('itms_nm', val);
+
+            fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    showLoading('analysis', false);
+                    if (res.success && res.data.html) {
+                        document.getElementById('tg-sa-results').innerHTML = res.data.html;
+                        window._saStockName = res.data.stock_name || '';
+                        window._saStockCode = res.data.stock_code || '';
+                        window._saIndicators = res.data.indicators || {};
+                        document.getElementById('tg-sa-ai-wrap').style.display = 'block';
+                        document.getElementById('tg-sa-ai-result').style.display = 'none';
+                        document.getElementById('tg-sa-ai-btn').click();
+
+                        // Embed Lightweight Charts in Tab 1
+                        var stockNameForChart = res.data.stock_name || val;
+                        if (stockNameForChart) {
+                            var fd_tab1 = new FormData();
+                            fd_tab1.append('action', 'thisgun_sa_chart_data');
+                            fd_tab1.append('nonce', nonce);
+                            fd_tab1.append('code', stockNameForChart);
+                            fetch(ajaxUrl, {method:'POST', body:fd_tab1, credentials:'same-origin'})
+                                .then(function(r){ return r.json(); })
+                                .then(function(chartRes){
+                                    if (chartRes.success) { renderLWChart(chartRes.data, 'tab1'); }
+                                });
+                        }
+
+                        // localStorage에 저장 (페이지 이동 후에도 유지)
+                        try {
+                            localStorage.setItem('tg_sa_last', JSON.stringify({
+                                name: val,
+                                stock_name: res.data.stock_name,
+                                stock_code: res.data.stock_code,
+                                html: res.data.html,
+                                indicators: res.data.indicators,
+                                time: Date.now()
+                            }));
+                        } catch(e) {}
+                    } else {
+                        showMsg('analysis', '😔', res.data && res.data.message ? res.data.message : '검색 결과가 없습니다.');
+                        document.getElementById('tg-sa-ai-wrap').style.display = 'none';
+                    }
+                })
+                .catch(function(err){
+                    showLoading('analysis', false);
+                    showMsg('analysis', '❌', '요청 중 오류가 발생했습니다.');
+                })
+                .finally(function(){
+                    isSearching = false;
+                    if (btn) btn.disabled = false;
+                });
+        };
+
+        /* AI 분석 요청 */
+        document.getElementById('tg-sa-ai-btn').addEventListener('click', function(){
+            var aiBtn = this;
+            var aiResult = document.getElementById('tg-sa-ai-result');
+            if (!window._saStockName || !window._saIndicators) return;
+
+            aiBtn.disabled = true;
+            aiBtn.textContent = '🤖 AI 분석 중... (10~30초 소요)';
+            aiResult.style.display = 'block';
+            aiResult.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">⏳ AI가 기술적 지표를 분석하고 있습니다...</div>';
+
+            var startTime = Date.now();
+            var fd = new FormData();
+            fd.append('action', 'thisgun_sa_ai');
+            fd.append('nonce', nonce);
+            fd.append('stock_name', window._saStockName);
+            fd.append('indicators', JSON.stringify(window._saIndicators));
+
+            fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    var elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+                    if (res.success && res.data.analysis) {
+                        var text = res.data.analysis.replace(/\n/g, '<br>');
+                        aiResult.innerHTML = '<div style="font-weight:700;color:#8e44ad;margin-bottom:10px;">🤖 AI 기술적 분석 - ' + window._saStockName + '</div>'
+                            + '<div>' + text + '</div>'
+                            + '<div style="margin-top:12px;font-size:12px;color:#999;">⏱️ ' + elapsed + '초</div>';
+                    } else {
+                        aiResult.innerHTML = '<div style="color:#e74c3c;">' + (res.data && res.data.message ? res.data.message : 'AI 분석에 실패했습니다.') + '</div>';
+                    }
+                })
+                .catch(function(){
+                    aiResult.innerHTML = '<div style="color:#e74c3c;">네트워크 오류가 발생했습니다.</div>';
+                })
+                .finally(function(){
+                    aiBtn.disabled = false;
+                    aiBtn.textContent = '🤖 AI 기술적 분석 요청';
+                });
+        });
+
+        /* Market load */
+        function loadMarket() {
+            showLoading('market', true);
+            hideMsg('market');
+            document.getElementById('tg-sa-market-results').innerHTML = '';
+
+            var fd = new FormData();
+            fd.append('action', 'thisgun_sa_market');
+            fd.append('nonce', nonce);
+
+            fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    showLoading('market', false);
+                    if (res.success && res.data.html) {
+                        document.getElementById('tg-sa-market-results').innerHTML = res.data.html;
+                        marketLoaded = true;
+                    } else {
+                        showMsg('market', '😔', res.data && res.data.message ? res.data.message : '시장 데이터를 불러올 수 없습니다.');
+                    }
+                })
+                .catch(function(){
+                    showLoading('market', false);
+                    showMsg('market', '❌', '시장 데이터 요청 중 오류가 발생했습니다.');
+                });
+        }
+
+        /* Screening load */
+        function loadScreening() {
+            showLoading('screening', true);
+            hideMsg('screening');
+            document.getElementById('tg-sa-screening-results').innerHTML = '';
+
+            var fd = new FormData();
+            fd.append('action', 'thisgun_sa_screening');
+            fd.append('nonce', nonce);
+
+            fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    showLoading('screening', false);
+                    if (res.success && res.data.html) {
+                        document.getElementById('tg-sa-screening-results').innerHTML = res.data.html;
+                        screeningLoaded = true;
+                        initScrTableSort();
+                    } else {
+                        showMsg('screening', '😔', res.data && res.data.message ? res.data.message : '스크리닝 데이터를 불러올 수 없습니다.');
+                    }
+                })
+                .catch(function(){
+                    showLoading('screening', false);
+                    showMsg('screening', '❌', '스크리닝 요청 중 오류가 발생했습니다.');
+                });
+        }
+
+        /* Table sort for screening */
+        function initScrTableSort() {
+            var table = document.getElementById('tg-sa-scr-table');
+            if (!table) return;
+            var headers = table.querySelectorAll('th.tg-sa-sortable');
+            var currentSort = 'score';
+            var currentDir = 'desc';
+
+            headers.forEach(function(th) {
+                th.addEventListener('click', function() {
+                    var sortKey = th.getAttribute('data-sort');
+                    if (currentSort === sortKey) {
+                        currentDir = currentDir === 'desc' ? 'asc' : 'desc';
+                    } else {
+                        currentSort = sortKey;
+                        currentDir = 'desc';
+                    }
+
+                    headers.forEach(function(h) {
+                        h.classList.remove('tg-sa-sort-active');
+                        h.textContent = h.textContent.replace(/ [▼▲]$/, '');
+                    });
+                    th.classList.add('tg-sa-sort-active');
+                    th.textContent += currentDir === 'desc' ? ' ▼' : ' ▲';
+
+                    var tbody = table.querySelector('tbody');
+                    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+
+                    rows.sort(function(a, b) {
+                        var aVal, bVal;
+                        if (sortKey === 'name') {
+                            aVal = a.getAttribute('data-name');
+                            bVal = b.getAttribute('data-name');
+                            return currentDir === 'desc' ? bVal.localeCompare(aVal, 'ko') : aVal.localeCompare(bVal, 'ko');
+                        }
+                        aVal = parseFloat(a.getAttribute('data-' + sortKey)) || 0;
+                        bVal = parseFloat(b.getAttribute('data-' + sortKey)) || 0;
+                        return currentDir === 'desc' ? bVal - aVal : aVal - bVal;
+                    });
+
+                    // Update rank display
+                    rows.forEach(function(row, idx) {
+                        row.querySelector('td:first-child').textContent = idx + 1;
+                        tbody.appendChild(row);
+                    });
+                });
+            });
+        }
+
+        /* UI helpers */
+        function showLoading(tab, show) {
+            var idMap = {analysis:'tg-sa-loading', market:'tg-sa-market-loading', screening:'tg-sa-screening-loading'};
+            var el = document.getElementById(idMap[tab] || idMap.analysis);
+            if (el) el.style.display = show ? 'block' : 'none';
+        }
+        function showMsg(tab, icon, text) {
+            var prefixMap = {analysis:'tg-sa', market:'tg-sa-market', screening:'tg-sa-screening'};
+            var prefix = prefixMap[tab] || prefixMap.analysis;
+            var wrap = document.getElementById(prefix + '-message');
+            var iEl = document.getElementById(prefix + '-msg-icon');
+            var tEl = document.getElementById(prefix + '-msg-text');
+            if (wrap) wrap.style.display = 'block';
+            if (iEl) iEl.textContent = icon;
+            if (tEl) tEl.textContent = text;
+        }
+        function hideMsg(tab) {
+            var prefixMap = {analysis:'tg-sa', market:'tg-sa-market', screening:'tg-sa-screening'};
+            var prefix = prefixMap[tab] || prefixMap.analysis;
+            var wrap = document.getElementById(prefix + '-message');
+            if (wrap) wrap.style.display = 'none';
+        }
+
+        /* ── Chart Modal ── */
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('tg-sa-box-chart-btn')) {
+                var code = e.target.getAttribute('data-code');
+                var name = e.target.getAttribute('data-name');
+                openChartModal(code, name);
+            }
+            if (e.target.classList.contains('tg-sa-chart-close') || e.target.classList.contains('tg-sa-chart-backdrop')) {
+                closeChartModal();
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                var modal = document.getElementById('tg-sa-chart-modal');
+                if (modal && modal.style.display !== 'none') {
+                    closeChartModal();
+                }
+            }
+        });
+
+        function openChartModal(code, name) {
+            document.getElementById('tg-sa-chart-title').textContent = name + ' 차트';
+            document.getElementById('tg-sa-chart-body').innerHTML = '<div style="text-align:center;padding:40px;color:#888;">📊 차트 로딩 중...</div>';
+            document.getElementById('tg-sa-chart-modal').style.display = 'block';
+            document.body.style.overflow = 'hidden';
+
+            // Fetch data from our API (pass stock name since API filters by itmsNm)
+            var fd = new FormData();
+            fd.append('action', 'thisgun_sa_chart_data');
+            fd.append('nonce', nonce);
+            fd.append('code', name);
+
+            fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                    if (res.success) {
+                        renderLWChart(res.data, 'modal');
+                    } else {
+                        document.getElementById('tg-sa-chart-body').innerHTML = '<p style="text-align:center;color:#e74c3c;">' + (res.data && res.data.message ? res.data.message : '데이터를 불러올 수 없습니다.') + '</p>';
+                    }
+                })
+                .catch(function(err){
+                    document.getElementById('tg-sa-chart-body').innerHTML = '<p style="text-align:center;color:#e74c3c;">네트워크 오류가 발생했습니다.</p>';
+                });
+        }
+
+        function renderLWChart(data, target) {
+            var containerId = target === 'modal' ? 'tg-sa-chart-body' : 'tradingview_tab1_chart';
+            var container = document.getElementById(containerId);
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            var isDark = document.body.classList.contains('dark-mode');
+            var chartHeight = target === 'modal' ? 400 : 350;
+
+            // Create chart container divs
+            var priceDiv = document.createElement('div');
+            priceDiv.id = 'lw-price-' + target;
+            priceDiv.style.height = chartHeight + 'px';
+            container.appendChild(priceDiv);
+
+            var volDiv = document.createElement('div');
+            volDiv.id = 'lw-vol-' + target;
+            volDiv.style.height = '100px';
+            volDiv.style.marginTop = '8px';
+            container.appendChild(volDiv);
+
+            // Summary info
+            var items = data.items;
+            var latest = items[items.length - 1];
+            var oldest = items[0];
+            var maxP = Math.max.apply(null, items.map(function(d){ return d.high; }));
+            var minP = Math.min.apply(null, items.map(function(d){ return d.low; }));
+            var avgVol = items.reduce(function(s,d){ return s + d.volume; }, 0) / items.length;
+
+            // MA info
+            var summaryHtml = '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;">';
+            if (data.ma5 !== null) {
+                var ma5diff = ((latest.close - data.ma5) / data.ma5 * 100).toFixed(2);
+                summaryHtml += '<div style="padding:8px 16px;border-radius:8px;background:' + (isDark?'#16213e':'#f0f4ff') + ';font-size:13px;">5일 MA: <strong>' + Math.round(data.ma5).toLocaleString() + '</strong> (' + (ma5diff>0?'+':'') + ma5diff + '%)</div>';
+            }
+            if (data.ma20 !== null) {
+                var ma20diff = ((latest.close - data.ma20) / data.ma20 * 100).toFixed(2);
+                summaryHtml += '<div style="padding:8px 16px;border-radius:8px;background:' + (isDark?'#16213e':'#f0f4ff') + ';font-size:13px;">20일 MA: <strong>' + Math.round(data.ma20).toLocaleString() + '</strong> (' + (ma20diff>0?'+':'') + ma20diff + '%)</div>';
+            }
+            summaryHtml += '</div>';
+
+            // Summary grid
+            summaryHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px;">';
+            summaryHtml += '<div style="padding:10px;border-radius:8px;background:' + (isDark?'#16213e':'#f8f9fa') + ';"><div style="font-size:11px;color:#888;">30일 최고</div><div style="font-size:15px;font-weight:700;color:#d32f2f;">' + maxP.toLocaleString() + '</div></div>';
+            summaryHtml += '<div style="padding:10px;border-radius:8px;background:' + (isDark?'#16213e':'#f8f9fa') + ';"><div style="font-size:11px;color:#888;">30일 최저</div><div style="font-size:15px;font-weight:700;color:#1565c0;">' + minP.toLocaleString() + '</div></div>';
+            summaryHtml += '<div style="padding:10px;border-radius:8px;background:' + (isDark?'#16213e':'#f8f9fa') + ';"><div style="font-size:11px;color:#888;">평균 거래량</div><div style="font-size:15px;font-weight:700;">' + Math.round(avgVol).toLocaleString() + '</div></div>';
+            summaryHtml += '</div>';
+
+            summaryHtml += '<p style="text-align:center;font-size:11px;color:#999;margin-top:12px;">본 차트는 참고용이며, 투자 판단은 본인의 책임입니다.</p>';
+
+            var sumDiv = document.createElement('div');
+            sumDiv.innerHTML = summaryHtml;
+            container.appendChild(sumDiv);
+
+            // Load Lightweight Charts and render
+            loadLWCharts(function() {
+                // Price chart (candlestick)
+                var priceChart = LightweightCharts.createChart(priceDiv, {
+                    width: priceDiv.clientWidth,
+                    height: chartHeight,
+                    layout: {
+                        background: { type: 'solid', color: isDark ? '#1a1a2e' : '#ffffff' },
+                        textColor: isDark ? '#d1d4dc' : '#333',
+                    },
+                    grid: {
+                        vertLines: { color: isDark ? '#2B2B43' : '#f0f0f0' },
+                        horzLines: { color: isDark ? '#2B2B43' : '#f0f0f0' },
+                    },
+                    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+                    rightPriceScale: { borderColor: isDark ? '#2B2B43' : '#ddd' },
+                    timeScale: {
+                        borderColor: isDark ? '#2B2B43' : '#ddd',
+                        timeVisible: false,
+                    },
+                    localization: {
+                        priceFormatter: function(price) { return price.toLocaleString() + '원'; },
+                    },
+                });
+
+                // Candlestick series
+                var candleSeries = priceChart.addCandlestickSeries({
+                    upColor: '#d32f2f',
+                    downColor: '#1565c0',
+                    borderUpColor: '#d32f2f',
+                    borderDownColor: '#1565c0',
+                    wickUpColor: '#d32f2f',
+                    wickDownColor: '#1565c0',
+                });
+
+                var candleData = items.map(function(d) {
+                    return { time: d.time, open: d.open, high: d.high, low: d.low, close: d.close };
+                });
+                candleSeries.setData(candleData);
+
+                // MA5 line
+                if (data.ma5_series && data.ma5_series.length > 0) {
+                    var ma5Series = priceChart.addLineSeries({
+                        color: '#ff9800',
+                        lineWidth: 1,
+                        title: '5일',
+                    });
+                    ma5Series.setData(data.ma5_series);
+                }
+
+                // MA20 line
+                if (data.ma20_series && data.ma20_series.length > 0) {
+                    var ma20Series = priceChart.addLineSeries({
+                        color: '#2196f3',
+                        lineWidth: 1,
+                        title: '20일',
+                    });
+                    ma20Series.setData(data.ma20_series);
+                }
+
+                priceChart.timeScale().fitContent();
+
+                // Volume chart
+                var volChart = LightweightCharts.createChart(volDiv, {
+                    width: volDiv.clientWidth,
+                    height: 100,
+                    layout: {
+                        background: { type: 'solid', color: isDark ? '#1a1a2e' : '#ffffff' },
+                        textColor: isDark ? '#d1d4dc' : '#333',
+                    },
+                    grid: {
+                        vertLines: { visible: false },
+                        horzLines: { color: isDark ? '#2B2B43' : '#f0f0f0' },
+                    },
+                    rightPriceScale: { borderColor: isDark ? '#2B2B43' : '#ddd' },
+                    timeScale: { visible: false },
+                });
+
+                var volSeries = volChart.addHistogramSeries({
+                    priceFormat: { type: 'volume' },
+                });
+
+                var volData = items.map(function(d) {
+                    return {
+                        time: d.time,
+                        value: d.volume,
+                        color: d.close >= d.open ? 'rgba(211,47,47,0.5)' : 'rgba(21,101,192,0.5)',
+                    };
+                });
+                volSeries.setData(volData);
+
+                volChart.timeScale().fitContent();
+
+                // Sync time scales
+                priceChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+                    if (range) volChart.timeScale().setVisibleLogicalRange(range);
+                });
+                volChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+                    if (range) priceChart.timeScale().setVisibleLogicalRange(range);
+                });
+
+                // Resize handler
+                if (typeof ResizeObserver !== 'undefined') {
+                    var resizeObserver = new ResizeObserver(function() {
+                        priceChart.applyOptions({ width: priceDiv.clientWidth });
+                        volChart.applyOptions({ width: volDiv.clientWidth });
+                    });
+                    resizeObserver.observe(priceDiv);
+                }
+            });
+        }
+
+        function loadLWCharts(callback) {
+            if (typeof LightweightCharts !== 'undefined') {
+                callback();
+                return;
+            }
+            var script = document.createElement('script');
+            script.src = 'https://unpkg.com/lightweight-charts@4/dist/lightweight-charts.standalone.production.js';
+            script.onload = callback;
+            document.head.appendChild(script);
+        }
+
+        function closeChartModal() {
+            document.getElementById('tg-sa-chart-modal').style.display = 'none';
+            document.body.style.overflow = '';
+            document.getElementById('tg-sa-chart-body').innerHTML = '';
+        }
+    })();
+    </script>
+    <?php
+    return ob_get_clean();
+});
+
+/* ──────────────────────────────────────────────
+ *  7. Tab 3: News & Disclosure Links (static)
+ * ────────────────────────────────────────────── */
+
+function thisgun_sa_render_news_tab() {
+    $sections = array(
+        array(
+            'title' => '📋 실시간 공시 바로가기',
+            'links' => array(
+                array( 'icon' => '🏛️', 'bg' => '#eff6ff', 'name' => 'DART 전자공시시스템', 'desc' => '금융감독원 기업 공시 정보 검색', 'url' => 'https://dart.fss.or.kr' ),
+                array( 'icon' => '📊', 'bg' => '#f0fdf4', 'name' => 'KRX 공시정보 (KIND)', 'desc' => '한국거래소 상장법인 공시 조회', 'url' => 'https://kind.krx.co.kr' ),
+                array( 'icon' => '📈', 'bg' => '#fefce8', 'name' => '한국거래소 시장정보', 'desc' => 'KRX 시장 데이터, 통계 정보', 'url' => 'https://data.krx.co.kr' ),
+            ),
+        ),
+        array(
+            'title' => '📰 주요 경제 뉴스 사이트',
+            'links' => array(
+                array( 'icon' => '📰', 'bg' => '#fef2f2', 'name' => '한국경제', 'desc' => '실시간 경제 뉴스, 증권 분석', 'url' => 'https://www.hankyung.com' ),
+                array( 'icon' => '📰', 'bg' => '#eff6ff', 'name' => '매일경제', 'desc' => '경제, 산업, 금융 뉴스', 'url' => 'https://www.mk.co.kr' ),
+                array( 'icon' => '📡', 'bg' => '#f0fdf4', 'name' => '연합인포맥스', 'desc' => '금융 시장 전문 뉴스, 실시간 시세', 'url' => 'https://news.einfomax.co.kr' ),
+                array( 'icon' => '📰', 'bg' => '#fefce8', 'name' => '이데일리', 'desc' => '경제 뉴스, 증권 시세, 부동산', 'url' => 'https://www.edaily.co.kr' ),
+            ),
+        ),
+        array(
+            'title' => '🔍 투자 참고 사이트',
+            'links' => array(
+                array( 'icon' => '💹', 'bg' => '#f0fdf4', 'name' => '네이버 금융', 'desc' => '국내/해외 증시, 종목 분석, 시세', 'url' => 'https://finance.naver.com' ),
+                array( 'icon' => '💰', 'bg' => '#fefce8', 'name' => '카카오페이 증권', 'desc' => '주식 매매, 종목 정보, 투자 커뮤니티', 'url' => 'https://stock.kakaopay.com' ),
+                array( 'icon' => '🌍', 'bg' => '#eff6ff', 'name' => '인베스팅닷컴', 'desc' => '글로벌 금융 시장, 기술적 분석, 경제 캘린더', 'url' => 'https://kr.investing.com' ),
+            ),
+        ),
+    );
+
+    ob_start();
+    foreach ( $sections as $section ) :
+    ?>
+        <div class="tg-sa-links-section">
+            <div class="tg-sa-links-title"><?php echo $section['title']; ?></div>
+            <div class="tg-sa-links-grid">
+                <?php foreach ( $section['links'] as $link ) : ?>
+                    <a href="<?php echo esc_url( $link['url'] ); ?>" target="_blank" rel="noopener noreferrer" class="tg-sa-link-card">
+                        <div class="tg-sa-link-icon" style="background:<?php echo esc_attr($link['bg']); ?>;"><?php echo $link['icon']; ?></div>
+                        <div class="tg-sa-link-info">
+                            <div class="tg-sa-link-name"><?php echo esc_html( $link['name'] ); ?></div>
+                            <div class="tg-sa-link-desc"><?php echo esc_html( $link['desc'] ); ?></div>
+                        </div>
+                        <span class="tg-sa-link-arrow">→</span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php
+    endforeach;
+    return ob_get_clean();
+}

@@ -223,7 +223,7 @@ function thisgun_stock_render() {
     }
 
     $status     = thisgun_stock_market_status( $market_state );
-    $kst_update = gmdate( 'H:i', $update_time + ( 9 * 3600 ) );
+    $kst_update = gmdate( 'n/j H:i', $update_time + ( 9 * 3600 ) );
 
     ob_start();
     ?>

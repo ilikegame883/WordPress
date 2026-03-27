@@ -186,6 +186,14 @@ function perf_mobile_padding_fix() {
         left: auto; right: 0;
     }
 
+    /* 도구 메뉴: 가운데 정렬 */
+    .main-navigation .main-nav > ul > li.tg-center > ul.sub-menu {
+        left: 50%; transform: translateX(-50%);
+    }
+    .main-navigation .main-nav > ul > li.tg-center:hover > ul.sub-menu {
+        transform: translateX(-50%) translateY(0);
+    }
+
     /* 다크모드 */
     body.dark-mode .main-navigation .main-nav > ul > li.menu-item-has-children > ul.sub-menu {
         background: #1f2937; border-top-color: #3498db; box-shadow: 0 12px 40px rgba(0,0,0,0.5);
@@ -281,6 +289,9 @@ document.addEventListener("DOMContentLoaded", function(){
         // 오른쪽 끝 메뉴: 왼쪽으로 열림
         var idx = Array.from(allTopLis).indexOf(li);
         if(idx >= totalTop - 3) li.classList.add("tg-right");
+
+        // 하위 20개 이상이고 오른쪽 끝이 아닌 메뉴: 가운데 정렬
+        if(count >= 15 && idx < totalTop - 3) li.classList.add("tg-center");
     });
 });
 </script>';
