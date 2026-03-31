@@ -1281,9 +1281,92 @@ function nalkkul_sa_ajax_ai() {
         wp_send_json_error( array( 'message' => '분석할 데이터가 없습니다. 먼저 종목을 검색해주세요.' ) );
     }
 
-    // 규칙 기반 분석 (즉시 + 정확)
-    $reply = nalkkul_sa_generate_analysis( $stock_name, $indicators );
+    // 캐시 확인 (같은 종목 + 같은 날 = 같은 분석)
+    $cache_key = 'nalkkul_sa_ai_' . md5( $stock_name . date('Ymd') );
+    $cached = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        wp_send_json_success( array( 'analysis' => $cached ) );
+    }
+
+    // Gemini API 호출 시도
+    $gemini_key = defined( 'NALKKUL_GEMINI_API_KEY' ) ? NALKKUL_GEMINI_API_KEY : '';
+    $reply = '';
+
+    if ( ! empty( $gemini_key ) ) {
+        $reply = nalkkul_sa_gemini_analysis( $stock_name, $indicators, $gemini_key );
+    }
+
+    // Gemini 실패 시 규칙 기반 폴백
+    if ( empty( $reply ) ) {
+        $reply = nalkkul_sa_generate_analysis( $stock_name, $indicators );
+    } else {
+        // Gemini 성공 시 6시간 캐시
+        set_transient( $cache_key, $reply, 6 * HOUR_IN_SECONDS );
+    }
+
     wp_send_json_success( array( 'analysis' => $reply ) );
+}
+
+function nalkkul_sa_gemini_analysis( $name, $ind, $api_key ) {
+    // 지표 요약 텍스트 생성
+    $summary = nalkkul_sa_build_indicator_summary( $name, $ind );
+
+    $prompt = "당신은 한국 주식시장 기술적 분석 전문가입니다. 아래 기술적 지표 데이터를 분석하여 개인 투자자에게 도움이 되는 인사이트를 제공하세요.
+
+## 분석 대상: {$name}
+
+## 기술적 지표 데이터:
+{$summary}
+
+## 작성 규칙:
+1. 한국어로 작성 (존댓말)
+2. 이모지를 적절히 활용
+3. 5~8개 핵심 포인트로 구조화
+4. 각 지표(이동평균, RSI, MACD, 스토캐스틱, 볼린저밴드, 거래량)를 종합 분석
+5. 단기(1~5일), 중기(1~4주) 관점 구분
+6. 매수/매도/관망 중 하나의 관점 제시 (근거와 함께)
+7. 주요 지지선/저항선 언급
+8. 마지막에 반드시 투자 면책 문구 포함
+9. 총 400~600자 내외로 간결하게
+
+## 중요: 종목 추천이 아닌 기술적 지표 해석임을 명시하세요.";
+
+    $body = array(
+        'contents' => array(
+            array(
+                'parts' => array(
+                    array( 'text' => $prompt )
+                )
+            )
+        ),
+        'generationConfig' => array(
+            'temperature'     => 0.7,
+            'maxOutputTokens' => 1024,
+        ),
+    );
+
+    $response = wp_remote_post(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=' . $api_key,
+        array(
+            'headers' => array( 'Content-Type' => 'application/json' ),
+            'body'    => wp_json_encode( $body ),
+            'timeout' => 30,
+        )
+    );
+
+    if ( is_wp_error( $response ) ) {
+        return '';
+    }
+
+    $status = wp_remote_retrieve_response_code( $response );
+    if ( $status !== 200 ) {
+        return '';
+    }
+
+    $data = json_decode( wp_remote_retrieve_body( $response ), true );
+    $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+
+    return $text;
 }
 
 function nalkkul_sa_generate_analysis( $name, $ind ) {
