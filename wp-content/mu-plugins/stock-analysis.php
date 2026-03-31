@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Stock Technical Analysis (주식 기술적 분석)
- * Description: 주식 기술적 분석 대시보드 - 캔들스틱 차트, 이동평균선, RSI, 볼린저 밴드 (shortcode: [thisgun_stock_analysis])
- * Author: ThisGun
+ * Description: 주식 기술적 분석 대시보드 - 캔들스틱 차트, 이동평균선, RSI, 볼린저 밴드 (shortcode: [nalkkul_stock_analysis])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,19 +14,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_SA_API_URL', 'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo' );
-define( 'THISGUN_SA_RATE_LIMIT', 20 );
+define( 'NALKKUL_SA_API_URL', 'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo' );
+define( 'NALKKUL_SA_RATE_LIMIT', 20 );
 
-function thisgun_sa_check_rate_limit() {
+function nalkkul_sa_check_rate_limit() {
     $ip  = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key = 'thisgun_sa_rl_' . md5( $ip );
+    $key = 'nalkkul_sa_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
         set_transient( $key, array( 'count' => 1, 'start' => time() ), HOUR_IN_SECONDS );
         return true;
     }
-    if ( $data['count'] >= THISGUN_SA_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_SA_RATE_LIMIT ) {
         return false;
     }
     $data['count']++;
@@ -34,25 +34,25 @@ function thisgun_sa_check_rate_limit() {
     return true;
 }
 
-function thisgun_sa_fmt_price( $val ) {
+function nalkkul_sa_fmt_price( $val ) {
     $val = trim( (string) $val );
     return is_numeric( $val ) ? number_format( (int) $val ) : $val;
 }
 
-function thisgun_sa_fmt_change( $val ) {
+function nalkkul_sa_fmt_change( $val ) {
     $num = (int) $val;
     if ( $num > 0 ) return '▲ ' . number_format( $num );
     if ( $num < 0 ) return '▼ ' . number_format( abs( $num ) );
     return '0';
 }
 
-function thisgun_sa_fmt_pct( $val ) {
+function nalkkul_sa_fmt_pct( $val ) {
     $num  = (float) $val;
     $sign = $num > 0 ? '+' : '';
     return $sign . number_format( $num, 2 ) . '%';
 }
 
-function thisgun_sa_fmt_volume( $val ) {
+function nalkkul_sa_fmt_volume( $val ) {
     $num = (float) $val;
     if ( $num >= 100000000 ) {
         return number_format( $num / 100000000, 1 ) . '억';
@@ -62,7 +62,7 @@ function thisgun_sa_fmt_volume( $val ) {
     return number_format( $num );
 }
 
-function thisgun_sa_fmt_large( $val ) {
+function nalkkul_sa_fmt_large( $val ) {
     $num = (float) $val;
     if ( $num <= 0 ) return '0';
     $jo  = floor( $num / 1000000000000 );
@@ -73,7 +73,7 @@ function thisgun_sa_fmt_large( $val ) {
     return number_format( $num );
 }
 
-function thisgun_sa_fmt_date( $raw ) {
+function nalkkul_sa_fmt_date( $raw ) {
     $raw = trim( (string) $raw );
     if ( strlen( $raw ) < 8 ) return $raw;
     $formatted = substr( $raw, 0, 4 ) . '.' . substr( $raw, 4, 2 ) . '.' . substr( $raw, 6, 2 );
@@ -102,8 +102,8 @@ function thisgun_sa_fmt_date( $raw ) {
  * Fetch stock price data from data.go.kr API.
  * Returns array of items sorted by date ascending.
  */
-function thisgun_sa_fetch_stock( $params = array() ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_sa_fetch_stock( $params = array() ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
@@ -114,14 +114,14 @@ function thisgun_sa_fetch_stock( $params = array() ) {
     );
     $params = wp_parse_args( $params, $defaults );
 
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
-    $cache_key = 'thisgun_sa_' . md5( wp_json_encode( $params ) );
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
+    $cache_key = 'nalkkul_sa_' . md5( wp_json_encode( $params ) );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $url = THISGUN_SA_API_URL . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY );
+    $url = NALKKUL_SA_API_URL . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY );
     foreach ( $params as $k => $v ) {
         if ( $v !== '' ) {
             $url .= '&' . $k . '=' . rawurlencode( $v );
@@ -183,7 +183,7 @@ function thisgun_sa_fetch_stock( $params = array() ) {
  * Calculate all technical indicators from price data.
  * $items: array sorted date ascending, each with clpr, mkp, hipr, lopr, trqu, vs, fltRt
  */
-function thisgun_sa_calculate_indicators( $items ) {
+function nalkkul_sa_calculate_indicators( $items ) {
     if ( empty( $items ) ) {
         return null;
     }
@@ -197,19 +197,19 @@ function thisgun_sa_calculate_indicators( $items ) {
     $indicators = array();
 
     // --- Moving Averages ---
-    $ma5  = thisgun_sa_calc_ma( $closes, 5 );
-    $ma20 = thisgun_sa_calc_ma( $closes, 20 );
-    $ma60 = thisgun_sa_calc_ma( $closes, 60 );
+    $ma5  = nalkkul_sa_calc_ma( $closes, 5 );
+    $ma20 = nalkkul_sa_calc_ma( $closes, 20 );
+    $ma60 = nalkkul_sa_calc_ma( $closes, 60 );
 
     $indicators['ma'] = array(
         'ma5'       => $ma5,
         'ma20'      => $ma20,
         'ma60'      => $ma60,
-        'signal'    => thisgun_sa_detect_cross( $closes, 5, 20 ),
+        'signal'    => nalkkul_sa_detect_cross( $closes, 5, 20 ),
     );
 
     // --- RSI (14-day) ---
-    $indicators['rsi'] = thisgun_sa_calc_rsi( $closes, 14 );
+    $indicators['rsi'] = nalkkul_sa_calc_rsi( $closes, 14 );
 
     // --- Volume Analysis ---
     $vol_5avg = $count >= 6 ? array_sum( array_slice( $volumes, 1, 5 ) ) / 5 : 0;
@@ -222,7 +222,7 @@ function thisgun_sa_calculate_indicators( $items ) {
     );
 
     // --- Bollinger Bands (20-day, 2 std) ---
-    $indicators['bollinger'] = thisgun_sa_calc_bollinger( $closes, 20, 2 );
+    $indicators['bollinger'] = nalkkul_sa_calc_bollinger( $closes, 20, 2 );
 
     // --- Latest price data (for AI summary) ---
     $indicators['latest'] = array(
@@ -236,7 +236,7 @@ function thisgun_sa_calculate_indicators( $items ) {
     return $indicators;
 }
 
-function thisgun_sa_calc_ma( $closes, $period ) {
+function nalkkul_sa_calc_ma( $closes, $period ) {
     if ( count( $closes ) < $period ) {
         return null;
     }
@@ -247,7 +247,7 @@ function thisgun_sa_calc_ma( $closes, $period ) {
     return round( $sum / $period, 0 );
 }
 
-function thisgun_sa_detect_cross( $closes, $short_p, $long_p ) {
+function nalkkul_sa_detect_cross( $closes, $short_p, $long_p ) {
     $n = count( $closes );
     if ( $n < $long_p + 1 ) return 'none';
 
@@ -271,7 +271,7 @@ function thisgun_sa_detect_cross( $closes, $short_p, $long_p ) {
     return 'below'; // Short below long (bearish)
 }
 
-function thisgun_sa_calc_rsi( $closes, $period = 14 ) {
+function nalkkul_sa_calc_rsi( $closes, $period = 14 ) {
     $n = count( $closes );
     if ( $n < $period + 1 ) return null;
 
@@ -301,7 +301,7 @@ function thisgun_sa_calc_rsi( $closes, $period = 14 ) {
     return round( $rsi, 1 );
 }
 
-function thisgun_sa_calc_bollinger( $closes, $period = 20, $mult = 2 ) {
+function nalkkul_sa_calc_bollinger( $closes, $period = 20, $mult = 2 ) {
     if ( count( $closes ) < $period ) return null;
 
     $slice = array_slice( $closes, 0, $period );
@@ -340,7 +340,7 @@ function thisgun_sa_calc_bollinger( $closes, $period = 20, $mult = 2 ) {
  *  4. Build HTML for Technical Analysis (server-side)
  * ────────────────────────────────────────────── */
 
-function thisgun_sa_build_analysis_html( $items, $indicators ) {
+function nalkkul_sa_build_analysis_html( $items, $indicators ) {
     if ( empty( $items ) || empty( $indicators ) ) {
         return '<div class="tg-sa-empty">분석 데이터가 부족합니다.</div>';
     }
@@ -362,17 +362,17 @@ function thisgun_sa_build_analysis_html( $items, $indicators ) {
                 <div class="tg-sa-stock-code"><?php echo esc_html( $latest['srtnCd'] ?? '' ); ?> · <?php echo esc_html( $latest['mrktCls'] ?? '' ); ?></div>
             </div>
             <div class="tg-sa-price-block tg-sa-<?php echo $dir; ?>">
-                <div class="tg-sa-cur-price"><?php echo thisgun_sa_fmt_price( $close ); ?>원</div>
-                <div class="tg-sa-cur-change"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+                <div class="tg-sa-cur-price"><?php echo nalkkul_sa_fmt_price( $close ); ?>원</div>
+                <div class="tg-sa-cur-change"><?php echo nalkkul_sa_fmt_change( $vs ); ?> (<?php echo nalkkul_sa_fmt_pct( $fltRt ); ?>)</div>
             </div>
         </div>
         <div class="tg-sa-info-grid">
-            <div class="tg-sa-info-item"><span>시가</span><strong><?php echo thisgun_sa_fmt_price( $latest['mkp'] ); ?></strong></div>
-            <div class="tg-sa-info-item"><span>고가</span><strong class="tg-sa-c-up"><?php echo thisgun_sa_fmt_price( $latest['hipr'] ); ?></strong></div>
-            <div class="tg-sa-info-item"><span>저가</span><strong class="tg-sa-c-down"><?php echo thisgun_sa_fmt_price( $latest['lopr'] ); ?></strong></div>
-            <div class="tg-sa-info-item"><span>거래량</span><strong><?php echo thisgun_sa_fmt_volume( $volume ); ?></strong></div>
-            <div class="tg-sa-info-item"><span>기준일</span><strong><?php echo thisgun_sa_fmt_date( $latest['basDt'] ); ?></strong></div>
-            <div class="tg-sa-info-item"><span>시가총액</span><strong><?php echo thisgun_sa_fmt_large( $latest['mrktTotAmt'] ?? 0 ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>시가</span><strong><?php echo nalkkul_sa_fmt_price( $latest['mkp'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>고가</span><strong class="tg-sa-c-up"><?php echo nalkkul_sa_fmt_price( $latest['hipr'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>저가</span><strong class="tg-sa-c-down"><?php echo nalkkul_sa_fmt_price( $latest['lopr'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>거래량</span><strong><?php echo nalkkul_sa_fmt_volume( $volume ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>기준일</span><strong><?php echo nalkkul_sa_fmt_date( $latest['basDt'] ); ?></strong></div>
+            <div class="tg-sa-info-item"><span>시가총액</span><strong><?php echo nalkkul_sa_fmt_large( $latest['mrktTotAmt'] ?? 0 ); ?></strong></div>
         </div>
     </div>
 
@@ -380,32 +380,32 @@ function thisgun_sa_build_analysis_html( $items, $indicators ) {
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">📊 캔들스틱 차트 (최근 <?php echo count( $items ); ?>거래일)</div>
         <div class="tg-sa-candle-wrap">
-            <?php echo thisgun_sa_build_candlestick( $items ); ?>
+            <?php echo nalkkul_sa_build_candlestick( $items ); ?>
         </div>
     </div>
 
     <!-- Moving Averages -->
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">📈 이동평균선 분석</div>
-        <?php echo thisgun_sa_build_ma_html( $indicators['ma'], $close ); ?>
+        <?php echo nalkkul_sa_build_ma_html( $indicators['ma'], $close ); ?>
     </div>
 
     <!-- RSI -->
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">⚡ RSI (상대강도지수)</div>
-        <?php echo thisgun_sa_build_rsi_html( $indicators['rsi'] ); ?>
+        <?php echo nalkkul_sa_build_rsi_html( $indicators['rsi'] ); ?>
     </div>
 
     <!-- Volume Analysis -->
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">📊 거래량 분석</div>
-        <?php echo thisgun_sa_build_volume_html( $indicators['volume'] ); ?>
+        <?php echo nalkkul_sa_build_volume_html( $indicators['volume'] ); ?>
     </div>
 
     <!-- Bollinger Bands -->
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">🎯 볼린저 밴드 (20일, 2σ)</div>
-        <?php echo thisgun_sa_build_bollinger_html( $indicators['bollinger'], $close ); ?>
+        <?php echo nalkkul_sa_build_bollinger_html( $indicators['bollinger'], $close ); ?>
     </div>
 
     <!-- Lightweight Charts Section -->
@@ -418,7 +418,7 @@ function thisgun_sa_build_analysis_html( $items, $indicators ) {
     return ob_get_clean();
 }
 
-function thisgun_sa_build_candlestick( $items ) {
+function nalkkul_sa_build_candlestick( $items ) {
     $reversed = array_reverse( $items ); // oldest first for chart
     $all_highs = array_map( function($i){ return (float)$i['hipr']; }, $reversed );
     $all_lows  = array_map( function($i){ return (float)$i['lopr']; }, $reversed );
@@ -433,11 +433,11 @@ function thisgun_sa_build_candlestick( $items ) {
     $html = '<div class="tg-sa-candle-chart">';
     // Y-axis labels
     $html .= '<div class="tg-sa-candle-yaxis">';
-    $html .= '<span>' . thisgun_sa_fmt_price( $max_price ) . '</span>';
-    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.75 ) ) . '</span>';
-    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.5 ) ) . '</span>';
-    $html .= '<span>' . thisgun_sa_fmt_price( round( $min_price + $range * 0.25 ) ) . '</span>';
-    $html .= '<span>' . thisgun_sa_fmt_price( $min_price ) . '</span>';
+    $html .= '<span>' . nalkkul_sa_fmt_price( $max_price ) . '</span>';
+    $html .= '<span>' . nalkkul_sa_fmt_price( round( $min_price + $range * 0.75 ) ) . '</span>';
+    $html .= '<span>' . nalkkul_sa_fmt_price( round( $min_price + $range * 0.5 ) ) . '</span>';
+    $html .= '<span>' . nalkkul_sa_fmt_price( round( $min_price + $range * 0.25 ) ) . '</span>';
+    $html .= '<span>' . nalkkul_sa_fmt_price( $min_price ) . '</span>';
     $html .= '</div>';
 
     $html .= '<div class="tg-sa-candle-area">';
@@ -464,8 +464,8 @@ function thisgun_sa_build_candlestick( $items ) {
         $candle_bot  = ( $low - $min_price ) / $range * $chart_h;
 
         $cls    = $is_up ? 'tg-sa-candle-up' : 'tg-sa-candle-down';
-        $date   = thisgun_sa_fmt_date( $item['basDt'] );
-        $title  = $date . ' | 시:' . thisgun_sa_fmt_price($open) . ' 고:' . thisgun_sa_fmt_price($high) . ' 저:' . thisgun_sa_fmt_price($low) . ' 종:' . thisgun_sa_fmt_price($close);
+        $date   = nalkkul_sa_fmt_date( $item['basDt'] );
+        $title  = $date . ' | 시:' . nalkkul_sa_fmt_price($open) . ' 고:' . nalkkul_sa_fmt_price($high) . ' 저:' . nalkkul_sa_fmt_price($low) . ' 종:' . nalkkul_sa_fmt_price($close);
 
         $html .= '<div class="tg-sa-candle ' . $cls . '" title="' . esc_attr($title) . '" style="bottom:' . round($candle_bot,1) . 'px;">';
         $html .= '<div class="tg-sa-wick-top" style="height:' . round($wick_top_h,1) . 'px;"></div>';
@@ -492,7 +492,7 @@ function thisgun_sa_build_candlestick( $items ) {
     return $html;
 }
 
-function thisgun_sa_build_ma_html( $ma, $current_price ) {
+function nalkkul_sa_build_ma_html( $ma, $current_price ) {
     $html = '<div class="tg-sa-ma-grid">';
 
     $ma_items = array(
@@ -510,9 +510,9 @@ function thisgun_sa_build_ma_html( $ma, $current_price ) {
             $diff = $current_price - $val;
             $diff_pct = $val > 0 ? round( $diff / $val * 100, 2 ) : 0;
             $dir_cls = $diff > 0 ? 'tg-sa-c-up' : ( $diff < 0 ? 'tg-sa-c-down' : '' );
-            $html .= '<div class="tg-sa-ma-val">' . thisgun_sa_fmt_price( $val ) . '원</div>';
+            $html .= '<div class="tg-sa-ma-val">' . nalkkul_sa_fmt_price( $val ) . '원</div>';
             $html .= '<div class="tg-sa-ma-diff ' . $dir_cls . '">';
-            $html .= '현재가 대비 ' . ( $diff > 0 ? '+' : '' ) . thisgun_sa_fmt_pct( $diff_pct );
+            $html .= '현재가 대비 ' . ( $diff > 0 ? '+' : '' ) . nalkkul_sa_fmt_pct( $diff_pct );
             $html .= '</div>';
         } else {
             $html .= '<div class="tg-sa-ma-val">데이터 부족</div>';
@@ -540,7 +540,7 @@ function thisgun_sa_build_ma_html( $ma, $current_price ) {
     return $html;
 }
 
-function thisgun_sa_build_rsi_html( $rsi ) {
+function nalkkul_sa_build_rsi_html( $rsi ) {
     if ( $rsi === null ) {
         return '<div class="tg-sa-empty-indicator">RSI 계산에 충분한 데이터가 없습니다 (최소 15일 필요)</div>';
     }
@@ -573,15 +573,15 @@ function thisgun_sa_build_rsi_html( $rsi ) {
     return $html;
 }
 
-function thisgun_sa_build_volume_html( $vol ) {
+function nalkkul_sa_build_volume_html( $vol ) {
     $ratio = $vol['ratio'];
     $bar_w = min( $ratio * 50, 100 );
     $ref_w = 50; // 50% = 1x average
 
     $html = '<div class="tg-sa-vol-wrap">';
     $html .= '<div class="tg-sa-vol-grid">';
-    $html .= '<div class="tg-sa-vol-item"><span>오늘 거래량</span><strong>' . thisgun_sa_fmt_volume( $vol['today'] ) . '</strong></div>';
-    $html .= '<div class="tg-sa-vol-item"><span>5일 평균</span><strong>' . thisgun_sa_fmt_volume( $vol['avg5'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-vol-item"><span>오늘 거래량</span><strong>' . nalkkul_sa_fmt_volume( $vol['today'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-vol-item"><span>5일 평균</span><strong>' . nalkkul_sa_fmt_volume( $vol['avg5'] ) . '</strong></div>';
     $html .= '<div class="tg-sa-vol-item"><span>배율</span><strong>' . number_format( $ratio, 2 ) . '배</strong></div>';
     $html .= '</div>';
 
@@ -602,7 +602,7 @@ function thisgun_sa_build_volume_html( $vol ) {
     return $html;
 }
 
-function thisgun_sa_build_bollinger_html( $bb, $current ) {
+function nalkkul_sa_build_bollinger_html( $bb, $current ) {
     if ( $bb === null ) {
         return '<div class="tg-sa-empty-indicator">볼린저 밴드 계산에 충분한 데이터가 없습니다 (최소 20일 필요)</div>';
     }
@@ -618,9 +618,9 @@ function thisgun_sa_build_bollinger_html( $bb, $current ) {
 
     $html = '<div class="tg-sa-bb-wrap">';
     $html .= '<div class="tg-sa-bb-grid">';
-    $html .= '<div class="tg-sa-bb-item tg-sa-bb-upper"><span>상단밴드</span><strong>' . thisgun_sa_fmt_price( $bb['upper'] ) . '</strong></div>';
-    $html .= '<div class="tg-sa-bb-item tg-sa-bb-middle"><span>중심선 (MA20)</span><strong>' . thisgun_sa_fmt_price( $bb['middle'] ) . '</strong></div>';
-    $html .= '<div class="tg-sa-bb-item tg-sa-bb-lower"><span>하단밴드</span><strong>' . thisgun_sa_fmt_price( $bb['lower'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-upper"><span>상단밴드</span><strong>' . nalkkul_sa_fmt_price( $bb['upper'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-middle"><span>중심선 (MA20)</span><strong>' . nalkkul_sa_fmt_price( $bb['middle'] ) . '</strong></div>';
+    $html .= '<div class="tg-sa-bb-item tg-sa-bb-lower"><span>하단밴드</span><strong>' . nalkkul_sa_fmt_price( $bb['lower'] ) . '</strong></div>';
     $html .= '</div>';
 
     // Position bar
@@ -646,11 +646,11 @@ function thisgun_sa_build_bollinger_html( $bb, $current ) {
  *  5. AJAX Handlers
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_sa_search', 'thisgun_sa_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_sa_search', 'thisgun_sa_ajax_search' );
+add_action( 'wp_ajax_nalkkul_sa_search', 'nalkkul_sa_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_sa_search', 'nalkkul_sa_ajax_search' );
 
-function thisgun_sa_ajax_search() {
-    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+function nalkkul_sa_ajax_search() {
+    if ( ! check_ajax_referer( 'nalkkul_sa_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
     }
 
@@ -660,8 +660,8 @@ function thisgun_sa_ajax_search() {
     }
 
     // 캐시 확인 (캐시 히트 시 rate limit 카운트 안 함)
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
-    $search_cache_key = 'thisgun_sa_search_' . md5( $itms_nm );
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
+    $search_cache_key = 'nalkkul_sa_search_' . md5( $itms_nm );
     $cached_result = get_transient( $search_cache_key );
     if ( false !== $cached_result ) {
         wp_send_json_success( $cached_result );
@@ -669,7 +669,7 @@ function thisgun_sa_ajax_search() {
     }
 
     // 캐시 미스일 때만 rate limit 체크
-    if ( ! thisgun_sa_check_rate_limit() ) {
+    if ( ! nalkkul_sa_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다 (시간당 20회). 잠시 후 다시 시도해주세요.' ), 429 );
     }
 
@@ -685,7 +685,7 @@ function thisgun_sa_ajax_search() {
     );
 
     // 1차: 입력 그대로 검색
-    $result = thisgun_sa_fetch_stock( array(
+    $result = nalkkul_sa_fetch_stock( array(
         'itmsNm'    => $itms_nm,
         'numOfRows' => 60,
         'pageNo'    => 1,
@@ -697,7 +697,7 @@ function thisgun_sa_ajax_search() {
 
     // 2차: 결과 없으면 매핑 테이블로 재시도
     if ( empty( $result['items'] ) && isset( $name_map[ $itms_nm ] ) ) {
-        $result = thisgun_sa_fetch_stock( array(
+        $result = nalkkul_sa_fetch_stock( array(
             'itmsNm'    => $name_map[ $itms_nm ],
             'numOfRows' => 60,
             'pageNo'    => 1,
@@ -708,7 +708,7 @@ function thisgun_sa_ajax_search() {
     if ( empty( $result['items'] ) ) {
         $upper = mb_strtoupper( $itms_nm );
         if ( $upper !== $itms_nm ) {
-            $result = thisgun_sa_fetch_stock( array(
+            $result = nalkkul_sa_fetch_stock( array(
                 'itmsNm'    => $upper,
                 'numOfRows' => 60,
                 'pageNo'    => 1,
@@ -724,10 +724,10 @@ function thisgun_sa_ajax_search() {
     $items = $result['items'];
 
     // Calculate indicators
-    $indicators = thisgun_sa_calculate_indicators( $items );
+    $indicators = nalkkul_sa_calculate_indicators( $items );
 
     // Build HTML server-side
-    $html = thisgun_sa_build_analysis_html( $items, $indicators );
+    $html = nalkkul_sa_build_analysis_html( $items, $indicators );
 
     $response_data = array(
         'html'       => $html,
@@ -744,14 +744,14 @@ function thisgun_sa_ajax_search() {
 }
 
 // AI 분석 AJAX
-add_action( 'wp_ajax_thisgun_sa_ai', 'thisgun_sa_ajax_ai' );
-add_action( 'wp_ajax_nopriv_thisgun_sa_ai', 'thisgun_sa_ajax_ai' );
+add_action( 'wp_ajax_nalkkul_sa_ai', 'nalkkul_sa_ajax_ai' );
+add_action( 'wp_ajax_nopriv_nalkkul_sa_ai', 'nalkkul_sa_ajax_ai' );
 
-function thisgun_sa_ajax_ai() {
-    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+function nalkkul_sa_ajax_ai() {
+    if ( ! check_ajax_referer( 'nalkkul_sa_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다.' ), 403 );
     }
-    if ( ! thisgun_sa_check_rate_limit() ) {
+    if ( ! nalkkul_sa_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다.' ), 429 );
     }
 
@@ -764,11 +764,11 @@ function thisgun_sa_ajax_ai() {
     }
 
     // 규칙 기반 분석 (즉시 + 정확)
-    $reply = thisgun_sa_generate_analysis( $stock_name, $indicators );
+    $reply = nalkkul_sa_generate_analysis( $stock_name, $indicators );
     wp_send_json_success( array( 'analysis' => $reply ) );
 }
 
-function thisgun_sa_generate_analysis( $name, $ind ) {
+function nalkkul_sa_generate_analysis( $name, $ind ) {
     $lines = [];
     $bullish = 0; // 강세 신호 카운트
     $bearish = 0; // 약세 신호 카운트
@@ -906,7 +906,7 @@ function thisgun_sa_generate_analysis( $name, $ind ) {
     return implode( "\n", $lines );
 }
 
-function thisgun_sa_build_indicator_summary( $name, $ind ) {
+function nalkkul_sa_build_indicator_summary( $name, $ind ) {
     $lines = array();
     $lines[] = "종목: {$name}";
 
@@ -944,15 +944,15 @@ function thisgun_sa_build_indicator_summary( $name, $ind ) {
 }
 
 // Tab 2: Market Overview AJAX
-add_action( 'wp_ajax_thisgun_sa_market', 'thisgun_sa_ajax_market' );
-add_action( 'wp_ajax_nopriv_thisgun_sa_market', 'thisgun_sa_ajax_market' );
+add_action( 'wp_ajax_nalkkul_sa_market', 'nalkkul_sa_ajax_market' );
+add_action( 'wp_ajax_nopriv_nalkkul_sa_market', 'nalkkul_sa_ajax_market' );
 
-function thisgun_sa_ajax_market() {
-    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+function nalkkul_sa_ajax_market() {
+    if ( ! check_ajax_referer( 'nalkkul_sa_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다.' ), 403 );
     }
 
-    $cache_key = 'thisgun_sa_market_' . date('Ymd');
+    $cache_key = 'nalkkul_sa_market_' . date('Ymd');
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( array( 'html' => $cached ) );
@@ -963,7 +963,7 @@ function thisgun_sa_ajax_market() {
     $target_date = '';
     for ( $d = 0; $d <= 5; $d++ ) {
         $try_date = date( 'Ymd', strtotime( "-{$d} days" ) );
-        $result = thisgun_sa_fetch_stock( array(
+        $result = nalkkul_sa_fetch_stock( array(
             'basDt'     => $try_date,
             'numOfRows' => 100,
             'pageNo'    => 1,
@@ -981,17 +981,17 @@ function thisgun_sa_ajax_market() {
     $items = $result['items'];
 
     // Build market overview HTML
-    $html = thisgun_sa_build_market_html( $items, $target_date );
+    $html = nalkkul_sa_build_market_html( $items, $target_date );
 
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
     set_transient( $cache_key, $html, $ttl );
 
     wp_send_json_success( array( 'html' => $html ) );
 }
 
-function thisgun_sa_build_market_html( $items, $date_str ) {
+function nalkkul_sa_build_market_html( $items, $date_str ) {
     ob_start();
-    $date_fmt = thisgun_sa_fmt_date( $date_str );
+    $date_fmt = nalkkul_sa_fmt_date( $date_str );
 
     // Sort by volume desc for top traded
     $by_volume = $items;
@@ -1033,11 +1033,11 @@ function thisgun_sa_build_market_html( $items, $date_str ) {
                 ?>
                 <tr class="<?php echo $cls; ?>">
                     <td><?php echo $i + 1; ?></td>
-                    <td class="tg-sa-td-name"><?php echo esc_html($stk['itmsNm']); ?></td>
-                    <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?></td>
-                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_change($vs); ?></td>
-                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct($stk['fltRt']); ?></td>
-                    <td><?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></td>
+                    <td class="tg-sa-td-name tg-sa-stock-link" data-code="<?php echo esc_attr($stk['srtnCd'] ?? ''); ?>"><?php echo esc_html($stk['itmsNm']); ?></td>
+                    <td class="tg-sa-td-price"><?php echo nalkkul_sa_fmt_price($stk['clpr']); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo nalkkul_sa_fmt_change($vs); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo nalkkul_sa_fmt_pct($stk['fltRt']); ?></td>
+                    <td><?php echo nalkkul_sa_fmt_volume($stk['trqu']); ?></td>
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -1054,10 +1054,10 @@ function thisgun_sa_build_market_html( $items, $date_str ) {
             if ( $flt <= 0 ) continue;
         ?>
             <div class="tg-sa-stock-card tg-sa-stock-up">
-                <div class="tg-sa-sc-name"><?php echo esc_html($stk['itmsNm']); ?></div>
-                <div class="tg-sa-sc-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?>원</div>
-                <div class="tg-sa-sc-change tg-sa-c-up"><?php echo thisgun_sa_fmt_pct($flt); ?></div>
-                <div class="tg-sa-sc-vol">거래량 <?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></div>
+                <div class="tg-sa-sc-name tg-sa-stock-link" data-code="<?php echo esc_attr($stk['srtnCd'] ?? ''); ?>"><?php echo esc_html($stk['itmsNm']); ?></div>
+                <div class="tg-sa-sc-price"><?php echo nalkkul_sa_fmt_price($stk['clpr']); ?>원</div>
+                <div class="tg-sa-sc-change tg-sa-c-up"><?php echo nalkkul_sa_fmt_pct($flt); ?></div>
+                <div class="tg-sa-sc-vol">거래량 <?php echo nalkkul_sa_fmt_volume($stk['trqu']); ?></div>
             </div>
         <?php endforeach; ?>
         </div>
@@ -1072,10 +1072,10 @@ function thisgun_sa_build_market_html( $items, $date_str ) {
             if ( $flt >= 0 ) continue;
         ?>
             <div class="tg-sa-stock-card tg-sa-stock-down">
-                <div class="tg-sa-sc-name"><?php echo esc_html($stk['itmsNm']); ?></div>
-                <div class="tg-sa-sc-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?>원</div>
-                <div class="tg-sa-sc-change tg-sa-c-down"><?php echo thisgun_sa_fmt_pct($flt); ?></div>
-                <div class="tg-sa-sc-vol">거래량 <?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></div>
+                <div class="tg-sa-sc-name tg-sa-stock-link" data-code="<?php echo esc_attr($stk['srtnCd'] ?? ''); ?>"><?php echo esc_html($stk['itmsNm']); ?></div>
+                <div class="tg-sa-sc-price"><?php echo nalkkul_sa_fmt_price($stk['clpr']); ?>원</div>
+                <div class="tg-sa-sc-change tg-sa-c-down"><?php echo nalkkul_sa_fmt_pct($flt); ?></div>
+                <div class="tg-sa-sc-vol">거래량 <?php echo nalkkul_sa_fmt_volume($stk['trqu']); ?></div>
             </div>
         <?php endforeach; ?>
         </div>
@@ -1094,11 +1094,11 @@ function thisgun_sa_build_market_html( $items, $date_str ) {
                 ?>
                 <tr>
                     <td><?php echo $i + 1; ?></td>
-                    <td class="tg-sa-td-name"><?php echo esc_html($stk['itmsNm']); ?></td>
-                    <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price($stk['clpr']); ?></td>
-                    <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct($stk['fltRt']); ?></td>
-                    <td><?php echo thisgun_sa_fmt_large($stk['mrktTotAmt'] ?? 0); ?></td>
-                    <td><?php echo thisgun_sa_fmt_volume($stk['trqu']); ?></td>
+                    <td class="tg-sa-td-name tg-sa-stock-link" data-code="<?php echo esc_attr($stk['srtnCd'] ?? ''); ?>"><?php echo esc_html($stk['itmsNm']); ?></td>
+                    <td class="tg-sa-td-price"><?php echo nalkkul_sa_fmt_price($stk['clpr']); ?></td>
+                    <td class="<?php echo $td_cls; ?>"><?php echo nalkkul_sa_fmt_pct($stk['fltRt']); ?></td>
+                    <td><?php echo nalkkul_sa_fmt_large($stk['mrktTotAmt'] ?? 0); ?></td>
+                    <td><?php echo nalkkul_sa_fmt_volume($stk['trqu']); ?></td>
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -1114,10 +1114,10 @@ function thisgun_sa_build_market_html( $items, $date_str ) {
  *  5b. Stock Screener AJAX Handler
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_sa_screening', 'thisgun_sa_ajax_screening' );
-add_action( 'wp_ajax_nopriv_thisgun_sa_screening', 'thisgun_sa_ajax_screening' );
+add_action( 'wp_ajax_nalkkul_sa_screening', 'nalkkul_sa_ajax_screening' );
+add_action( 'wp_ajax_nopriv_nalkkul_sa_screening', 'nalkkul_sa_ajax_screening' );
 
-function thisgun_sa_score_stock( $stock ) {
+function nalkkul_sa_score_stock( $stock ) {
     $score = 50; // Base score
 
     $fltRt = floatval( $stock['fltRt'] ?? 0 );
@@ -1162,7 +1162,7 @@ function thisgun_sa_score_stock( $stock ) {
     return max( 0, min( 100, round( $score ) ) );
 }
 
-function thisgun_sa_get_signals( $stock ) {
+function nalkkul_sa_get_signals( $stock ) {
     $signals = array();
     $fltRt = floatval( $stock['fltRt'] ?? 0 );
     $clpr  = intval( $stock['clpr'] ?? 0 );
@@ -1213,13 +1213,13 @@ function thisgun_sa_get_signals( $stock ) {
     return $signals;
 }
 
-function thisgun_sa_ajax_screening() {
-    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+function nalkkul_sa_ajax_screening() {
+    if ( ! check_ajax_referer( 'nalkkul_sa_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
     }
 
     // Check cache first
-    $cache_key = 'thisgun_sa_screening_' . date( 'Ymd' );
+    $cache_key = 'nalkkul_sa_screening_' . date( 'Ymd' );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( array( 'html' => $cached ) );
@@ -1230,7 +1230,7 @@ function thisgun_sa_ajax_screening() {
     $target_date = '';
     for ( $d = 0; $d <= 5; $d++ ) {
         $try_date = date( 'Ymd', strtotime( "-{$d} days" ) );
-        $result   = thisgun_sa_fetch_stock( array(
+        $result   = nalkkul_sa_fetch_stock( array(
             'basDt'     => $try_date,
             'numOfRows' => 100,
             'pageNo'    => 1,
@@ -1256,8 +1256,8 @@ function thisgun_sa_ajax_screening() {
     // Score all stocks
     $scored = array();
     foreach ( $items as $stk ) {
-        $score   = thisgun_sa_score_stock( $stk );
-        $signals = thisgun_sa_get_signals( $stk );
+        $score   = nalkkul_sa_score_stock( $stk );
+        $signals = nalkkul_sa_get_signals( $stk );
         $scored[] = array(
             'stock'   => $stk,
             'score'   => $score,
@@ -1272,7 +1272,7 @@ function thisgun_sa_ajax_screening() {
 
     // ── Box Range + Volume Increase Detection ──
     $box_stocks = array();
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
 
     // Try to find a trading day ~5 days ago
     $dates_to_try = array();
@@ -1285,7 +1285,7 @@ function thisgun_sa_ajax_screening() {
     $old_items = null;
     $old_date_used = '';
     foreach ( $dates_to_try as $old_date ) {
-        $old_cache = 'thisgun_sa_box_' . $old_date;
+        $old_cache = 'nalkkul_sa_box_' . $old_date;
         $old_cached = get_transient( $old_cache );
         if ( false !== $old_cached ) {
             $old_items = $old_cached;
@@ -1293,7 +1293,7 @@ function thisgun_sa_ajax_screening() {
             break;
         }
 
-        $old_result = thisgun_sa_fetch_stock( array(
+        $old_result = nalkkul_sa_fetch_stock( array(
             'basDt'     => $old_date,
             'numOfRows' => 100,
             'pageNo'    => 1,
@@ -1351,9 +1351,9 @@ function thisgun_sa_ajax_screening() {
     }
 
     // Build HTML
-    $html = thisgun_sa_build_screening_html( $scored, $target_date, $box_stocks, $old_date_used );
+    $html = nalkkul_sa_build_screening_html( $scored, $target_date, $box_stocks, $old_date_used );
 
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
     set_transient( $cache_key, $html, $ttl );
 
     wp_send_json_success( array( 'html' => $html ) );
@@ -1363,11 +1363,11 @@ function thisgun_sa_ajax_screening() {
  *  Chart Data AJAX (for box range modal)
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_sa_chart_data', 'thisgun_sa_ajax_chart_data' );
-add_action( 'wp_ajax_nopriv_thisgun_sa_chart_data', 'thisgun_sa_ajax_chart_data' );
+add_action( 'wp_ajax_nalkkul_sa_chart_data', 'nalkkul_sa_ajax_chart_data' );
+add_action( 'wp_ajax_nopriv_nalkkul_sa_chart_data', 'nalkkul_sa_ajax_chart_data' );
 
-function thisgun_sa_ajax_chart_data() {
-    if ( ! check_ajax_referer( 'thisgun_sa_nonce', 'nonce', false ) ) {
+function nalkkul_sa_ajax_chart_data() {
+    if ( ! check_ajax_referer( 'nalkkul_sa_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
     }
 
@@ -1377,14 +1377,14 @@ function thisgun_sa_ajax_chart_data() {
     }
 
     // Check cache
-    $cache_key = 'thisgun_sa_chart_' . md5( $name );
+    $cache_key = 'nalkkul_sa_chart_' . md5( $name );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // Fetch 30 days of data by itmsNm (종목명)
-    $result = thisgun_sa_fetch_stock( array(
+    $result = nalkkul_sa_fetch_stock( array(
         'itmsNm'     => $name,
         'numOfRows'  => 30,
         'pageNo'     => 1,
@@ -1487,8 +1487,8 @@ function thisgun_sa_ajax_chart_data() {
     wp_send_json_success( $data );
 }
 
-function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = array(), $old_date_str = '' ) {
-    $date_fmt = thisgun_sa_fmt_date( $date_str );
+function nalkkul_sa_build_screening_html( $scored, $date_str, $box_stocks = array(), $old_date_str = '' ) {
+    $date_fmt = nalkkul_sa_fmt_date( $date_str );
 
     // 날짜 레이블
     $data_date = substr( $date_str, 0, 4 ) . '-' . substr( $date_str, 4, 2 ) . '-' . substr( $date_str, 6, 2 );
@@ -1551,14 +1551,14 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
                 <div class="tg-sa-box-card">
                     <div class="tg-sa-box-card-rank"><?php echo $rank + 1; ?></div>
                     <div class="tg-sa-box-card-header">
-                        <div class="tg-sa-box-card-name"><?php echo esc_html( $bstk['itmsNm'] ); ?></div>
+                        <div class="tg-sa-box-card-name tg-sa-stock-link" data-code="<?php echo esc_attr( $bstk['srtnCd'] ?? '' ); ?>"><?php echo esc_html( $bstk['itmsNm'] ); ?></div>
                         <?php if ( $mrkt ) : ?>
                             <span class="tg-sa-box-market-badge"><?php echo $mrkt; ?></span>
                         <?php endif; ?>
                     </div>
                     <div class="tg-sa-box-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>">
-                        <?php echo thisgun_sa_fmt_price( $cur_price ); ?>원
-                        <span class="tg-sa-box-card-daily">(<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</span>
+                        <?php echo nalkkul_sa_fmt_price( $cur_price ); ?>원
+                        <span class="tg-sa-box-card-daily">(<?php echo nalkkul_sa_fmt_pct( $fltRt ); ?>)</span>
                         <span class="tg-sa-box-badge-box">📊 박스권</span>
                     </div>
                     <div class="tg-sa-box-card-compare">
@@ -1566,7 +1566,7 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
                     </div>
                     <div class="tg-sa-box-card-vol">
                         거래량 변화: <strong><?php echo $vol_ratio; ?>배 증가</strong> <?php echo $vol_badge_icon; ?>
-                        <span class="tg-sa-box-vol-detail">(<?php echo thisgun_sa_fmt_volume( $old_vol ); ?> → <?php echo thisgun_sa_fmt_volume( $cur_vol ); ?>)</span>
+                        <span class="tg-sa-box-vol-detail">(<?php echo nalkkul_sa_fmt_volume( $old_vol ); ?> → <?php echo nalkkul_sa_fmt_volume( $cur_vol ); ?>)</span>
                     </div>
                     <div class="tg-sa-box-tags">
                         <span class="tg-sa-box-tag tg-sa-box-tag-box">박스권</span>
@@ -1607,13 +1607,13 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
                 <div class="tg-sa-scr-card tg-sa-scr-card-bull">
                     <div class="tg-sa-scr-card-rank"><?php echo $rank + 1; ?></div>
                     <div class="tg-sa-scr-card-header">
-                        <div class="tg-sa-scr-card-name"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
+                        <div class="tg-sa-scr-card-name tg-sa-stock-link" data-code="<?php echo esc_attr( $stk['srtnCd'] ?? '' ); ?>"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
                         <?php if ( $mrkt ) : ?>
                             <span class="tg-sa-scr-market-badge"><?php echo $mrkt; ?></span>
                         <?php endif; ?>
                     </div>
-                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?>원</div>
-                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo nalkkul_sa_fmt_price( $stk['clpr'] ); ?>원</div>
+                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo nalkkul_sa_fmt_change( $vs ); ?> (<?php echo nalkkul_sa_fmt_pct( $fltRt ); ?>)</div>
                     <div class="tg-sa-scr-score-wrap">
                         <div class="tg-sa-scr-score-bar">
                             <div class="tg-sa-scr-score-fill tg-sa-scr-score-high" style="width:<?php echo $score; ?>%;"></div>
@@ -1654,13 +1654,13 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
                 <div class="tg-sa-scr-card tg-sa-scr-card-bear">
                     <div class="tg-sa-scr-card-rank"><?php echo $rank + 1; ?></div>
                     <div class="tg-sa-scr-card-header">
-                        <div class="tg-sa-scr-card-name"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
+                        <div class="tg-sa-scr-card-name tg-sa-stock-link" data-code="<?php echo esc_attr( $stk['srtnCd'] ?? '' ); ?>"><?php echo esc_html( $stk['itmsNm'] ); ?></div>
                         <?php if ( $mrkt ) : ?>
                             <span class="tg-sa-scr-market-badge tg-sa-scr-market-badge-bear"><?php echo $mrkt; ?></span>
                         <?php endif; ?>
                     </div>
-                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?>원</div>
-                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo thisgun_sa_fmt_change( $vs ); ?> (<?php echo thisgun_sa_fmt_pct( $fltRt ); ?>)</div>
+                    <div class="tg-sa-scr-card-price <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo nalkkul_sa_fmt_price( $stk['clpr'] ); ?>원</div>
+                    <div class="tg-sa-scr-card-change <?php echo $vs >= 0 ? 'tg-sa-c-up' : 'tg-sa-c-down'; ?>"><?php echo nalkkul_sa_fmt_change( $vs ); ?> (<?php echo nalkkul_sa_fmt_pct( $fltRt ); ?>)</div>
                     <div class="tg-sa-scr-score-wrap">
                         <div class="tg-sa-scr-score-bar">
                             <div class="tg-sa-scr-score-fill tg-sa-scr-score-low" style="width:<?php echo $score; ?>%;"></div>
@@ -1710,11 +1710,11 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
                 ?>
                     <tr data-rank="<?php echo $rank + 1; ?>" data-name="<?php echo esc_attr( $stk['itmsNm'] ); ?>" data-price="<?php echo intval( $stk['clpr'] ); ?>" data-change="<?php echo $fltRt; ?>" data-volume="<?php echo intval( $stk['trqu'] ); ?>" data-score="<?php echo $score; ?>">
                         <td><?php echo $rank + 1; ?></td>
-                        <td class="tg-sa-td-name"><?php echo esc_html( $stk['itmsNm'] ); ?></td>
+                        <td class="tg-sa-td-name tg-sa-stock-link" data-code="<?php echo esc_attr( $stk['srtnCd'] ?? '' ); ?>"><?php echo esc_html( $stk['itmsNm'] ); ?></td>
                         <td><span class="tg-sa-scr-market-sm"><?php echo esc_html( $stk['mrktCls'] ?? '' ); ?></span></td>
-                        <td class="tg-sa-td-price"><?php echo thisgun_sa_fmt_price( $stk['clpr'] ); ?></td>
-                        <td class="<?php echo $td_cls; ?>"><?php echo thisgun_sa_fmt_pct( $fltRt ); ?></td>
-                        <td><?php echo thisgun_sa_fmt_volume( $stk['trqu'] ); ?></td>
+                        <td class="tg-sa-td-price"><?php echo nalkkul_sa_fmt_price( $stk['clpr'] ); ?></td>
+                        <td class="<?php echo $td_cls; ?>"><?php echo nalkkul_sa_fmt_pct( $fltRt ); ?></td>
+                        <td><?php echo nalkkul_sa_fmt_volume( $stk['trqu'] ); ?></td>
                         <td><span class="tg-sa-scr-badge <?php echo $score_cls; ?>"><?php echo $score; ?></span></td>
                         <td class="tg-sa-scr-signals-cell">
                             <?php foreach ( array_slice( $sigs, 0, 3 ) as $sig ) : ?>
@@ -1738,15 +1738,15 @@ function thisgun_sa_build_screening_html( $scored, $date_str, $box_stocks = arra
 }
 
 /* ──────────────────────────────────────────────
- *  6. Shortcode: [thisgun_stock_analysis]
+ *  6. Shortcode: [nalkkul_stock_analysis]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_stock_analysis', function() {
+add_shortcode( 'nalkkul_stock_analysis', function() {
     ob_start();
 
-    $nonce    = wp_create_nonce( 'thisgun_sa_nonce' );
+    $nonce    = wp_create_nonce( 'nalkkul_sa_nonce' );
     $ajax_url = admin_url( 'admin-ajax.php' );
-    $has_key  = defined( 'THISGUN_DATA_GO_KR_KEY' ) && ! empty( THISGUN_DATA_GO_KR_KEY );
+    $has_key  = defined( 'NALKKUL_DATA_GO_KR_KEY' ) && ! empty( NALKKUL_DATA_GO_KR_KEY );
     ?>
     <style>
     /* ── Stock Analysis Dashboard ── */
@@ -1916,6 +1916,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
     .tg-sa-table tbody tr:last-child td{border-bottom:none}
     .tg-sa-table tbody tr:hover{background:#f8fafc}
     .tg-sa-td-name{font-weight:600;color:#1e293b;text-align:left!important}
+    .tg-sa-stock-link{cursor:pointer;transition:color .15s}.tg-sa-stock-link:hover{color:#0d6efd;text-decoration:underline}
     .tg-sa-td-price{font-weight:700;color:#1e293b}
     .tg-sa-td-up{color:#d32f2f;font-weight:600}
     .tg-sa-td-down{color:#1565c0;font-weight:600}
@@ -2222,6 +2223,46 @@ add_shortcode( 'thisgun_stock_analysis', function() {
         .tg-sa-mcandle,.tg-sa-mvol,.tg-sa-mdate{flex:0 0 12px}
         .tg-sa-mbody{width:8px}
     }
+
+    /* ── Watchlist (관심종목) ── */
+    .tg-sa-wl-title-bar{display:flex;justify-content:space-between;align-items:center}
+    .tg-sa-wl-clear-btn{background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+    .tg-sa-wl-clear-btn:hover{background:#fecaca}
+    .tg-sa-wl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;padding:20px 24px}
+    .tg-sa-wl-empty{grid-column:1/-1;text-align:center;padding:48px 20px;color:#94a3b8;font-size:15px}
+    .tg-sa-wl-card{position:relative;padding:20px 18px 16px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;transition:transform .2s,box-shadow .2s}
+    .tg-sa-wl-card:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,0,0,.1)}
+    .tg-sa-wl-card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+    .tg-sa-wl-card-name{font-size:16px;font-weight:800;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tg-sa-wl-card-code{font-size:12px;color:#94a3b8;font-weight:500}
+    .tg-sa-wl-card-date{font-size:11px;color:#c0c5cc;margin-bottom:12px}
+    .tg-sa-wl-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .tg-sa-wl-btn{padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;border:none;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+    .tg-sa-wl-btn-chart{background:#eef2ff;color:#4f46e5}.tg-sa-wl-btn-chart:hover{background:#e0e7ff}
+    .tg-sa-wl-btn-naver{background:#f0fdf4;color:#16a34a}.tg-sa-wl-btn-naver:hover{background:#dcfce7}
+    .tg-sa-wl-btn-del{background:#fef2f2;color:#dc2626}.tg-sa-wl-btn-del:hover{background:#fee2e2}
+
+    /* Star toggle button */
+    .tg-sa-star-btn{display:inline-block;cursor:pointer;font-size:18px;line-height:1;vertical-align:middle;margin-left:4px;transition:transform .15s;user-select:none}
+    .tg-sa-star-btn:hover{transform:scale(1.2)}
+    .tg-sa-star-btn.active{color:#f59e0b}
+
+    /* Dark mode: Watchlist */
+    body.dark-mode .tg-sa-wl-card{background:#1f2937;border-color:#374151}
+    body.dark-mode .tg-sa-wl-card:hover{box-shadow:0 6px 24px rgba(0,0,0,.3)}
+    body.dark-mode .tg-sa-wl-card-name{color:#e4e4e7}
+    body.dark-mode .tg-sa-wl-card-code{color:#71717a}
+    body.dark-mode .tg-sa-wl-card-date{color:#52525b}
+    body.dark-mode .tg-sa-wl-empty{color:#71717a}
+    body.dark-mode .tg-sa-wl-clear-btn{background:#451a1a;border-color:#7f1d1d;color:#fca5a5}
+    body.dark-mode .tg-sa-wl-btn-chart{background:#1e293b;color:#a5b4fc}
+    body.dark-mode .tg-sa-wl-btn-naver{background:#052e16;color:#4ade80}
+    body.dark-mode .tg-sa-wl-btn-del{background:#451a1a;color:#fca5a5}
+
+    @media(max-width:640px){
+        .tg-sa-wl-grid{grid-template-columns:1fr;padding:12px}
+        .tg-sa-wl-card{padding:14px 12px 12px}
+    }
     </style>
 
     <div class="tg-sa-wrap">
@@ -2243,6 +2284,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
                 <button class="tg-sa-tab" data-tab="market" onclick="tgSaTab('market')">🌐 시장 동향</button>
                 <button class="tg-sa-tab" data-tab="news" onclick="tgSaTab('news')">📰 공시/뉴스</button>
                 <button class="tg-sa-tab" data-tab="screening" onclick="tgSaTab('screening')">📊 스크리닝</button>
+                <button class="tg-sa-tab" data-tab="watchlist" onclick="tgSaTab('watchlist')">⭐ 관심종목</button>
             </div>
 
             <?php if ( ! $has_key ) : ?>
@@ -2300,7 +2342,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
 
         <!-- Tab 3: News & Disclosure Links -->
         <div class="tg-sa-tab-content" id="tg-sa-tab-news">
-            <?php echo thisgun_sa_render_news_tab(); ?>
+            <?php echo nalkkul_sa_render_news_tab(); ?>
         </div>
 
         <!-- Tab 4: Stock Screening -->
@@ -2314,6 +2356,23 @@ add_shortcode( 'thisgun_stock_analysis', function() {
                 <div class="tg-sa-message-text" id="tg-sa-screening-msg-text"></div>
             </div>
             <div id="tg-sa-screening-results"></div>
+        </div>
+
+        <!-- Tab 5: Watchlist (관심종목) -->
+        <div class="tg-sa-tab-content" id="tg-sa-tab-watchlist">
+            <div class="tg-sa-card">
+                <div class="tg-sa-card-title tg-sa-wl-title-bar">
+                    <span>⭐ 관심종목 (<span id="tg-sa-wl-count">0</span>/20)</span>
+                    <button type="button" class="tg-sa-wl-clear-btn" id="tg-sa-wl-clear" style="display:none;">전체 삭제</button>
+                </div>
+                <div id="tg-sa-wl-list" class="tg-sa-wl-grid">
+                    <div class="tg-sa-wl-empty" id="tg-sa-wl-empty">
+                        <span style="font-size:48px;display:block;margin-bottom:12px;">☆</span>
+                        <div>관심종목이 없습니다.</div>
+                        <div style="font-size:13px;color:#94a3b8;margin-top:6px;">검색 결과나 스크리닝 결과에서 ☆ 버튼을 눌러 추가하세요.</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -2384,7 +2443,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
                     var cachedName = last.stock_name || last.name || '';
                     if (cachedName) {
                         var fd_restore = new FormData();
-                        fd_restore.append('action', 'thisgun_sa_chart_data');
+                        fd_restore.append('action', 'nalkkul_sa_chart_data');
                         fd_restore.append('nonce', nonce);
                         fd_restore.append('code', cachedName);
                         fetch(ajaxUrl, {method:'POST', body:fd_restore, credentials:'same-origin'})
@@ -2422,7 +2481,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
             document.getElementById('tg-sa-results').innerHTML = '';
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_sa_search');
+            fd.append('action', 'nalkkul_sa_search');
             fd.append('nonce', nonce);
             fd.append('itms_nm', val);
 
@@ -2443,7 +2502,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
                         var stockNameForChart = res.data.stock_name || val;
                         if (stockNameForChart) {
                             var fd_tab1 = new FormData();
-                            fd_tab1.append('action', 'thisgun_sa_chart_data');
+                            fd_tab1.append('action', 'nalkkul_sa_chart_data');
                             fd_tab1.append('nonce', nonce);
                             fd_tab1.append('code', stockNameForChart);
                             fetch(ajaxUrl, {method:'POST', body:fd_tab1, credentials:'same-origin'})
@@ -2492,7 +2551,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
 
             var startTime = Date.now();
             var fd = new FormData();
-            fd.append('action', 'thisgun_sa_ai');
+            fd.append('action', 'nalkkul_sa_ai');
             fd.append('nonce', nonce);
             fd.append('stock_name', window._saStockName);
             fd.append('indicators', JSON.stringify(window._saIndicators));
@@ -2526,7 +2585,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
             document.getElementById('tg-sa-market-results').innerHTML = '';
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_sa_market');
+            fd.append('action', 'nalkkul_sa_market');
             fd.append('nonce', nonce);
 
             fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
@@ -2553,7 +2612,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
             document.getElementById('tg-sa-screening-results').innerHTML = '';
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_sa_screening');
+            fd.append('action', 'nalkkul_sa_screening');
             fd.append('nonce', nonce);
 
             fetch(ajaxUrl, {method:'POST', body:fd, credentials:'same-origin'})
@@ -2646,8 +2705,16 @@ add_shortcode( 'thisgun_stock_analysis', function() {
             if (wrap) wrap.style.display = 'none';
         }
 
-        /* ── Chart Modal ── */
+        /* ── Naver Finance link ── */
         document.addEventListener('click', function(e) {
+            var link = e.target.closest('.tg-sa-stock-link');
+            if (link) {
+                var code = link.getAttribute('data-code');
+                if (code) {
+                    window.open('https://finance.naver.com/item/main.naver?code=' + code, '_blank');
+                }
+                return;
+            }
             if (e.target.classList.contains('tg-sa-box-chart-btn')) {
                 var code = e.target.getAttribute('data-code');
                 var name = e.target.getAttribute('data-name');
@@ -2675,7 +2742,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
 
             // Fetch data from our API (pass stock name since API filters by itmsNm)
             var fd = new FormData();
-            fd.append('action', 'thisgun_sa_chart_data');
+            fd.append('action', 'nalkkul_sa_chart_data');
             fd.append('nonce', nonce);
             fd.append('code', name);
 
@@ -2876,6 +2943,250 @@ add_shortcode( 'thisgun_stock_analysis', function() {
             document.body.style.overflow = '';
             document.getElementById('tg-sa-chart-body').innerHTML = '';
         }
+
+        /* ── Watchlist (관심종목) - localStorage ── */
+        var WL_KEY = 'tg_sa_watchlist';
+        var WL_MAX = 20;
+
+        function wlGet() {
+            try {
+                var data = JSON.parse(localStorage.getItem(WL_KEY));
+                return Array.isArray(data) ? data : [];
+            } catch(e) { return []; }
+        }
+
+        function wlSave(list) {
+            try { localStorage.setItem(WL_KEY, JSON.stringify(list)); } catch(e) {}
+        }
+
+        function wlHas(code) {
+            return wlGet().some(function(s) { return s.code === code; });
+        }
+
+        function wlAdd(name, code) {
+            var list = wlGet();
+            if (list.length >= WL_MAX) {
+                alert('관심종목은 최대 ' + WL_MAX + '개까지 저장할 수 있습니다.');
+                return false;
+            }
+            if (wlHas(code)) return false;
+            list.push({ name: name, code: code, addedDate: new Date().toISOString().slice(0,10) });
+            wlSave(list);
+            wlRender();
+            wlUpdateStars();
+            return true;
+        }
+
+        function wlRemove(code) {
+            var list = wlGet().filter(function(s) { return s.code !== code; });
+            wlSave(list);
+            wlRender();
+            wlUpdateStars();
+        }
+
+        function wlClearAll() {
+            if (!confirm('관심종목을 모두 삭제하시겠습니까?')) return;
+            wlSave([]);
+            wlRender();
+            wlUpdateStars();
+        }
+
+        function wlRender() {
+            var list = wlGet();
+            var container = document.getElementById('tg-sa-wl-list');
+            var countEl = document.getElementById('tg-sa-wl-count');
+            var emptyEl = document.getElementById('tg-sa-wl-empty');
+            var clearBtn = document.getElementById('tg-sa-wl-clear');
+            if (!container) return;
+
+            countEl.textContent = list.length;
+            clearBtn.style.display = list.length > 0 ? '' : 'none';
+
+            // Remove existing cards (keep empty element)
+            var oldCards = container.querySelectorAll('.tg-sa-wl-card');
+            oldCards.forEach(function(c) { c.remove(); });
+
+            if (list.length === 0) {
+                if (emptyEl) emptyEl.style.display = '';
+                return;
+            }
+            if (emptyEl) emptyEl.style.display = 'none';
+
+            list.forEach(function(stock) {
+                var card = document.createElement('div');
+                card.className = 'tg-sa-wl-card';
+                card.innerHTML =
+                    '<div class="tg-sa-wl-card-header">' +
+                        '<span class="tg-sa-wl-card-name">' + escHtml(stock.name) + '</span>' +
+                        '<span class="tg-sa-wl-card-code">' + escHtml(stock.code) + '</span>' +
+                    '</div>' +
+                    '<div class="tg-sa-wl-card-date">추가일: ' + escHtml(stock.addedDate || '-') + '</div>' +
+                    '<div class="tg-sa-wl-card-actions">' +
+                        '<button class="tg-sa-wl-btn tg-sa-wl-btn-chart" data-code="' + escAttr(stock.code) + '" data-name="' + escAttr(stock.name) + '">📊 차트 보기</button>' +
+                        '<a class="tg-sa-wl-btn tg-sa-wl-btn-naver" href="https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(stock.code) + '" target="_blank" rel="noopener noreferrer">💹 네이버 증권</a>' +
+                        '<button class="tg-sa-wl-btn tg-sa-wl-btn-del" data-code="' + escAttr(stock.code) + '">✕ 삭제</button>' +
+                    '</div>';
+                container.appendChild(card);
+            });
+        }
+
+        function escHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+        function escAttr(str) {
+            return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+
+        // Update all star buttons on the page
+        function wlUpdateStars() {
+            document.querySelectorAll('.tg-sa-star-btn').forEach(function(star) {
+                var code = star.getAttribute('data-code');
+                if (wlHas(code)) {
+                    star.textContent = '\u2B50';
+                    star.classList.add('active');
+                    star.title = '관심종목에서 제거';
+                } else {
+                    star.textContent = '\u2606';
+                    star.classList.remove('active');
+                    star.title = '관심종목에 추가';
+                }
+            });
+        }
+
+        // Inject star buttons into stock name elements after search results load
+        function injectStarButtons() {
+            // For analysis tab: stock info header
+            var nameEl = document.querySelector('.tg-sa-stock-name');
+            if (nameEl && !nameEl.querySelector('.tg-sa-star-btn')) {
+                var codeEl = document.querySelector('.tg-sa-stock-code');
+                var stockCode = '';
+                var stockName = nameEl.textContent.trim();
+                if (codeEl) {
+                    var codeParts = codeEl.textContent.split('·');
+                    stockCode = (codeParts[0] || '').trim();
+                }
+                if (stockCode) {
+                    var star = document.createElement('span');
+                    star.className = 'tg-sa-star-btn';
+                    star.setAttribute('data-code', stockCode);
+                    star.setAttribute('data-name', stockName);
+                    star.textContent = wlHas(stockCode) ? '\u2B50' : '\u2606';
+                    if (wlHas(stockCode)) star.classList.add('active');
+                    star.title = wlHas(stockCode) ? '관심종목에서 제거' : '관심종목에 추가';
+                    nameEl.appendChild(star);
+                }
+            }
+
+            // For screening cards: add star to name cells
+            document.querySelectorAll('.tg-sa-scr-card-name, .tg-sa-box-card-name').forEach(function(el) {
+                if (el.querySelector('.tg-sa-star-btn')) return;
+                var code = el.getAttribute('data-code') || '';
+                var name = el.textContent.trim();
+                if (!code) {
+                    var cardEl = el.closest('.tg-sa-scr-card, .tg-sa-box-card');
+                    var chartBtn = cardEl ? cardEl.querySelector('.tg-sa-box-chart-btn') : null;
+                    if (chartBtn) code = chartBtn.getAttribute('data-code') || '';
+                }
+                if (!code) return;
+                var star = document.createElement('span');
+                star.className = 'tg-sa-star-btn';
+                star.setAttribute('data-code', code);
+                star.setAttribute('data-name', name);
+                star.textContent = wlHas(code) ? '\u2B50' : '\u2606';
+                if (wlHas(code)) star.classList.add('active');
+                star.title = wlHas(code) ? '관심종목에서 제거' : '관심종목에 추가';
+                el.appendChild(star);
+            });
+
+            // For screening table rows (td.tg-sa-td-name has data-code directly)
+            document.querySelectorAll('#tg-sa-scr-table tbody tr').forEach(function(row) {
+                var nameCell = row.querySelector('.tg-sa-td-name');
+                if (!nameCell || nameCell.querySelector('.tg-sa-star-btn')) return;
+                var code = nameCell.getAttribute('data-code') || '';
+                var name = nameCell.textContent.trim();
+                if (!code) return;
+                var star = document.createElement('span');
+                star.className = 'tg-sa-star-btn';
+                star.setAttribute('data-code', code);
+                star.setAttribute('data-name', name);
+                star.textContent = wlHas(code) ? '\u2B50' : '\u2606';
+                if (wlHas(code)) star.classList.add('active');
+                star.title = wlHas(code) ? '관심종목에서 제거' : '관심종목에 추가';
+                nameCell.appendChild(star);
+            });
+        }
+
+        // Delegated click handlers for watchlist
+        document.addEventListener('click', function(e) {
+            // Star button toggle
+            if (e.target.classList.contains('tg-sa-star-btn')) {
+                e.stopPropagation();
+                var code = e.target.getAttribute('data-code');
+                var name = e.target.getAttribute('data-name');
+                if (wlHas(code)) {
+                    wlRemove(code);
+                } else {
+                    wlAdd(name, code);
+                }
+                return;
+            }
+            // Watchlist card chart button
+            if (e.target.classList.contains('tg-sa-wl-btn-chart')) {
+                var code = e.target.getAttribute('data-code');
+                var name = e.target.getAttribute('data-name');
+                if (code && name) openChartModal(code, name);
+                return;
+            }
+            // Watchlist card delete button
+            if (e.target.classList.contains('tg-sa-wl-btn-del')) {
+                var code = e.target.getAttribute('data-code');
+                if (code) wlRemove(code);
+                return;
+            }
+        });
+
+        // Clear all button
+        var clearBtn = document.getElementById('tg-sa-wl-clear');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', wlClearAll);
+        }
+
+        // Render watchlist on page load
+        wlRender();
+
+        // Override search success to inject stars after results load
+        var origSearch = window.tgSaSearch;
+        window.tgSaSearch = function() {
+            origSearch();
+            // Inject stars after a brief delay so DOM is updated
+            setTimeout(function() { injectStarButtons(); }, 1500);
+        };
+
+        // MutationObserver to inject stars when screening/market results load
+        var observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(m) {
+                if (m.addedNodes.length > 0) {
+                    setTimeout(injectStarButtons, 100);
+                }
+            });
+        });
+        var scrResults = document.getElementById('tg-sa-screening-results');
+        var mktResults = document.getElementById('tg-sa-market-results');
+        var anaResults = document.getElementById('tg-sa-results');
+        if (scrResults) observer.observe(scrResults, {childList:true});
+        if (mktResults) observer.observe(mktResults, {childList:true});
+        if (anaResults) observer.observe(anaResults, {childList:true});
+
+        // Also render watchlist when tab switches to it
+        var origTab = window.tgSaTab;
+        window.tgSaTab = function(tab) {
+            origTab(tab);
+            if (tab === 'watchlist') {
+                wlRender();
+            }
+        };
     })();
     </script>
     <?php
@@ -2886,7 +3197,7 @@ add_shortcode( 'thisgun_stock_analysis', function() {
  *  7. Tab 3: News & Disclosure Links (static)
  * ────────────────────────────────────────────── */
 
-function thisgun_sa_render_news_tab() {
+function nalkkul_sa_render_news_tab() {
     $sections = array(
         array(
             'title' => '📋 실시간 공시 바로가기',

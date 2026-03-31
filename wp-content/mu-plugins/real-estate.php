@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Thisgun Real Estate
  * Description: 아파트 실거래가 조회 (국토교통부 API)
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  Region codes (서울 25개 구)
  * ────────────────────────────────────────────── */
-function thisgun_re_regions() {
+function nalkkul_re_regions() {
     return array(
         '11110' => '서울 종로구',   '11140' => '서울 중구',     '11170' => '서울 용산구',
         '11200' => '서울 성동구',   '11215' => '서울 광진구',   '11230' => '서울 동대문구',
@@ -30,12 +30,12 @@ function thisgun_re_regions() {
 /* ──────────────────────────────────────────────
  *  Fetch API data (server-side, cached)
  * ────────────────────────────────────────────── */
-function thisgun_re_fetch( $lawd_cd, $deal_ymd ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_re_fetch( $lawd_cd, $deal_ymd ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', 'API 키가 설정되지 않았습니다.' );
     }
 
-    $regions = thisgun_re_regions();
+    $regions = nalkkul_re_regions();
     if ( ! isset( $regions[ $lawd_cd ] ) ) {
         return new WP_Error( 'bad_region', '유효하지 않은 지역코드입니다.' );
     }
@@ -44,20 +44,20 @@ function thisgun_re_fetch( $lawd_cd, $deal_ymd ) {
         return new WP_Error( 'bad_date', '유효하지 않은 거래년월입니다.' );
     }
 
-    $cache_key = 'thisgun_re_' . $lawd_cd . '_' . $deal_ymd;
+    $cache_key = 'nalkkul_re_' . $lawd_cd . '_' . $deal_ymd;
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
     $url = 'http://openapi.molit.go.kr/OpenAPI_ToolInstall498/service/rest/RTMSOBJSvc/getRTMSDataSvcAptTradeDev'
-         . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY )
+         . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
          . '&LAWD_CD=' . $lawd_cd
          . '&DEAL_YMD=' . $deal_ymd
          . '&pageNo=1'
          . '&numOfRows=100';
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         return new WP_Error( 'api_fail', 'API 연결에 실패했습니다: ' . $response->get_error_message() );
@@ -81,7 +81,7 @@ function thisgun_re_fetch( $lawd_cd, $deal_ymd ) {
 
     // Check result code
     $result_code = (string) ( $xml->header->resultCode ?? '' );
-    if ( $result_code !== '00' ) {
+    if ( ! in_array( $result_code, array( '00', '000', '' ), true ) ) {
         $result_msg = (string) ( $xml->header->resultMsg ?? '알 수 없는 오류' );
         return new WP_Error( 'api_error', 'API 오류: ' . $result_msg );
     }
@@ -90,25 +90,43 @@ function thisgun_re_fetch( $lawd_cd, $deal_ymd ) {
     $data  = array();
 
     foreach ( $items as $item ) {
-        $amount_raw = trim( (string) ( $item->{'거래금액'} ?? '0' ) );
-        $amount_raw = str_replace( ',', '', $amount_raw );
-        $amount     = (int) $amount_raw;
+        // SimpleXML returns empty objects for missing props; use isset + string cast
+        $amount_str = isset($item->{'거래금액'}) && (string)$item->{'거래금액'} !== ''
+            ? (string)$item->{'거래금액'}
+            : (isset($item->dealAmount) ? (string)$item->dealAmount : '0');
+        $amount = (int) str_replace( ',', '', trim( $amount_str ) );
 
-        $area = (float) ( $item->{'전용면적'} ?? 0 );
+        $area_str = isset($item->{'전용면적'}) && (string)$item->{'전용면적'} !== ''
+            ? (string)$item->{'전용면적'}
+            : (isset($item->excluUseAr) ? (string)$item->excluUseAr : '0');
+        $area = (float) $area_str;
+
+        $apt_name = isset($item->{'아파트'}) && (string)$item->{'아파트'} !== ''
+            ? (string)$item->{'아파트'}
+            : (isset($item->aptNm) ? (string)$item->aptNm : '');
+        $floor_str = isset($item->{'층'}) && (string)$item->{'층'} !== ''
+            ? (string)$item->{'층'}
+            : (isset($item->floor) ? (string)$item->floor : '');
+        $deal_day = isset($item->{'일'}) && (string)$item->{'일'} !== ''
+            ? (string)$item->{'일'}
+            : (isset($item->dealDay) ? (string)$item->dealDay : '');
+        $build_year = isset($item->{'건축년도'}) && (string)$item->{'건축년도'} !== ''
+            ? (string)$item->{'건축년도'}
+            : (isset($item->buildYear) ? (string)$item->buildYear : '');
 
         $data[] = array(
-            'apt_name'    => trim( (string) ( $item->{'아파트'} ?? $item->{'aptNm'} ?? '' ) ),
+            'apt_name'    => trim( $apt_name ),
             'area'        => $area,
             'area_pyung'  => round( $area / 3.3058, 1 ),
-            'floor'       => trim( (string) ( $item->{'층'} ?? '' ) ),
+            'floor'       => trim( $floor_str ),
             'amount'      => $amount,
-            'deal_day'    => trim( (string) ( $item->{'일'} ?? '' ) ),
-            'build_year'  => trim( (string) ( $item->{'건축년도'} ?? '' ) ),
+            'deal_day'    => trim( $deal_day ),
+            'build_year'  => trim( $build_year ),
         );
     }
 
     if ( ! empty( $data ) ) {
-        $ttl = defined('THISGUN_CACHE_REALESTATE') ? THISGUN_CACHE_REALESTATE : 3600; set_transient( $cache_key, $data, $ttl );
+        $ttl = defined('NALKKUL_CACHE_REALESTATE') ? NALKKUL_CACHE_REALESTATE : 3600; set_transient( $cache_key, $data, $ttl );
     }
 
     return $data;
@@ -117,7 +135,7 @@ function thisgun_re_fetch( $lawd_cd, $deal_ymd ) {
 /* ──────────────────────────────────────────────
  *  Format amount: 만원 → 억 표시
  * ────────────────────────────────────────────── */
-function thisgun_re_format_amount( $amount ) {
+function nalkkul_re_format_amount( $amount ) {
     if ( $amount >= 10000 ) {
         $eok   = floor( $amount / 10000 );
         $rest  = $amount % 10000;
@@ -132,13 +150,13 @@ function thisgun_re_format_amount( $amount ) {
 /* ──────────────────────────────────────────────
  *  AJAX handler
  * ────────────────────────────────────────────── */
-function thisgun_re_ajax_search() {
-    check_ajax_referer( 'thisgun_re_nonce', 'nonce' );
+function nalkkul_re_ajax_search() {
+    check_ajax_referer( 'nalkkul_re_nonce', 'nonce' );
 
     $lawd_cd  = sanitize_text_field( $_POST['lawd_cd'] ?? '' );
     $deal_ymd = sanitize_text_field( $_POST['deal_ymd'] ?? '' );
 
-    $data = thisgun_re_fetch( $lawd_cd, $deal_ymd );
+    $data = nalkkul_re_fetch( $lawd_cd, $deal_ymd );
 
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( array( 'message' => $data->get_error_message() ) );
@@ -184,7 +202,7 @@ function thisgun_re_ajax_search() {
             'area_pyung'  => $row['area_pyung'],
             'floor'       => $row['floor'],
             'amount'      => $row['amount'],
-            'amount_fmt'  => thisgun_re_format_amount( $row['amount'] ),
+            'amount_fmt'  => nalkkul_re_format_amount( $row['amount'] ),
             'deal_day'    => $row['deal_day'],
             'build_year'  => $row['build_year'],
         );
@@ -194,24 +212,24 @@ function thisgun_re_ajax_search() {
         'items'   => $formatted,
         'summary' => array(
             'total'    => $total,
-            'avg'      => thisgun_re_format_amount( $avg ),
+            'avg'      => nalkkul_re_format_amount( $avg ),
             'avg_raw'  => $avg,
-            'max'      => thisgun_re_format_amount( $max_amt ),
+            'max'      => nalkkul_re_format_amount( $max_amt ),
             'max_raw'  => $max_amt,
-            'min'      => thisgun_re_format_amount( $min_amt ),
+            'min'      => nalkkul_re_format_amount( $min_amt ),
             'min_raw'  => $min_amt,
             'top3'     => $top3_list,
         ),
     ) );
 }
-add_action( 'wp_ajax_thisgun_re_search', 'thisgun_re_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_re_search', 'thisgun_re_ajax_search' );
+add_action( 'wp_ajax_nalkkul_re_search', 'nalkkul_re_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_re_search', 'nalkkul_re_ajax_search' );
 
 /* ──────────────────────────────────────────────
- *  Shortcode: [thisgun_realestate]
+ *  Shortcode: [nalkkul_realestate]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_realestate', function () {
-    $regions = thisgun_re_regions();
+add_shortcode( 'nalkkul_realestate', function () {
+    $regions = nalkkul_re_regions();
 
     // Generate last 6 months
     $months = array();
@@ -222,7 +240,7 @@ add_shortcode( 'thisgun_realestate', function () {
         $months[] = array( 'value' => $val, 'label' => $label );
     }
 
-    $nonce = wp_create_nonce( 'thisgun_re_nonce' );
+    $nonce = wp_create_nonce( 'nalkkul_re_nonce' );
 
     ob_start();
     ?>
@@ -318,6 +336,70 @@ add_shortcode( 'thisgun_realestate', function () {
     body.dark-mode .tg-re-msg{color:#71717a}
     body.dark-mode .tg-re-loading .spinner{border-color:#374151;border-top-color:#93c5fd}
     body.dark-mode .tg-re-loading p{color:#71717a}
+
+    /* ── 전세가율 Badge ── */
+    .tg-re-jeonse-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:middle}
+    .tg-re-jeonse-badge.safe{background:#e8f5e9;color:#2e7d32}
+    .tg-re-jeonse-badge.caution{background:#fff8e1;color:#f9a825}
+    .tg-re-jeonse-badge.danger{background:#ffebee;color:#c62828}
+    body.dark-mode .tg-re-jeonse-badge.safe{background:#1b3d2a;color:#66bb6a}
+    body.dark-mode .tg-re-jeonse-badge.caution{background:#3e3215;color:#fdd835}
+    body.dark-mode .tg-re-jeonse-badge.danger{background:#3d1c1c;color:#ef5350}
+
+    /* ── 전세가율 Info Box ── */
+    .tg-re-jeonse-info{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 1px 8px rgba(0,0,0,.06);border:1px solid #f0f0f0;margin-bottom:20px}
+    .tg-re-jeonse-info h4{margin:0 0 12px;font-size:14px;font-weight:700;color:#333}
+    .tg-re-jeonse-info p{margin:6px 0;font-size:13px;color:#555;line-height:1.6}
+    .tg-re-jeonse-info .rate-display{font-size:28px;font-weight:800;margin:8px 0}
+    body.dark-mode .tg-re-jeonse-info{background:#1f2937;border-color:#374151}
+    body.dark-mode .tg-re-jeonse-info h4{color:#e4e4e7}
+    body.dark-mode .tg-re-jeonse-info p{color:#a1a1aa}
+
+    /* ── Gap Investment Simulator ── */
+    .tg-re-gap-sim{background:#fff;border-radius:12px;padding:22px 24px;box-shadow:0 1px 8px rgba(0,0,0,.06);border:1px solid #f0f0f0;margin-bottom:20px}
+    .tg-re-gap-sim h4{margin:0 0 16px;font-size:15px;font-weight:700;color:#1e3a5f}
+    .tg-re-gap-sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+    .tg-re-gap-sim label{display:block;font-size:12px;color:#888;margin-bottom:4px;font-weight:500}
+    .tg-re-gap-sim input{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none;transition:border-color .2s}
+    .tg-re-gap-sim input:focus{border-color:#1e3a5f}
+    .tg-re-gap-sim .unit{font-size:11px;color:#aaa;margin-top:2px}
+    .tg-re-gap-sim-btn{display:inline-block;padding:10px 24px;border-radius:10px;border:none;background:linear-gradient(135deg,#1e3a5f,#2d5a87);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:opacity .2s}
+    .tg-re-gap-sim-btn:hover{opacity:.9}
+    .tg-re-gap-sim-result{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    .tg-re-gap-sim-result .tg-re-card{padding:14px 16px}
+    .tg-re-gap-sim-result .tg-re-card-value{font-size:18px}
+    .tg-re-gap-sim-result .positive{color:#2e7d32}
+    .tg-re-gap-sim-result .negative{color:#c62828}
+
+    body.dark-mode .tg-re-gap-sim{background:#1f2937;border-color:#374151}
+    body.dark-mode .tg-re-gap-sim h4{color:#93c5fd}
+    body.dark-mode .tg-re-gap-sim label{color:#71717a}
+    body.dark-mode .tg-re-gap-sim input{background:#111827;border-color:#374151;color:#d1d5db}
+    body.dark-mode .tg-re-gap-sim .unit{color:#52525b}
+
+    /* ── Price Trend Chart ── */
+    .tg-re-chart{background:#fff;border-radius:12px;padding:22px 24px;box-shadow:0 1px 8px rgba(0,0,0,.06);border:1px solid #f0f0f0;margin-bottom:20px}
+    .tg-re-chart h4{margin:0 0 6px;font-size:15px;font-weight:700;color:#1e3a5f}
+    .tg-re-chart-sub{font-size:12px;color:#888;margin-bottom:16px}
+    .tg-re-chart-select{margin-bottom:14px}
+    .tg-re-chart-select select{padding:7px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;outline:none;cursor:pointer}
+    .tg-re-chart-bars{display:flex;align-items:flex-end;gap:6px;height:160px;padding:8px 0;border-bottom:2px solid #e8e8e8;position:relative}
+    .tg-re-chart-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+    .tg-re-chart-bar{width:100%;max-width:48px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#2d5a87,#1e3a5f);transition:height .4s ease;position:relative;cursor:pointer;min-height:4px}
+    .tg-re-chart-bar:hover{opacity:.85}
+    .tg-re-chart-bar-tooltip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;white-space:nowrap;z-index:5}
+    .tg-re-chart-bar:hover .tg-re-chart-bar-tooltip{display:block}
+    .tg-re-chart-bar-label{font-size:10px;color:#888;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60px;text-align:center}
+    .tg-re-chart-legend{display:flex;gap:16px;margin-top:10px;font-size:11px;color:#888}
+
+    body.dark-mode .tg-re-chart{background:#1f2937;border-color:#374151}
+    body.dark-mode .tg-re-chart h4{color:#93c5fd}
+    body.dark-mode .tg-re-chart-sub{color:#52525b}
+    body.dark-mode .tg-re-chart-select select{background:#111827;border-color:#374151;color:#d1d5db}
+    body.dark-mode .tg-re-chart-bars{border-bottom-color:#374151}
+    body.dark-mode .tg-re-chart-bar{background:linear-gradient(180deg,#3b82f6,#1e40af)}
+    body.dark-mode .tg-re-chart-bar-label{color:#71717a}
+    body.dark-mode .tg-re-chart-legend{color:#52525b}
     </style>
 
     <div class="tg-re">
@@ -349,6 +431,38 @@ add_shortcode( 'thisgun_realestate', function () {
 
         <!-- Results container -->
         <div id="tg-re-results"></div>
+
+        <!-- 전세가율 Info (hidden until data) -->
+        <div id="tg-re-jeonse-section" style="display:none"></div>
+
+        <!-- 시세 추이 차트 (hidden until data) -->
+        <div id="tg-re-chart-section" style="display:none"></div>
+
+        <!-- 갭투자 수익률 시뮬레이터 -->
+        <div class="tg-re-gap-sim" id="tg-re-gap-sim">
+            <h4>갭투자 수익률 시뮬레이터</h4>
+            <div class="tg-re-gap-sim-grid">
+                <div>
+                    <label for="tg-gap-buy">매매가 (만원)</label>
+                    <input type="number" id="tg-gap-buy" placeholder="예: 50000">
+                    <div class="unit">※ 조회 결과에서 자동 입력 가능</div>
+                </div>
+                <div>
+                    <label for="tg-gap-jeonse">전세가 (만원)</label>
+                    <input type="number" id="tg-gap-jeonse" placeholder="예: 35000">
+                </div>
+                <div>
+                    <label for="tg-gap-sell">예상 매도가 (만원)</label>
+                    <input type="number" id="tg-gap-sell" placeholder="예: 55000">
+                </div>
+                <div>
+                    <label for="tg-gap-years">보유기간 (년)</label>
+                    <input type="number" id="tg-gap-years" placeholder="예: 3" value="3" min="1" max="30">
+                </div>
+            </div>
+            <button type="button" class="tg-re-gap-sim-btn" id="tg-gap-calc">수익률 계산하기</button>
+            <div id="tg-gap-result" class="tg-re-gap-sim-result" style="display:none"></div>
+        </div>
     </div>
 
     <script>
@@ -382,7 +496,7 @@ add_shortcode( 'thisgun_realestate', function () {
             btnSearch.disabled    = true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_re_search');
+            fd.append('action','nalkkul_re_search');
             fd.append('nonce', nonce);
             fd.append('lawd_cd', region);
             fd.append('deal_ymd', month);
@@ -404,6 +518,8 @@ add_shortcode( 'thisgun_realestate', function () {
                 summary     = res.data.summary;
                 currentSort = 'amount_desc';
                 renderAll();
+                renderChart(currentData);
+                autoFillSimulator(summary);
             })
             .catch(function(){
                 loading.style.display='none';
@@ -521,6 +637,201 @@ add_shortcode( 'thisgun_realestate', function () {
             var d=document.createElement('div');
             d.appendChild(document.createTextNode(s));
             return d.innerHTML;
+        }
+
+        /* ── 시세 추이 간이 차트 ── */
+        function renderChart(data){
+            var chartSection = document.getElementById('tg-re-chart-section');
+            if(!data||data.length===0){chartSection.style.display='none';return;}
+
+            // Group by apt_name, collect amounts
+            var aptMap = {};
+            for(var i=0;i<data.length;i++){
+                var r = data[i];
+                var key = r.apt_name;
+                if(!aptMap[key]) aptMap[key]=[];
+                aptMap[key].push({amount:r.amount, amount_fmt:r.amount_fmt, area:r.area, floor:r.floor, deal_day:r.deal_day});
+            }
+
+            // Find apartments with 2+ transactions
+            var aptNames = [];
+            for(var k in aptMap){
+                if(aptMap[k].length>=2) aptNames.push(k);
+            }
+            if(aptNames.length===0){chartSection.style.display='none';return;}
+
+            aptNames.sort();
+
+            var html='<div class="tg-re-chart">';
+            html+='<h4>시세 추이 차트</h4>';
+            html+='<p class="tg-re-chart-sub">같은 단지 내 복수 거래가 있는 아파트의 가격 분포를 보여줍니다</p>';
+
+            // Dropdown to select apartment
+            html+='<div class="tg-re-chart-select"><select id="tg-re-chart-apt">';
+            for(var i=0;i<aptNames.length;i++){
+                html+='<option value="'+escHtml(aptNames[i])+'">'+escHtml(aptNames[i])+' ('+aptMap[aptNames[i]].length+'건)</option>';
+            }
+            html+='</select></div>';
+            html+='<div id="tg-re-chart-canvas"></div>';
+            html+='</div>';
+
+            chartSection.innerHTML=html;
+            chartSection.style.display='block';
+
+            // Store aptMap globally for chart re-render
+            window._tgReAptMap = aptMap;
+
+            var aptSelect = document.getElementById('tg-re-chart-apt');
+            drawBars(aptNames[0]);
+            aptSelect.addEventListener('change',function(){
+                drawBars(this.value);
+            });
+        }
+
+        function drawBars(aptName){
+            var canvas = document.getElementById('tg-re-chart-canvas');
+            if(!canvas||!window._tgReAptMap) return;
+            var records = window._tgReAptMap[aptName];
+            if(!records||records.length===0){canvas.innerHTML='';return;}
+
+            // Sort by deal_day
+            var sorted = records.slice().sort(function(a,b){return parseInt(a.deal_day||0)-parseInt(b.deal_day||0);});
+
+            // Take last 10 if more
+            if(sorted.length>10) sorted = sorted.slice(sorted.length-10);
+
+            var maxAmt = 0;
+            for(var i=0;i<sorted.length;i++){
+                if(sorted[i].amount>maxAmt) maxAmt=sorted[i].amount;
+            }
+            if(maxAmt===0) maxAmt=1;
+
+            var ym = document.getElementById('tg-re-month').value;
+            var dealM = ym.substring(4,6);
+
+            var html='<div class="tg-re-chart-bars">';
+            for(var i=0;i<sorted.length;i++){
+                var r=sorted[i];
+                var pct = Math.max((r.amount/maxAmt)*100,3);
+                var dayStr = dealM+'/'+padDay(r.deal_day);
+                var label = r.area+'㎡ '+r.floor+'층';
+                html+='<div class="tg-re-chart-bar-wrap">';
+                html+='<div class="tg-re-chart-bar" style="height:'+pct+'%">';
+                html+='<div class="tg-re-chart-bar-tooltip">'+r.amount_fmt+' ('+label+')</div>';
+                html+='</div>';
+                html+='<div class="tg-re-chart-bar-label">'+dayStr+'</div>';
+                html+='</div>';
+            }
+            html+='</div>';
+            html+='<div class="tg-re-chart-legend"><span>거래일 순서 (좌→우)</span><span>막대 높이 = 거래금액 비율</span></div>';
+
+            canvas.innerHTML=html;
+        }
+
+        /* ── Auto-fill simulator from search results ── */
+        function autoFillSimulator(summary){
+            if(!summary) return;
+            var buyInput = document.getElementById('tg-gap-buy');
+            if(buyInput && summary.avg_raw){
+                buyInput.value = summary.avg_raw;
+            }
+        }
+
+        /* ── 갭투자 수익률 시뮬레이터 ── */
+        var gapCalcBtn = document.getElementById('tg-gap-calc');
+        if(gapCalcBtn){
+            gapCalcBtn.addEventListener('click', function(){
+                var buyPrice   = parseInt(document.getElementById('tg-gap-buy').value)||0;
+                var jeonse     = parseInt(document.getElementById('tg-gap-jeonse').value)||0;
+                var sellPrice  = parseInt(document.getElementById('tg-gap-sell').value)||0;
+                var years      = parseFloat(document.getElementById('tg-gap-years').value)||1;
+
+                if(buyPrice<=0){alert('매매가를 입력해주세요.');return;}
+                if(jeonse<=0){alert('전세가를 입력해주세요.');return;}
+                if(jeonse>=buyPrice){alert('전세가는 매매가보다 작아야 합니다.');return;}
+                if(sellPrice<=0){alert('예상 매도가를 입력해주세요.');return;}
+                if(years<=0){alert('보유기간을 1년 이상 입력해주세요.');return;}
+
+                var gap = buyPrice - jeonse;            // 투자금(갭)
+                var profit = sellPrice - buyPrice;      // 매매 차익
+                var roi = (profit / gap) * 100;         // 수익률
+                var annualRoi = (Math.pow(1 + profit/gap, 1/years) - 1)*100; // 연환산 수익률
+
+                // 취득세 개략 (6~9억 이하 1주택 기준: 1~3%)
+                var acqTaxRate = 0.011; // 1.1% 기본
+                if(buyPrice*10000 > 600000000) acqTaxRate = 0.022; // 6억 초과 2.2%
+                if(buyPrice*10000 > 900000000) acqTaxRate = 0.033; // 9억 초과 3.3%
+                var acqTax = Math.round(buyPrice * acqTaxRate);
+
+                // 양도세 개략 추정 (2년 이상 보유 1주택 기본세율 적용, 단순화)
+                var taxableGain = profit - acqTax; // 필요경비 간이 공제
+                var capitalGainTax = 0;
+                if(taxableGain > 0 && years >= 2){
+                    // 기본공제 250만원
+                    var taxBase = Math.max(taxableGain - 250, 0);
+                    if(taxBase <= 1400) capitalGainTax = Math.round(taxBase * 0.06);
+                    else if(taxBase <= 5000) capitalGainTax = Math.round(84 + (taxBase-1400)*0.15);
+                    else if(taxBase <= 8800) capitalGainTax = Math.round(624 + (taxBase-5000)*0.24);
+                    else capitalGainTax = Math.round(1536 + (taxBase-8800)*0.35);
+                } else if(taxableGain > 0 && years < 2){
+                    // 2년 미만 단기: 60~70%
+                    capitalGainTax = Math.round(taxableGain * (years < 1 ? 0.70 : 0.60));
+                }
+
+                var netProfit = profit - acqTax - capitalGainTax;
+                var netRoi = (netProfit / gap) * 100;
+
+                // 전세가율 표시
+                var jeonseRatio = (jeonse / buyPrice * 100).toFixed(1);
+                var ratioClass = 'safe';
+                var ratioLabel = '안전';
+                if(jeonseRatio > 80){ ratioClass='danger'; ratioLabel='위험';}
+                else if(jeonseRatio > 60){ ratioClass='caution'; ratioLabel='보통';}
+
+                var resultDiv = document.getElementById('tg-gap-result');
+                var html = '';
+
+                // 전세가율 badge
+                html+='<div class="tg-re-card" style="grid-column:1/-1">';
+                html+='<div class="tg-re-card-label">전세가율</div>';
+                html+='<div class="tg-re-card-value">'+jeonseRatio+'%';
+                html+=' <span class="tg-re-jeonse-badge '+ratioClass+'">'+ratioLabel+'</span></div>';
+                html+='<div class="tg-re-card-sub">전세가율 = 전세가 ÷ 매매가 × 100% (60% 이하: 안전, 60~80%: 보통, 80%+: 위험)</div>';
+                html+='</div>';
+
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">투자금 (갭)</div><div class="tg-re-card-value">'+formatMan(gap)+'</div><div class="tg-re-card-sub">매매가 - 전세가</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">매매 차익</div><div class="tg-re-card-value '+(profit>=0?'positive':'negative')+'">'+formatMan(profit)+'</div><div class="tg-re-card-sub">예상매도가 - 매매가</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">수익률 (ROI)</div><div class="tg-re-card-value '+(roi>=0?'positive':'negative')+'">'+roi.toFixed(1)+'%</div><div class="tg-re-card-sub">차익 ÷ 투자금</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">연환산 수익률</div><div class="tg-re-card-value '+(annualRoi>=0?'positive':'negative')+'">'+annualRoi.toFixed(1)+'%</div><div class="tg-re-card-sub">보유기간 '+years+'년 기준</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">취득세 (추정)</div><div class="tg-re-card-value">'+formatMan(acqTax)+'</div><div class="tg-re-card-sub">세율 '+(acqTaxRate*100).toFixed(1)+'% (1주택 기준)</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">양도세 (추정)</div><div class="tg-re-card-value">'+formatMan(capitalGainTax)+'</div><div class="tg-re-card-sub">'+(years<2?'단기양도 중과':'기본세율 적용')+'</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">순수익 (세후)</div><div class="tg-re-card-value '+(netProfit>=0?'positive':'negative')+'">'+formatMan(netProfit)+'</div><div class="tg-re-card-sub">차익 - 취득세 - 양도세</div></div>';
+                html+='<div class="tg-re-card"><div class="tg-re-card-label">순수익률</div><div class="tg-re-card-value '+(netRoi>=0?'positive':'negative')+'">'+netRoi.toFixed(1)+'%</div><div class="tg-re-card-sub">순수익 ÷ 투자금</div></div>';
+
+                html+='<div style="grid-column:1/-1;padding:10px 0;font-size:11px;color:#aaa;line-height:1.5">';
+                html+='※ 취득세·양도세는 1주택자 기준 개략 추정치이며, 실제 세금은 보유 주택 수, 조정대상지역 여부, 장기보유특별공제 등에 따라 크게 달라집니다. 정확한 세금은 세무사 상담을 권장합니다.';
+                html+='</div>';
+
+                resultDiv.innerHTML = html;
+                resultDiv.style.display = 'grid';
+            });
+        }
+
+        function formatMan(v){
+            if(v<0) return '-'+formatManAbs(-v);
+            return formatManAbs(v);
+        }
+        function formatManAbs(v){
+            if(v>=10000){
+                var eok=Math.floor(v/10000);
+                var rest=v%10000;
+                if(rest>0) return eok+'억 '+numberWithCommas(rest)+'만';
+                return eok+'억';
+            }
+            return numberWithCommas(v)+'만';
+        }
+        function numberWithCommas(x){
+            return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
         }
     })();
     </script>
