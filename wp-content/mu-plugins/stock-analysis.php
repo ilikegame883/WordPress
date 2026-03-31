@@ -224,6 +224,12 @@ function nalkkul_sa_calculate_indicators( $items ) {
     // --- Bollinger Bands (20-day, 2 std) ---
     $indicators['bollinger'] = nalkkul_sa_calc_bollinger( $closes, 20, 2 );
 
+    // --- MACD (12, 26, 9) ---
+    $indicators['macd'] = nalkkul_sa_calc_macd( $closes );
+
+    // --- Stochastic Oscillator (14, 3) ---
+    $indicators['stochastic'] = nalkkul_sa_calc_stochastic( $items );
+
     // --- Latest price data (for AI summary) ---
     $indicators['latest'] = array(
         'clpr'  => (int) $latest['clpr'],
@@ -336,6 +342,382 @@ function nalkkul_sa_calc_bollinger( $closes, $period = 20, $mult = 2 ) {
     );
 }
 
+/**
+ * Calculate MACD (12, 26, 9)
+ * $closes: array sorted newest first
+ * Returns: array with macd_line, signal_line, histogram, signal, series data
+ */
+function nalkkul_sa_calc_macd( $closes, $fast = 12, $slow = 26, $signal_period = 9 ) {
+    $n = count( $closes );
+    if ( $n < $slow + $signal_period ) return null;
+
+    // Reverse to oldest-first for EMA calculation
+    $prices = array_reverse( $closes );
+    $count = count( $prices );
+
+    // Calculate EMA helper
+    $calc_ema = function( $data, $period ) {
+        $k = 2.0 / ( $period + 1 );
+        $ema = array();
+        // Seed with SMA of first $period values
+        $sma = array_sum( array_slice( $data, 0, $period ) ) / $period;
+        $ema[] = $sma;
+        for ( $i = $period; $i < count( $data ); $i++ ) {
+            $ema[] = ( $data[ $i ] * $k ) + ( end( $ema ) * ( 1 - $k ) );
+        }
+        return $ema;
+    };
+
+    // EMA12 and EMA26
+    $ema_fast = $calc_ema( $prices, $fast );
+    $ema_slow = $calc_ema( $prices, $slow );
+
+    // MACD Line = EMA12 - EMA26 (align arrays)
+    // ema_fast starts at index $fast, ema_slow starts at index $slow
+    // We need to align them: ema_slow has fewer elements
+    $offset = $slow - $fast; // ema_fast entries to skip to align with ema_slow start
+    $macd_line = array();
+    for ( $i = 0; $i < count( $ema_slow ); $i++ ) {
+        $macd_line[] = $ema_fast[ $i + $offset ] - $ema_slow[ $i ];
+    }
+
+    if ( count( $macd_line ) < $signal_period ) return null;
+
+    // Signal Line = EMA9 of MACD Line
+    $signal_line_arr = $calc_ema( $macd_line, $signal_period );
+
+    // Histogram
+    $hist_offset = $signal_period; // signal_line starts $signal_period into macd_line
+    $histogram = array();
+    for ( $i = 0; $i < count( $signal_line_arr ); $i++ ) {
+        $histogram[] = $macd_line[ $i + $signal_period - 1 + ( count( $macd_line ) - $signal_period - count( $signal_line_arr ) + 1 ) ] - $signal_line_arr[ $i ];
+    }
+
+    // Simplify: just use last values
+    $macd_val    = round( end( $macd_line ), 2 );
+    $signal_val  = round( end( $signal_line_arr ), 2 );
+    $hist_val    = round( $macd_val - $signal_val, 2 );
+
+    // Determine signal
+    // Check previous MACD and signal for crossover
+    $prev_macd   = count( $macd_line ) >= 2 ? $macd_line[ count( $macd_line ) - 2 ] : $macd_val;
+    $prev_signal = count( $signal_line_arr ) >= 2 ? $signal_line_arr[ count( $signal_line_arr ) - 2 ] : $signal_val;
+
+    $signal = 'bearish';
+    if ( $prev_macd <= $prev_signal && $macd_val > $signal_val ) {
+        $signal = 'bullish_cross';
+    } elseif ( $prev_macd >= $prev_signal && $macd_val < $signal_val ) {
+        $signal = 'bearish_cross';
+    } elseif ( $macd_val > $signal_val ) {
+        $signal = 'bullish';
+    }
+
+    // Build series data for charts (oldest first, aligned with price dates)
+    // MACD line starts at index ($slow - 1) from the price array
+    // Signal line starts at index ($slow - 1 + $signal_period - 1)
+    $macd_series = array();
+    $signal_series = array();
+    $histogram_series = array();
+
+    $macd_start_idx = $slow - 1; // index in $prices where MACD line starts
+    for ( $i = 0; $i < count( $macd_line ); $i++ ) {
+        $price_idx = $macd_start_idx + $i;
+        if ( $price_idx < $count ) {
+            $macd_series[] = array(
+                'index' => $price_idx,
+                'value' => round( $macd_line[ $i ], 2 ),
+            );
+        }
+    }
+
+    $sig_start_idx = $macd_start_idx + $signal_period - 1;
+    for ( $i = 0; $i < count( $signal_line_arr ); $i++ ) {
+        $price_idx = $sig_start_idx + $i;
+        if ( $price_idx < $count ) {
+            $m_idx = $signal_period - 1 + $i;
+            $m_val = $m_idx < count( $macd_line ) ? $macd_line[ $m_idx ] : 0;
+            $s_val = $signal_line_arr[ $i ];
+            $signal_series[] = array(
+                'index' => $price_idx,
+                'value' => round( $s_val, 2 ),
+            );
+            $histogram_series[] = array(
+                'index' => $price_idx,
+                'value' => round( $m_val - $s_val, 2 ),
+            );
+        }
+    }
+
+    return array(
+        'macd_line'        => $macd_val,
+        'signal_line'      => $signal_val,
+        'histogram'        => $hist_val,
+        'signal'           => $signal,
+        'macd_series'      => $macd_series,
+        'signal_series'    => $signal_series,
+        'histogram_series' => $histogram_series,
+    );
+}
+
+/**
+ * Calculate Stochastic Oscillator (%K, %D)
+ * $items: array sorted newest first, each with hipr, lopr, clpr
+ * Returns: k_value, d_value, signal
+ */
+function nalkkul_sa_calc_stochastic( $items, $period = 14, $smooth = 3 ) {
+    $n = count( $items );
+    if ( $n < $period + $smooth - 1 ) return null;
+
+    // Calculate raw %K values for each day (newest first)
+    $k_values = array();
+    for ( $i = 0; $i <= $n - $period; $i++ ) {
+        $slice = array_slice( $items, $i, $period );
+        $highs = array_map( function( $it ) { return (float) $it['hipr']; }, $slice );
+        $lows  = array_map( function( $it ) { return (float) $it['lopr']; }, $slice );
+        $close = (float) $slice[0]['clpr']; // newest in slice
+
+        $highest = max( $highs );
+        $lowest  = min( $lows );
+        $range   = $highest - $lowest;
+
+        $k_values[] = $range > 0 ? ( $close - $lowest ) / $range * 100 : 50;
+    }
+
+    // %K = SMA of raw %K over $smooth periods (Slow Stochastic)
+    if ( count( $k_values ) < $smooth ) return null;
+
+    $k_smoothed = array();
+    for ( $i = 0; $i <= count( $k_values ) - $smooth; $i++ ) {
+        $k_smoothed[] = array_sum( array_slice( $k_values, $i, $smooth ) ) / $smooth;
+    }
+
+    // %D = SMA of smoothed %K over $smooth periods
+    $d_values = array();
+    for ( $i = 0; $i <= count( $k_smoothed ) - $smooth; $i++ ) {
+        $d_values[] = array_sum( array_slice( $k_smoothed, $i, $smooth ) ) / $smooth;
+    }
+
+    $k_val = round( $k_smoothed[0], 1 ); // current %K
+    $d_val = count( $d_values ) > 0 ? round( $d_values[0], 1 ) : $k_val;
+
+    // Previous values for cross detection
+    $k_prev = count( $k_smoothed ) >= 2 ? $k_smoothed[1] : $k_val;
+    $d_prev = count( $d_values ) >= 2 ? $d_values[1] : $d_val;
+
+    // Signal detection
+    $signal = 'neutral';
+    if ( $k_val < 20 ) {
+        $signal = 'oversold';
+    } elseif ( $k_val > 80 ) {
+        $signal = 'overbought';
+    }
+
+    // Cross detection (more specific overrides zone)
+    if ( $k_prev <= $d_prev && $k_val > $d_val ) {
+        $signal = $k_val < 30 ? 'golden_cross_oversold' : 'golden_cross';
+    } elseif ( $k_prev >= $d_prev && $k_val < $d_val ) {
+        $signal = $k_val > 70 ? 'dead_cross_overbought' : 'dead_cross';
+    }
+
+    // Build series data for charts (we store newest-first indices mapped to oldest-first)
+    $k_series = array();
+    $d_series = array();
+    $items_reversed_count = count( $items );
+
+    // k_smoothed[0] corresponds to most recent, k_smoothed[n] to oldest
+    for ( $i = 0; $i < count( $k_smoothed ); $i++ ) {
+        // index in oldest-first array
+        $idx = $items_reversed_count - 1 - $i;
+        $k_series[] = array( 'index' => $idx, 'value' => round( $k_smoothed[ $i ], 2 ) );
+    }
+    for ( $i = 0; $i < count( $d_values ); $i++ ) {
+        $idx = $items_reversed_count - 1 - $i;
+        $d_series[] = array( 'index' => $idx, 'value' => round( $d_values[ $i ], 2 ) );
+    }
+
+    // Reverse so they are oldest-first for chart rendering
+    $k_series = array_reverse( $k_series );
+    $d_series = array_reverse( $d_series );
+
+    return array(
+        'k_value'  => $k_val,
+        'd_value'  => $d_val,
+        'signal'   => $signal,
+        'k_series' => $k_series,
+        'd_series' => $d_series,
+    );
+}
+
+/**
+ * Detect multi-candle patterns from items array.
+ * $items: sorted newest first.
+ * Returns array of detected pattern signals.
+ */
+function nalkkul_sa_detect_patterns( $items ) {
+    $patterns = array();
+    $n = count( $items );
+    if ( $n < 3 ) return $patterns;
+
+    $today     = $items[0];
+    $yesterday = $items[1];
+
+    $t_open  = (float) $today['mkp'];
+    $t_close = (float) $today['clpr'];
+    $t_high  = (float) $today['hipr'];
+    $t_low   = (float) $today['lopr'];
+
+    $y_open  = (float) $yesterday['mkp'];
+    $y_close = (float) $yesterday['clpr'];
+    $y_high  = (float) $yesterday['hipr'];
+    $y_low   = (float) $yesterday['lopr'];
+
+    // Doji: body < 10% of range
+    $t_range = $t_high - $t_low;
+    $t_body  = abs( $t_close - $t_open );
+    if ( $t_range > 0 && $t_body / $t_range < 0.1 ) {
+        $patterns[] = array( 'text' => '도지', 'color' => '#9b59b6' );
+    }
+
+    // Engulfing (장악형)
+    $y_body_top = max( $y_open, $y_close );
+    $y_body_bot = min( $y_open, $y_close );
+    $t_body_top = max( $t_open, $t_close );
+    $t_body_bot = min( $t_open, $t_close );
+
+    if ( $t_close > $t_open && $y_close < $y_open ) {
+        // Bullish engulfing: today bullish covers yesterday bearish
+        if ( $t_body_top > $y_body_top && $t_body_bot < $y_body_bot ) {
+            $patterns[] = array( 'text' => '상승장악형', 'color' => '#27ae60' );
+        }
+    }
+    if ( $t_close < $t_open && $y_close > $y_open ) {
+        // Bearish engulfing
+        if ( $t_body_top > $y_body_top && $t_body_bot < $y_body_bot ) {
+            $patterns[] = array( 'text' => '하락장악형', 'color' => '#e74c3c' );
+        }
+    }
+
+    // Gap Up / Gap Down (갭상승/갭하락)
+    if ( $t_low > $y_high ) {
+        $patterns[] = array( 'text' => '갭상승', 'color' => '#e74c3c' );
+    }
+    if ( $t_high < $y_low ) {
+        $patterns[] = array( 'text' => '갭하락', 'color' => '#3498db' );
+    }
+
+    // Double Bottom detection (simplified: check last 20 days)
+    if ( $n >= 10 ) {
+        $lows_arr = array();
+        $check_range = min( 20, $n );
+        for ( $i = 0; $i < $check_range; $i++ ) {
+            $lows_arr[] = (float) $items[ $i ]['lopr'];
+        }
+        // Find two local minimums
+        $min1_idx = 0; $min1_val = $lows_arr[0];
+        for ( $i = 1; $i < $check_range; $i++ ) {
+            if ( $lows_arr[ $i ] < $min1_val ) {
+                $min1_val = $lows_arr[ $i ];
+                $min1_idx = $i;
+            }
+        }
+        // Find second minimum at least 3 days apart
+        $min2_idx = -1; $min2_val = PHP_FLOAT_MAX;
+        for ( $i = 0; $i < $check_range; $i++ ) {
+            if ( abs( $i - $min1_idx ) >= 3 && $lows_arr[ $i ] < $min2_val ) {
+                $min2_val = $lows_arr[ $i ];
+                $min2_idx = $i;
+            }
+        }
+        if ( $min2_idx >= 0 ) {
+            $diff_pct = abs( $min1_val - $min2_val ) / max( $min1_val, 1 ) * 100;
+            if ( $diff_pct < 3 ) { // Two lows within 3%
+                // Check for a peak between them
+                $start = min( $min1_idx, $min2_idx ) + 1;
+                $end   = max( $min1_idx, $min2_idx );
+                $peak  = 0;
+                for ( $i = $start; $i < $end; $i++ ) {
+                    if ( (float) $items[ $i ]['hipr'] > $peak ) {
+                        $peak = (float) $items[ $i ]['hipr'];
+                    }
+                }
+                if ( $peak > $min1_val * 1.02 ) { // Peak at least 2% above lows
+                    $patterns[] = array( 'text' => '이중바닥', 'color' => '#27ae60' );
+                }
+            }
+        }
+    }
+
+    return $patterns;
+}
+
+/**
+ * Estimate institutional activity from volume and price data.
+ * Returns array of signal tags.
+ */
+function nalkkul_sa_detect_institutional( $items ) {
+    $signals = array();
+    $n = count( $items );
+    if ( $n < 6 ) return $signals;
+
+    $today   = $items[0];
+    $cur_vol = (float) $today['trqu'];
+    $fltRt   = abs( (float) $today['fltRt'] );
+
+    // Calculate average volume over past 5 days
+    $avg_vol = 0;
+    for ( $i = 1; $i <= min( 5, $n - 1 ); $i++ ) {
+        $avg_vol += (float) $items[ $i ]['trqu'];
+    }
+    $avg_vol = $avg_vol / min( 5, $n - 1 );
+
+    if ( $avg_vol <= 0 ) return $signals;
+
+    $vol_ratio = $cur_vol / $avg_vol;
+
+    // High volume + small price change = possible accumulation
+    if ( $vol_ratio >= 1.5 && $fltRt < 1.5 ) {
+        $signals[] = array( 'text' => '기관매집 의심', 'color' => '#8e44ad' );
+    }
+
+    // Very high volume (3x+) + price increase = institutional buying
+    if ( $vol_ratio >= 3.0 && (float) $today['fltRt'] > 0 ) {
+        $signals[] = array( 'text' => '대량거래 주의', 'color' => '#c0392b' );
+    }
+
+    return $signals;
+}
+
+/**
+ * Detect 60-day high/low within available data.
+ * $items: sorted newest first.
+ * Returns array of signal tags.
+ */
+function nalkkul_sa_detect_60day_highlow( $items ) {
+    $signals = array();
+    $n = count( $items );
+    if ( $n < 5 ) return $signals;
+
+    $cur_close = (float) $items[0]['clpr'];
+    $max_high  = 0;
+    $min_low   = PHP_FLOAT_MAX;
+
+    for ( $i = 0; $i < $n; $i++ ) {
+        $h = (float) $items[ $i ]['hipr'];
+        $l = (float) $items[ $i ]['lopr'];
+        if ( $h > $max_high ) $max_high = $h;
+        if ( $l < $min_low )  $min_low  = $l;
+    }
+
+    if ( $cur_close >= $max_high ) {
+        $signals[] = array( 'text' => '60일 신고가', 'color' => '#e74c3c' );
+    }
+    if ( $cur_close <= $min_low ) {
+        $signals[] = array( 'text' => '60일 신저가', 'color' => '#2980b9' );
+    }
+
+    return $signals;
+}
+
 /* ──────────────────────────────────────────────
  *  4. Build HTML for Technical Analysis (server-side)
  * ────────────────────────────────────────────── */
@@ -376,6 +758,18 @@ function nalkkul_sa_build_analysis_html( $items, $indicators ) {
         </div>
     </div>
 
+    <?php if ( ! empty( $indicators['extra_signals'] ) ) : ?>
+    <!-- Pattern & Signal Tags -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">🏷️ 감지된 패턴 / 시그널</div>
+        <div style="padding:16px 24px;display:flex;flex-wrap:wrap;gap:8px;">
+            <?php foreach ( $indicators['extra_signals'] as $sig ) : ?>
+                <span class="tg-sa-scr-signal-tag" style="background:<?php echo esc_attr( $sig['color'] ); ?>;font-size:13px;padding:5px 14px;"><?php echo esc_html( $sig['text'] ); ?></span>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Candlestick Chart -->
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">📊 캔들스틱 차트 (최근 <?php echo count( $items ); ?>거래일)</div>
@@ -406,6 +800,18 @@ function nalkkul_sa_build_analysis_html( $items, $indicators ) {
     <div class="tg-sa-card">
         <div class="tg-sa-card-title">🎯 볼린저 밴드 (20일, 2σ)</div>
         <?php echo nalkkul_sa_build_bollinger_html( $indicators['bollinger'], $close ); ?>
+    </div>
+
+    <!-- MACD -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">📉 MACD (12, 26, 9)</div>
+        <?php echo nalkkul_sa_build_macd_html( $indicators['macd'] ?? null ); ?>
+    </div>
+
+    <!-- Stochastic -->
+    <div class="tg-sa-card">
+        <div class="tg-sa-card-title">🔄 스토캐스틱 오실레이터 (14, 3)</div>
+        <?php echo nalkkul_sa_build_stochastic_html( $indicators['stochastic'] ?? null ); ?>
     </div>
 
     <!-- Lightweight Charts Section -->
@@ -642,6 +1048,111 @@ function nalkkul_sa_build_bollinger_html( $bb, $current ) {
     return $html;
 }
 
+function nalkkul_sa_build_macd_html( $macd ) {
+    if ( $macd === null ) {
+        return '<div class="tg-sa-empty-indicator">MACD 계산에 충분한 데이터가 없습니다 (최소 35일 필요)</div>';
+    }
+
+    $signal_map = array(
+        'bullish_cross'  => array( '🔥 매수 시그널 (골든크로스)', 'MACD선이 시그널선을 상향 돌파했습니다.', 'tg-sa-signal-bull' ),
+        'bearish_cross'  => array( '💀 매도 시그널 (데드크로스)', 'MACD선이 시그널선을 하향 돌파했습니다.', 'tg-sa-signal-bear' ),
+        'bullish'        => array( '📈 상승 추세', 'MACD선이 시그널선 위에 위치합니다.', 'tg-sa-signal-bull' ),
+        'bearish'        => array( '📉 하락 추세', 'MACD선이 시그널선 아래에 위치합니다.', 'tg-sa-signal-bear' ),
+    );
+    $sig = $signal_map[ $macd['signal'] ] ?? $signal_map['bearish'];
+
+    $macd_color = $macd['macd_line'] >= 0 ? '#d32f2f' : '#1565c0';
+    $hist_color = $macd['histogram'] >= 0 ? '#22c55e' : '#ef4444';
+
+    $html = '<div class="tg-sa-macd-wrap">';
+    $html .= '<div class="tg-sa-macd-grid">';
+    $html .= '<div class="tg-sa-macd-item"><span>MACD선</span><strong style="color:' . $macd_color . ';">' . $macd['macd_line'] . '</strong></div>';
+    $html .= '<div class="tg-sa-macd-item"><span>시그널선</span><strong>' . $macd['signal_line'] . '</strong></div>';
+    $html .= '<div class="tg-sa-macd-item"><span>히스토그램</span><strong style="color:' . $hist_color . ';">' . ( $macd['histogram'] > 0 ? '+' : '' ) . $macd['histogram'] . '</strong></div>';
+    $html .= '</div>';
+
+    // MACD bar visualization
+    $max_abs = max( abs( $macd['macd_line'] ), abs( $macd['signal_line'] ), 1 );
+    $macd_pct = 50 + ( $macd['macd_line'] / $max_abs * 40 );
+    $sig_pct  = 50 + ( $macd['signal_line'] / $max_abs * 40 );
+
+    $html .= '<div class="tg-sa-macd-bar-wrap">';
+    $html .= '<div class="tg-sa-macd-bar-bg">';
+    $html .= '<div class="tg-sa-macd-bar-zero"></div>';
+    $html .= '<div class="tg-sa-macd-bar-macd" style="left:' . round( min( $macd_pct, $sig_pct ), 1 ) . '%;width:' . round( abs( $macd_pct - $sig_pct ), 1 ) . '%;background:' . $hist_color . ';opacity:0.3;"></div>';
+    $html .= '<div class="tg-sa-macd-marker tg-sa-macd-marker-macd" style="left:' . round( $macd_pct, 1 ) . '%;"></div>';
+    $html .= '<div class="tg-sa-macd-marker tg-sa-macd-marker-signal" style="left:' . round( $sig_pct, 1 ) . '%;"></div>';
+    $html .= '</div>';
+    $html .= '<div class="tg-sa-macd-bar-labels"><span>MACD</span><span>0</span><span>Signal</span></div>';
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-signal ' . $sig[2] . '">';
+    $html .= '<div class="tg-sa-signal-title">' . $sig[0] . '</div>';
+    $html .= '<div class="tg-sa-signal-desc">' . $sig[1] . '</div>';
+    $html .= '</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
+function nalkkul_sa_build_stochastic_html( $stoch ) {
+    if ( $stoch === null ) {
+        return '<div class="tg-sa-empty-indicator">스토캐스틱 계산에 충분한 데이터가 없습니다 (최소 16일 필요)</div>';
+    }
+
+    $k = $stoch['k_value'];
+    $d = $stoch['d_value'];
+
+    $zone_text  = '중립 구간';
+    $zone_color = '#6b7280';
+    if ( $k > 80 ) {
+        $zone_text  = '과매수 구간 (80 초과)';
+        $zone_color = '#dc2626';
+    } elseif ( $k < 20 ) {
+        $zone_text  = '과매도 구간 (20 미만)';
+        $zone_color = '#2563eb';
+    }
+
+    $signal_map = array(
+        'golden_cross_oversold' => array( '🔥 골든크로스 (과매도 영역)', '%K가 과매도 구간에서 %D를 상향 돌파 → 강한 매수 신호', 'tg-sa-signal-bull' ),
+        'golden_cross'          => array( '📈 골든크로스', '%K가 %D를 상향 돌파했습니다. 매수 관심 구간', 'tg-sa-signal-bull' ),
+        'dead_cross_overbought' => array( '💀 데드크로스 (과매수 영역)', '%K가 과매수 구간에서 %D를 하향 돌파 → 강한 매도 신호', 'tg-sa-signal-bear' ),
+        'dead_cross'            => array( '📉 데드크로스', '%K가 %D를 하향 돌파했습니다. 매도 관심 구간', 'tg-sa-signal-bear' ),
+        'overbought'            => array( '🔴 과매수 구간', '%K가 80 이상에 위치합니다. 단기 조정 가능성', 'tg-sa-signal-bear' ),
+        'oversold'              => array( '🔵 과매도 구간', '%K가 20 미만에 위치합니다. 반등 가능성', 'tg-sa-signal-bull' ),
+        'neutral'               => array( '⚪ 중립', '뚜렷한 방향성이 없습니다.', 'tg-sa-signal-neutral' ),
+    );
+    $sig = $signal_map[ $stoch['signal'] ] ?? $signal_map['neutral'];
+
+    $html = '<div class="tg-sa-stoch-wrap">';
+    $html .= '<div class="tg-sa-stoch-values">';
+    $html .= '<div class="tg-sa-stoch-val"><span class="tg-sa-stoch-label">%K</span><span class="tg-sa-stoch-num" style="color:#3b82f6;">' . $k . '</span></div>';
+    $html .= '<div class="tg-sa-stoch-val"><span class="tg-sa-stoch-label">%D</span><span class="tg-sa-stoch-num" style="color:#ef4444;">' . $d . '</span></div>';
+    $html .= '</div>';
+
+    // Stochastic bar
+    $html .= '<div class="tg-sa-stoch-bar">';
+    $html .= '<div class="tg-sa-stoch-bar-bg">';
+    $html .= '<div class="tg-sa-stoch-zone-over" style="width:20%;"></div>';
+    $html .= '<div class="tg-sa-stoch-zone-mid" style="width:60%;"></div>';
+    $html .= '<div class="tg-sa-stoch-zone-over" style="width:20%;"></div>';
+    $html .= '<div class="tg-sa-stoch-marker-k" style="left:' . min( max( $k, 0 ), 100 ) . '%;"></div>';
+    $html .= '<div class="tg-sa-stoch-marker-d" style="left:' . min( max( $d, 0 ), 100 ) . '%;"></div>';
+    $html .= '</div>';
+    $html .= '<div class="tg-sa-stoch-bar-labels"><span>0</span><span>20</span><span>50</span><span>80</span><span>100</span></div>';
+    $html .= '</div>';
+
+    $html .= '<div class="tg-sa-stoch-zone-text" style="color:' . $zone_color . ';">' . $zone_text . '</div>';
+
+    $html .= '<div class="tg-sa-signal ' . $sig[2] . '">';
+    $html .= '<div class="tg-sa-signal-title">' . $sig[0] . '</div>';
+    $html .= '<div class="tg-sa-signal-desc">' . $sig[1] . '</div>';
+    $html .= '</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
 /* ──────────────────────────────────────────────
  *  5. AJAX Handlers
  * ────────────────────────────────────────────── */
@@ -725,6 +1236,13 @@ function nalkkul_sa_ajax_search() {
 
     // Calculate indicators
     $indicators = nalkkul_sa_calculate_indicators( $items );
+
+    // Detect multi-candle patterns, institutional activity, and 60-day high/low
+    $extra_signals = array();
+    $extra_signals = array_merge( $extra_signals, nalkkul_sa_detect_patterns( $items ) );
+    $extra_signals = array_merge( $extra_signals, nalkkul_sa_detect_institutional( $items ) );
+    $extra_signals = array_merge( $extra_signals, nalkkul_sa_detect_60day_highlow( $items ) );
+    $indicators['extra_signals'] = $extra_signals;
 
     // Build HTML server-side
     $html = nalkkul_sa_build_analysis_html( $items, $indicators );
@@ -883,7 +1401,66 @@ function nalkkul_sa_generate_analysis( $name, $ind ) {
         }
     }
 
-    // 6. 종합 판단
+    // 6. MACD 분석
+    if ( isset( $ind['macd'] ) && is_array( $ind['macd'] ) ) {
+        $m = $ind['macd'];
+        $macd_val = $m['macd_line'] ?? 0;
+        $sig_val  = $m['signal_line'] ?? 0;
+        $hist_val = $m['histogram'] ?? 0;
+        $m_signal = $m['signal'] ?? '';
+
+        if ( $m_signal === 'bullish_cross' ) {
+            $lines[] = "📉 MACD: 골든크로스 발생! MACD선({$macd_val})이 시그널선({$sig_val})을 상향 돌파 → 매수 신호";
+            $bullish += 3;
+        } elseif ( $m_signal === 'bearish_cross' ) {
+            $lines[] = "📉 MACD: 데드크로스 발생! MACD선({$macd_val})이 시그널선({$sig_val})을 하향 돌파 → 매도 신호";
+            $bearish += 3;
+        } elseif ( $m_signal === 'bullish' ) {
+            $lines[] = "📉 MACD: MACD선({$macd_val})이 시그널선({$sig_val}) 위에 위치 → 상승 추세 유지";
+            $bullish++;
+        } else {
+            $lines[] = "📉 MACD: MACD선({$macd_val})이 시그널선({$sig_val}) 아래에 위치 → 하락 추세 유지";
+            $bearish++;
+        }
+
+        if ( $hist_val > 0 ) {
+            $lines[] = "   히스토그램 양수({$hist_val}) → 상승 모멘텀";
+        } else {
+            $lines[] = "   히스토그램 음수({$hist_val}) → 하락 모멘텀";
+        }
+    }
+
+    // 7. 스토캐스틱 분석
+    if ( isset( $ind['stochastic'] ) && is_array( $ind['stochastic'] ) ) {
+        $s = $ind['stochastic'];
+        $k_val    = $s['k_value'] ?? 50;
+        $d_val    = $s['d_value'] ?? 50;
+        $s_signal = $s['signal'] ?? 'neutral';
+
+        if ( $s_signal === 'golden_cross_oversold' ) {
+            $lines[] = "🔄 스토캐스틱: 과매도 영역에서 골든크로스! %K({$k_val}) > %D({$d_val}) → 강한 반등 신호";
+            $bullish += 3;
+        } elseif ( $s_signal === 'golden_cross' ) {
+            $lines[] = "🔄 스토캐스틱: 골든크로스 발생 %K({$k_val}) > %D({$d_val}) → 매수 관심";
+            $bullish += 2;
+        } elseif ( $s_signal === 'dead_cross_overbought' ) {
+            $lines[] = "🔄 스토캐스틱: 과매수 영역에서 데드크로스! %K({$k_val}) < %D({$d_val}) → 강한 하락 신호";
+            $bearish += 3;
+        } elseif ( $s_signal === 'dead_cross' ) {
+            $lines[] = "🔄 스토캐스틱: 데드크로스 발생 %K({$k_val}) < %D({$d_val}) → 매도 관심";
+            $bearish += 2;
+        } elseif ( $s_signal === 'oversold' ) {
+            $lines[] = "🔄 스토캐스틱: %K({$k_val})이 과매도 구간(20 미만) → 반등 가능성";
+            $bullish++;
+        } elseif ( $s_signal === 'overbought' ) {
+            $lines[] = "🔄 스토캐스틱: %K({$k_val})이 과매수 구간(80 초과) → 조정 가능성";
+            $bearish++;
+        } else {
+            $lines[] = "🔄 스토캐스틱: %K({$k_val}), %D({$d_val}) → 중립 구간";
+        }
+    }
+
+    // 8. 종합 판단
     $lines[] = "";
     $total = $bullish + $bearish;
     if ( $total === 0 ) {
@@ -938,6 +1515,18 @@ function nalkkul_sa_build_indicator_summary( $name, $ind ) {
         $v = $ind['volume'];
         $lines[] = "거래량 5일평균 대비: " . round( $v['ratio'], 1 ) . "배";
         if ( ! empty( $v['surge'] ) ) $lines[] = "거래량 상태: 급증";
+    }
+
+    if ( isset( $ind['macd'] ) && is_array( $ind['macd'] ) ) {
+        $m = $ind['macd'];
+        $lines[] = "MACD선: " . $m['macd_line'] . ", 시그널선: " . $m['signal_line'] . ", 히스토그램: " . $m['histogram'];
+        $lines[] = "MACD 신호: " . $m['signal'];
+    }
+
+    if ( isset( $ind['stochastic'] ) && is_array( $ind['stochastic'] ) ) {
+        $s = $ind['stochastic'];
+        $lines[] = "스토캐스틱 %K: " . $s['k_value'] . ", %D: " . $s['d_value'];
+        $lines[] = "스토캐스틱 신호: " . $s['signal'];
     }
 
     return implode( "\n", $lines );
@@ -1117,7 +1706,7 @@ function nalkkul_sa_build_market_html( $items, $date_str ) {
 add_action( 'wp_ajax_nalkkul_sa_screening', 'nalkkul_sa_ajax_screening' );
 add_action( 'wp_ajax_nopriv_nalkkul_sa_screening', 'nalkkul_sa_ajax_screening' );
 
-function nalkkul_sa_score_stock( $stock ) {
+function nalkkul_sa_score_stock( $stock, $extra = array() ) {
     $score = 50; // Base score
 
     $fltRt = floatval( $stock['fltRt'] ?? 0 );
@@ -1158,11 +1747,39 @@ function nalkkul_sa_score_stock( $stock ) {
         $score += ( $position - 0.5 ) * 10; // -5 ~ +5
     }
 
+    // 5. MACD bonus (when available from extra data)
+    if ( isset( $extra['macd'] ) && is_array( $extra['macd'] ) ) {
+        $m_sig = $extra['macd']['signal'] ?? '';
+        if ( $m_sig === 'bullish_cross' ) $score += 5;
+        elseif ( $m_sig === 'bearish_cross' ) $score -= 5;
+        elseif ( $m_sig === 'bullish' ) $score += 2;
+        elseif ( $m_sig === 'bearish' ) $score -= 2;
+    }
+
+    // 6. Stochastic bonus (when available from extra data)
+    if ( isset( $extra['stochastic'] ) && is_array( $extra['stochastic'] ) ) {
+        $s_sig = $extra['stochastic']['signal'] ?? '';
+        if ( $s_sig === 'golden_cross_oversold' ) $score += 5;
+        elseif ( $s_sig === 'golden_cross' ) $score += 3;
+        elseif ( $s_sig === 'dead_cross_overbought' ) $score -= 5;
+        elseif ( $s_sig === 'dead_cross' ) $score -= 3;
+        elseif ( $s_sig === 'oversold' ) $score += 3;
+        elseif ( $s_sig === 'overbought' ) $score -= 3;
+    }
+
+    // 7. Volume analysis bonus (when available)
+    if ( isset( $extra['vol_ratio'] ) ) {
+        $vr = (float) $extra['vol_ratio'];
+        if ( $vr >= 3.0 && $fltRt > 0 ) $score += 3; // High vol + up = bullish
+        elseif ( $vr >= 3.0 && $fltRt < 0 ) $score -= 3; // High vol + down = bearish
+        elseif ( $vr >= 1.5 && abs( $fltRt ) < 1.5 ) $score += 2; // Accumulation pattern
+    }
+
     // Clamp 0-100
     return max( 0, min( 100, round( $score ) ) );
 }
 
-function nalkkul_sa_get_signals( $stock ) {
+function nalkkul_sa_get_signals( $stock, $extra_signals = array() ) {
     $signals = array();
     $fltRt = floatval( $stock['fltRt'] ?? 0 );
     $clpr  = intval( $stock['clpr'] ?? 0 );
@@ -1200,7 +1817,12 @@ function nalkkul_sa_get_signals( $stock ) {
         $signals[] = array( 'text' => '유성형', 'color' => '#e67e22' );
     }
 
+    // 도지 (단일 캔들)
     $range = $hipr - $lopr;
+    if ( $range > 0 && $body / $range < 0.1 ) {
+        $signals[] = array( 'text' => '도지', 'color' => '#9b59b6' );
+    }
+
     if ( $range > 0 ) {
         $pos = ( $clpr - $lopr ) / $range;
         if ( $pos > 0.8 ) {
@@ -1208,6 +1830,11 @@ function nalkkul_sa_get_signals( $stock ) {
         } elseif ( $pos < 0.2 ) {
             $signals[] = array( 'text' => '하락세', 'color' => '#1565c0' );
         }
+    }
+
+    // Merge extra signals (patterns, institutional, 60-day high/low)
+    if ( ! empty( $extra_signals ) ) {
+        $signals = array_merge( $signals, $extra_signals );
     }
 
     return $signals;
@@ -1253,6 +1880,8 @@ function nalkkul_sa_ajax_screening() {
     } );
     $items = array_values( $items );
 
+    // Build volume ratio map from old_items (when available later)
+    // For now, score with single-day data; old_items are fetched below
     // Score all stocks
     $scored = array();
     foreach ( $items as $stk ) {
@@ -1348,6 +1977,35 @@ function nalkkul_sa_ajax_screening() {
 
         // Top 15
         $box_stocks = array_slice( $box_stocks, 0, 15 );
+
+        // Enhance scored items with volume-based signals from old_items comparison
+        foreach ( $scored as &$scored_item ) {
+            $code = $scored_item['stock']['srtnCd'];
+            if ( ! isset( $old_map[ $code ] ) ) continue;
+            $old = $old_map[ $code ];
+            $cur_vol  = (int) $scored_item['stock']['trqu'];
+            $old_vol  = (int) $old['trqu'];
+            $fltRt    = abs( floatval( $scored_item['stock']['fltRt'] ?? 0 ) );
+
+            if ( $old_vol > 0 ) {
+                $vr = $cur_vol / $old_vol;
+                // Add institutional/volume signals
+                if ( $vr >= 1.5 && $fltRt < 1.5 ) {
+                    $scored_item['signals'][] = array( 'text' => '기관매집 의심', 'color' => '#8e44ad' );
+                }
+                if ( $vr >= 3.0 && floatval( $scored_item['stock']['fltRt'] ?? 0 ) > 0 ) {
+                    $scored_item['signals'][] = array( 'text' => '대량거래 주의', 'color' => '#c0392b' );
+                }
+                // Re-score with volume bonus
+                $scored_item['score'] = nalkkul_sa_score_stock( $scored_item['stock'], array( 'vol_ratio' => $vr ) );
+            }
+        }
+        unset( $scored_item );
+
+        // Re-sort by updated scores
+        usort( $scored, function( $a, $b ) {
+            return $b['score'] - $a['score'];
+        } );
     }
 
     // Build HTML
@@ -1472,14 +2130,61 @@ function nalkkul_sa_ajax_chart_data() {
     }
     unset( $it );
 
+    // Calculate MACD series for chart
+    $macd_chart_series   = array();
+    $signal_chart_series = array();
+    $hist_chart_series   = array();
+    $macd_data = nalkkul_sa_calc_macd( array_reverse( $closes ) ); // needs newest-first
+    if ( $macd_data && ! empty( $macd_data['macd_series'] ) ) {
+        foreach ( $macd_data['macd_series'] as $pt ) {
+            if ( isset( $items[ $pt['index'] ] ) ) {
+                $macd_chart_series[] = array( 'time' => $items[ $pt['index'] ]['time'], 'value' => $pt['value'] );
+            }
+        }
+        foreach ( $macd_data['signal_series'] as $pt ) {
+            if ( isset( $items[ $pt['index'] ] ) ) {
+                $signal_chart_series[] = array( 'time' => $items[ $pt['index'] ]['time'], 'value' => $pt['value'] );
+            }
+        }
+        foreach ( $macd_data['histogram_series'] as $pt ) {
+            if ( isset( $items[ $pt['index'] ] ) ) {
+                $hist_chart_series[] = array( 'time' => $items[ $pt['index'] ]['time'], 'value' => $pt['value'] );
+            }
+        }
+    }
+
+    // Calculate Stochastic series for chart
+    $stoch_k_chart_series = array();
+    $stoch_d_chart_series = array();
+    $reversed_items = array_reverse( $raw_items ); // reverse back to newest-first for stochastic
+    // Actually raw_items is newest first already
+    $stoch_data = nalkkul_sa_calc_stochastic( $raw_items );
+    if ( $stoch_data && ! empty( $stoch_data['k_series'] ) ) {
+        foreach ( $stoch_data['k_series'] as $pt ) {
+            if ( isset( $items[ $pt['index'] ] ) ) {
+                $stoch_k_chart_series[] = array( 'time' => $items[ $pt['index'] ]['time'], 'value' => $pt['value'] );
+            }
+        }
+        foreach ( $stoch_data['d_series'] as $pt ) {
+            if ( isset( $items[ $pt['index'] ] ) ) {
+                $stoch_d_chart_series[] = array( 'time' => $items[ $pt['index'] ]['time'], 'value' => $pt['value'] );
+            }
+        }
+    }
+
     $data = array(
-        'items'      => $items,
-        'ma5'        => $ma5,
-        'ma20'       => $ma20,
-        'ma5_series' => $ma5_series,
-        'ma20_series'=> $ma20_series,
-        'stockName'  => $stock_name,
-        'stockCode'  => $stock_code,
+        'items'               => $items,
+        'ma5'                 => $ma5,
+        'ma20'                => $ma20,
+        'ma5_series'          => $ma5_series,
+        'ma20_series'         => $ma20_series,
+        'macd_series'         => $macd_chart_series,
+        'signal_series'       => $signal_chart_series,
+        'histogram_series'    => $hist_chart_series,
+        'stochastic_k_series' => $stoch_k_chart_series,
+        'stochastic_d_series' => $stoch_d_chart_series,
+        'stockName'           => $stock_name,
+        'stockCode'           => $stock_code,
     );
 
     set_transient( $cache_key, $data, 1800 ); // 30 min cache
@@ -2263,6 +2968,54 @@ add_shortcode( 'nalkkul_stock_analysis', function() {
         .tg-sa-wl-grid{grid-template-columns:1fr;padding:12px}
         .tg-sa-wl-card{padding:14px 12px 12px}
     }
+
+    /* ── MACD ── */
+    .tg-sa-macd-wrap{padding:24px}
+    .tg-sa-macd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+    .tg-sa-macd-item{text-align:center;padding:16px;border-radius:12px;background:#f9fafb}
+    .tg-sa-macd-item span{display:block;font-size:12px;color:#94a3b8;margin-bottom:4px}
+    .tg-sa-macd-item strong{font-size:20px;font-weight:800}
+    .tg-sa-macd-bar-wrap{margin-bottom:16px}
+    .tg-sa-macd-bar-bg{height:20px;background:#f1f5f9;border-radius:10px;position:relative;overflow:visible}
+    .tg-sa-macd-bar-zero{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#94a3b8;transform:translateX(-50%)}
+    .tg-sa-macd-bar-macd{position:absolute;height:100%;border-radius:4px}
+    .tg-sa-macd-marker{position:absolute;top:-4px;width:6px;height:28px;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 6px rgba(0,0,0,.2)}
+    .tg-sa-macd-marker-macd{background:#3b82f6}
+    .tg-sa-macd-marker-signal{background:#f97316}
+    .tg-sa-macd-bar-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:#94a3b8}
+
+    /* ── Stochastic ── */
+    .tg-sa-stoch-wrap{padding:24px}
+    .tg-sa-stoch-values{display:flex;justify-content:center;gap:40px;margin-bottom:20px}
+    .tg-sa-stoch-val{text-align:center}
+    .tg-sa-stoch-label{display:block;font-size:13px;color:#94a3b8;margin-bottom:4px;font-weight:600}
+    .tg-sa-stoch-num{font-size:36px;font-weight:800;display:block}
+    .tg-sa-stoch-bar{margin-bottom:16px}
+    .tg-sa-stoch-bar-bg{display:flex;height:24px;border-radius:12px;overflow:visible;position:relative}
+    .tg-sa-stoch-zone-over{background:linear-gradient(90deg,#e0e7ff,#c7d2fe);height:100%}
+    .tg-sa-stoch-zone-mid{background:#f3f4f6;height:100%}
+    .tg-sa-stoch-marker-k{position:absolute;top:-4px;width:6px;height:32px;background:#3b82f6;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 6px rgba(59,130,246,.4);z-index:2}
+    .tg-sa-stoch-marker-d{position:absolute;top:-4px;width:6px;height:32px;background:#ef4444;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 6px rgba(239,68,68,.4);z-index:1}
+    .tg-sa-stoch-bar-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:#94a3b8}
+    .tg-sa-stoch-zone-text{text-align:center;font-size:15px;font-weight:700;margin-bottom:12px}
+
+    /* Dark mode: MACD */
+    body.dark-mode .tg-sa-macd-item{background:#111827}
+    body.dark-mode .tg-sa-macd-item span{color:#71717a}
+    body.dark-mode .tg-sa-macd-bar-bg{background:#374151}
+    body.dark-mode .tg-sa-macd-bar-zero{background:#6b7280}
+
+    /* Dark mode: Stochastic */
+    body.dark-mode .tg-sa-stoch-label{color:#71717a}
+    body.dark-mode .tg-sa-stoch-zone-over{background:linear-gradient(90deg,#1e293b,#334155)}
+    body.dark-mode .tg-sa-stoch-zone-mid{background:#1f2937}
+
+    /* MACD/Stochastic mobile */
+    @media(max-width:640px){
+        .tg-sa-macd-grid{grid-template-columns:1fr}
+        .tg-sa-stoch-values{gap:24px}
+        .tg-sa-stoch-num{font-size:28px}
+    }
     </style>
 
     <div class="tg-sa-wrap">
@@ -2782,6 +3535,32 @@ add_shortcode( 'nalkkul_stock_analysis', function() {
             volDiv.style.marginTop = '8px';
             container.appendChild(volDiv);
 
+            // MACD sub-chart container
+            var macdDiv = null;
+            if (data.macd_series && data.macd_series.length > 0) {
+                var macdLabel = document.createElement('div');
+                macdLabel.style.cssText = 'font-size:13px;font-weight:700;color:' + (isDark?'#d1d4dc':'#333') + ';margin-top:12px;margin-bottom:4px;';
+                macdLabel.textContent = 'MACD (12, 26, 9)';
+                container.appendChild(macdLabel);
+                macdDiv = document.createElement('div');
+                macdDiv.id = 'lw-macd-' + target;
+                macdDiv.style.height = '120px';
+                container.appendChild(macdDiv);
+            }
+
+            // Stochastic sub-chart container
+            var stochDiv = null;
+            if (data.stochastic_k_series && data.stochastic_k_series.length > 0) {
+                var stochLabel = document.createElement('div');
+                stochLabel.style.cssText = 'font-size:13px;font-weight:700;color:' + (isDark?'#d1d4dc':'#333') + ';margin-top:12px;margin-bottom:4px;';
+                stochLabel.textContent = 'Stochastic (14, 3)';
+                container.appendChild(stochLabel);
+                stochDiv = document.createElement('div');
+                stochDiv.id = 'lw-stoch-' + target;
+                stochDiv.style.height = '120px';
+                container.appendChild(stochDiv);
+            }
+
             // Summary info
             var items = data.items;
             var latest = items[items.length - 1];
@@ -2908,12 +3687,147 @@ add_shortcode( 'nalkkul_stock_analysis', function() {
 
                 volChart.timeScale().fitContent();
 
-                // Sync time scales
-                priceChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
-                    if (range) volChart.timeScale().setVisibleLogicalRange(range);
-                });
-                volChart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
-                    if (range) priceChart.timeScale().setVisibleLogicalRange(range);
+                // Track all charts for sync/resize
+                var allCharts = [priceChart, volChart];
+
+                // MACD sub-chart
+                var macdChart = null;
+                if (macdDiv && data.macd_series && data.macd_series.length > 0) {
+                    macdChart = LightweightCharts.createChart(macdDiv, {
+                        width: macdDiv.clientWidth,
+                        height: 120,
+                        layout: {
+                            background: { type: 'solid', color: isDark ? '#1a1a2e' : '#ffffff' },
+                            textColor: isDark ? '#d1d4dc' : '#333',
+                        },
+                        grid: {
+                            vertLines: { visible: false },
+                            horzLines: { color: isDark ? '#2B2B43' : '#f0f0f0' },
+                        },
+                        rightPriceScale: { borderColor: isDark ? '#2B2B43' : '#ddd' },
+                        timeScale: { visible: false },
+                    });
+
+                    // MACD line (blue)
+                    var macdLineSeries = macdChart.addLineSeries({
+                        color: '#3b82f6',
+                        lineWidth: 2,
+                        title: 'MACD',
+                    });
+                    macdLineSeries.setData(data.macd_series);
+
+                    // Signal line (orange)
+                    if (data.signal_series && data.signal_series.length > 0) {
+                        var signalLineSeries = macdChart.addLineSeries({
+                            color: '#f97316',
+                            lineWidth: 2,
+                            title: 'Signal',
+                        });
+                        signalLineSeries.setData(data.signal_series);
+                    }
+
+                    // Histogram (green/red bars)
+                    if (data.histogram_series && data.histogram_series.length > 0) {
+                        var histSeries = macdChart.addHistogramSeries({
+                            priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+                        });
+                        var histData = data.histogram_series.map(function(d) {
+                            return {
+                                time: d.time,
+                                value: d.value,
+                                color: d.value >= 0 ? 'rgba(34,197,94,0.6)' : 'rgba(239,68,68,0.6)',
+                            };
+                        });
+                        histSeries.setData(histData);
+                    }
+
+                    macdChart.timeScale().fitContent();
+                    allCharts.push(macdChart);
+                }
+
+                // Stochastic sub-chart
+                var stochChart = null;
+                if (stochDiv && data.stochastic_k_series && data.stochastic_k_series.length > 0) {
+                    stochChart = LightweightCharts.createChart(stochDiv, {
+                        width: stochDiv.clientWidth,
+                        height: 120,
+                        layout: {
+                            background: { type: 'solid', color: isDark ? '#1a1a2e' : '#ffffff' },
+                            textColor: isDark ? '#d1d4dc' : '#333',
+                        },
+                        grid: {
+                            vertLines: { visible: false },
+                            horzLines: { color: isDark ? '#2B2B43' : '#f0f0f0' },
+                        },
+                        rightPriceScale: {
+                            borderColor: isDark ? '#2B2B43' : '#ddd',
+                            scaleMargins: { top: 0.05, bottom: 0.05 },
+                        },
+                        timeScale: { visible: false },
+                    });
+
+                    // %K line (blue)
+                    var kSeries = stochChart.addLineSeries({
+                        color: '#3b82f6',
+                        lineWidth: 2,
+                        title: '%K',
+                    });
+                    kSeries.setData(data.stochastic_k_series);
+
+                    // %D line (red)
+                    if (data.stochastic_d_series && data.stochastic_d_series.length > 0) {
+                        var dSeries = stochChart.addLineSeries({
+                            color: '#ef4444',
+                            lineWidth: 2,
+                            title: '%D',
+                        });
+                        dSeries.setData(data.stochastic_d_series);
+                    }
+
+                    // Horizontal lines at 20 and 80
+                    // Use baseline series as horizontal reference lines
+                    if (data.stochastic_k_series.length >= 2) {
+                        var firstTime = data.stochastic_k_series[0].time;
+                        var lastTime = data.stochastic_k_series[data.stochastic_k_series.length - 1].time;
+
+                        var line80 = stochChart.addLineSeries({
+                            color: isDark ? 'rgba(239,68,68,0.3)' : 'rgba(239,68,68,0.4)',
+                            lineWidth: 1,
+                            lineStyle: 2, // dashed
+                            title: '',
+                            priceLineVisible: false,
+                            lastValueVisible: false,
+                        });
+                        line80.setData([{time: firstTime, value: 80}, {time: lastTime, value: 80}]);
+
+                        var line20 = stochChart.addLineSeries({
+                            color: isDark ? 'rgba(59,130,246,0.3)' : 'rgba(59,130,246,0.4)',
+                            lineWidth: 1,
+                            lineStyle: 2, // dashed
+                            title: '',
+                            priceLineVisible: false,
+                            lastValueVisible: false,
+                        });
+                        line20.setData([{time: firstTime, value: 20}, {time: lastTime, value: 20}]);
+                    }
+
+                    stochChart.timeScale().fitContent();
+                    allCharts.push(stochChart);
+                }
+
+                // Sync time scales across all charts
+                var isSyncing = false;
+                allCharts.forEach(function(chart, idx) {
+                    chart.timeScale().subscribeVisibleLogicalRangeChange(function(range) {
+                        if (isSyncing || !range) return;
+                        isSyncing = true;
+                        allCharts.forEach(function(other, otherIdx) {
+                            if (otherIdx !== idx) {
+                                other.timeScale().setVisibleLogicalRange(range);
+                            }
+                        });
+                        isSyncing = false;
+                    });
                 });
 
                 // Resize handler
@@ -2921,6 +3835,8 @@ add_shortcode( 'nalkkul_stock_analysis', function() {
                     var resizeObserver = new ResizeObserver(function() {
                         priceChart.applyOptions({ width: priceDiv.clientWidth });
                         volChart.applyOptions({ width: volDiv.clientWidth });
+                        if (macdChart && macdDiv) macdChart.applyOptions({ width: macdDiv.clientWidth });
+                        if (stochChart && stochDiv) stochChart.applyOptions({ width: stochDiv.clientWidth });
                     });
                     resizeObserver.observe(priceDiv);
                 }
