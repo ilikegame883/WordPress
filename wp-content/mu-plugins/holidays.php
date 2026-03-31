@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Public Holidays (공휴일)
- * Description: 한국천문연구원 특일정보 API를 활용한 공휴일 조회 (shortcode: [thisgun_holidays])
- * Author: ThisGun
+ * Description: 한국천문연구원 특일정보 API를 활용한 공휴일 조회 (shortcode: [nalkkul_holidays])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Built-in Korean holiday data
  * ────────────────────────────────────────────── */
 
-function thisgun_hol_builtin_data( $year ) {
+function nalkkul_hol_builtin_data( $year ) {
     $data = array(
         2025 => array(
             array( '2025-01-01', '신정' ),
@@ -85,8 +85,8 @@ function thisgun_hol_builtin_data( $year ) {
  *  2. Fetch holiday data from API with built-in fallback
  * ────────────────────────────────────────────── */
 
-function thisgun_hol_fetch_year( $year ) {
-    $cache_key = 'thisgun_holidays_' . intval( $year );
+function nalkkul_hol_fetch_year( $year ) {
+    $cache_key = 'nalkkul_holidays_' . intval( $year );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
@@ -95,14 +95,14 @@ function thisgun_hol_fetch_year( $year ) {
     $holidays = null;
 
     // Try API first if key is available
-    if ( defined( 'THISGUN_DATA_GO_KR_KEY' ) && ! empty( THISGUN_DATA_GO_KR_KEY ) ) {
+    if ( defined( 'NALKKUL_DATA_GO_KR_KEY' ) && ! empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         $url = 'http://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo'
-             . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY )
+             . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
              . '&solYear=' . intval( $year )
              . '&numOfRows=50'
              . '&_type=json';
 
-        $resp = wp_remote_get( $url, array( 'timeout' => 15 ) );
+        $resp = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
         if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
             $body = json_decode( wp_remote_retrieve_body( $resp ), true );
@@ -137,7 +137,7 @@ function thisgun_hol_fetch_year( $year ) {
 
     // Fallback to stored option data
     if ( empty( $holidays ) ) {
-        $fallback = get_option( 'thisgun_hol_fallback_' . intval( $year ) );
+        $fallback = get_option( 'nalkkul_hol_fallback_' . intval( $year ) );
         if ( $fallback ) {
             $holidays = $fallback;
         }
@@ -145,7 +145,7 @@ function thisgun_hol_fetch_year( $year ) {
 
     // Fallback to built-in data
     if ( empty( $holidays ) ) {
-        $builtin = thisgun_hol_builtin_data( intval( $year ) );
+        $builtin = nalkkul_hol_builtin_data( intval( $year ) );
         if ( ! empty( $builtin ) ) {
             $holidays = array();
             foreach ( $builtin as $entry ) {
@@ -171,8 +171,8 @@ function thisgun_hol_fetch_year( $year ) {
         return strcmp( $a['date'], $b['date'] );
     } );
 
-    $ttl = defined('THISGUN_CACHE_HOLIDAYS') ? THISGUN_CACHE_HOLIDAYS : 86400; set_transient( $cache_key, $holidays, $ttl );
-    update_option( 'thisgun_hol_fallback_' . intval( $year ), $holidays, false );
+    $ttl = defined('NALKKUL_CACHE_HOLIDAYS') ? NALKKUL_CACHE_HOLIDAYS : 86400; set_transient( $cache_key, $holidays, $ttl );
+    update_option( 'nalkkul_hol_fallback_' . intval( $year ), $holidays, false );
 
     return $holidays;
 }
@@ -181,42 +181,42 @@ function thisgun_hol_fetch_year( $year ) {
  *  2. Helper functions
  * ────────────────────────────────────────────── */
 
-function thisgun_hol_day_of_week( $date_str ) {
+function nalkkul_hol_day_of_week( $date_str ) {
     $days = array( '일', '월', '화', '수', '목', '금', '토' );
     $ts = strtotime( $date_str );
     $dow = intval( date( 'w', $ts ) );
     return $days[ $dow ];
 }
 
-function thisgun_hol_is_weekend( $date_str ) {
+function nalkkul_hol_is_weekend( $date_str ) {
     $dow = intval( date( 'w', strtotime( $date_str ) ) );
     return $dow === 0 || $dow === 6;
 }
 
-function thisgun_hol_dday( $date_str ) {
+function nalkkul_hol_dday( $date_str ) {
     $today = new DateTime( date( 'Y-m-d' ) );
     $target = new DateTime( $date_str );
     $diff = intval( $today->diff( $target )->format( '%r%a' ) );
     return $diff;
 }
 
-function thisgun_hol_format_date( $date_str ) {
+function nalkkul_hol_format_date( $date_str ) {
     $ts = strtotime( $date_str );
     $y = date( 'Y', $ts );
     $m = intval( date( 'n', $ts ) );
     $d = intval( date( 'j', $ts ) );
-    $dow = thisgun_hol_day_of_week( $date_str );
+    $dow = nalkkul_hol_day_of_week( $date_str );
     return $y . '년 ' . $m . '월 ' . $d . '일 (' . $dow . ')';
 }
 
-function thisgun_hol_is_substitute( $name ) {
+function nalkkul_hol_is_substitute( $name ) {
     return strpos( $name, '대체' ) !== false;
 }
 
 /**
  * Detect long weekends (연휴): 3+ consecutive days off including weekends
  */
-function thisgun_hol_detect_long_weekends( $holidays ) {
+function nalkkul_hol_detect_long_weekends( $holidays ) {
     // Build a set of holiday dates
     $hol_dates = array();
     foreach ( $holidays as $h ) {
@@ -239,7 +239,7 @@ function thisgun_hol_detect_long_weekends( $holidays ) {
         $check->modify( '-1 day' );
         while ( true ) {
             $ds = $check->format( 'Y-m-d' );
-            if ( isset( $hol_dates[ $ds ] ) || thisgun_hol_is_weekend( $ds ) ) {
+            if ( isset( $hol_dates[ $ds ] ) || nalkkul_hol_is_weekend( $ds ) ) {
                 $off_days[] = $ds;
                 $check->modify( '-1 day' );
             } else {
@@ -255,7 +255,7 @@ function thisgun_hol_detect_long_weekends( $holidays ) {
         $check->modify( '+1 day' );
         while ( true ) {
             $ds = $check->format( 'Y-m-d' );
-            if ( isset( $hol_dates[ $ds ] ) || thisgun_hol_is_weekend( $ds ) ) {
+            if ( isset( $hol_dates[ $ds ] ) || nalkkul_hol_is_weekend( $ds ) ) {
                 $off_days[] = $ds;
                 $check->modify( '+1 day' );
             } else {
@@ -292,10 +292,10 @@ function thisgun_hol_detect_long_weekends( $holidays ) {
  *  3. CSS
  * ────────────────────────────────────────────── */
 
-function thisgun_hol_styles() {
+function nalkkul_hol_styles() {
     ?>
     <style>
-    .thol-wrap{max-width:900px;margin:0 auto;padding:20px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif}
+    .thol-wrap{max-width:1100px;margin:0 auto;padding:20px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif}
 
     /* Hero */
     .thol-hero{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);border-radius:16px;padding:32px;color:#fff;text-align:center;margin-bottom:28px;box-shadow:0 4px 20px rgba(102,126,234,.3)}
@@ -303,6 +303,13 @@ function thisgun_hol_styles() {
     .thol-hero-stats{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
     .thol-hero-stat{font-size:14px;opacity:.9}
     .thol-hero-stat strong{font-size:24px;font-weight:700;display:block;opacity:1}
+
+    /* Next holiday banner */
+    .thol-next-holiday{background:#fff;border-radius:14px;padding:18px 24px;margin-bottom:24px;box-shadow:0 2px 10px rgba(0,0,0,.06);display:flex;align-items:center;gap:16px;border-left:5px solid #667eea}
+    .thol-next-holiday-icon{font-size:28px;flex-shrink:0}
+    .thol-next-holiday-text{flex:1;font-size:15px;color:#333;font-weight:600}
+    .thol-next-holiday-text span{color:#667eea;font-weight:800}
+    .thol-next-holiday-dday{font-size:20px;font-weight:800;color:#667eea;flex-shrink:0;background:#ede9fe;padding:6px 14px;border-radius:10px}
 
     /* Long weekend banner */
     .thol-lw-section{margin-bottom:24px}
@@ -312,90 +319,111 @@ function thisgun_hol_styles() {
     .thol-lw-card strong{color:#333;display:block;margin-bottom:4px;font-size:14px}
     .thol-lw-card span{color:#888}
 
-    /* Month section */
-    .thol-month{margin-bottom:28px}
-    .thol-month-title{font-size:18px;font-weight:700;color:#333;margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid #eee}
+    /* Calendar Grid Layout */
+    .thol-calendar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:32px}
+    .thol-cal-month{background:#fff;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.06);overflow:hidden;transition:transform .2s,box-shadow .2s}
+    .thol-cal-month:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1)}
+    .thol-cal-month-header{background:#f8f9fa;padding:12px 16px;text-align:center;font-size:16px;font-weight:700;color:#333;border-bottom:1px solid #eee}
+    .thol-cal-month-header--current{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff}
+    .thol-cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;padding:8px 8px 4px;gap:2px}
+    .thol-cal-wd{font-size:11px;font-weight:600;color:#999;padding:4px 0}
+    .thol-cal-wd:first-child{color:#e53e3e}
+    .thol-cal-wd:last-child{color:#3182ce}
+    .thol-cal-days{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 8px 10px;gap:2px}
+    .thol-cal-day{position:relative;text-align:center;padding:4px 2px;font-size:13px;border-radius:8px;cursor:default;min-height:28px;display:flex;align-items:center;justify-content:center;line-height:1}
+    .thol-cal-day--empty{visibility:hidden}
+    .thol-cal-day--weekend-sat{background:#f0f4ff;color:#3182ce}
+    .thol-cal-day--weekend-sun{background:#fff5f5;color:#e53e3e}
+    .thol-cal-day--holiday{background:#e53e3e;color:#fff!important;font-weight:700;border-radius:50%;cursor:pointer;position:relative}
+    .thol-cal-day--holiday:hover{transform:scale(1.15);box-shadow:0 2px 8px rgba(229,62,62,.4)}
+    .thol-cal-day--today{box-shadow:0 0 0 2px #3b82f6 inset;font-weight:700;color:#3b82f6}
+    .thol-cal-day--today.thol-cal-day--holiday{box-shadow:0 0 0 2px #3b82f6,0 0 0 4px rgba(59,130,246,.3);color:#fff!important}
 
-    /* Holiday card */
-    .thol-card{display:flex;align-items:center;gap:16px;padding:16px;background:#fff;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.05);margin-bottom:10px;transition:transform .2s,box-shadow .2s;position:relative}
-    .thol-card:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.1)}
-    .thol-card--upcoming{border:2px solid #667eea;background:linear-gradient(135deg,#f5f3ff,#ede9fe)}
-    .thol-card--past{opacity:.55}
-    .thol-card--weekend .thol-card-name{color:#999}
+    /* Tooltip */
+    .thol-cal-day--holiday .thol-cal-tooltip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:5px 10px;border-radius:6px;font-size:11px;white-space:nowrap;z-index:100;font-weight:500;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+    .thol-cal-day--holiday .thol-cal-tooltip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#333}
+    .thol-cal-day--holiday:hover .thol-cal-tooltip{display:block}
 
-    .thol-card-date-box{flex-shrink:0;width:64px;height:64px;border-radius:12px;background:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center}
-    .thol-card--upcoming .thol-card-date-box{background:#667eea}
-    .thol-card--upcoming .thol-card-day,
-    .thol-card--upcoming .thol-card-dow{color:#fff!important}
-    .thol-card-day{font-size:24px;font-weight:800;color:#333;line-height:1.1}
-    .thol-card-dow{font-size:11px;color:#888;font-weight:500}
-    .thol-card-dow--sun{color:#e53e3e}
-    .thol-card-dow--sat{color:#3182ce}
-
-    .thol-card-info{flex:1}
-    .thol-card-name{font-size:16px;font-weight:700;color:#222;margin-bottom:4px}
-    .thol-card-fulldate{font-size:13px;color:#888}
-
-    .thol-card-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
-    .thol-dday{font-size:13px;font-weight:700;padding:4px 10px;border-radius:16px;white-space:nowrap}
-    .thol-dday--today{background:#667eea;color:#fff}
-    .thol-dday--future{background:#e8eaf6;color:#3f51b5}
-    .thol-dday--past{background:#f5f5f5;color:#999}
-    .thol-tag{font-size:11px;padding:2px 8px;border-radius:8px;font-weight:500;white-space:nowrap}
-    .thol-tag--weekend{background:#fff3e0;color:#f57c00}
-    .thol-tag--substitute{background:#e8f5e9;color:#388e3c}
-    .thol-tag--longweekend{background:#ede9fe;color:#7c3aed}
-    .thol-tag--upcoming-label{background:#667eea;color:#fff;font-weight:600}
+    /* Holiday list below calendar */
+    .thol-cal-holiday-list{margin-top:24px}
+    .thol-cal-holiday-list-title{font-size:18px;font-weight:700;color:#333;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid #eee}
+    .thol-cal-hitem{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#fff;border-radius:10px;margin-bottom:8px;box-shadow:0 1px 4px rgba(0,0,0,.04);transition:transform .2s}
+    .thol-cal-hitem:hover{transform:translateX(4px)}
+    .thol-cal-hitem--past{opacity:.5}
+    .thol-cal-hdate{font-size:14px;font-weight:700;color:#667eea;min-width:110px}
+    .thol-cal-hname{font-size:14px;font-weight:600;color:#333;flex:1}
+    .thol-cal-hdday{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;white-space:nowrap}
+    .thol-cal-hdday--today{background:#667eea;color:#fff}
+    .thol-cal-hdday--future{background:#e8eaf6;color:#3f51b5}
+    .thol-cal-hdday--past{background:#f5f5f5;color:#999}
+    .thol-cal-htag{font-size:11px;padding:2px 8px;border-radius:8px;font-weight:500}
+    .thol-cal-htag--sub{background:#e8f5e9;color:#388e3c}
+    .thol-cal-htag--lw{background:#ede9fe;color:#7c3aed}
 
     /* Responsive */
+    @media (max-width:900px){
+        .thol-calendar-grid{grid-template-columns:repeat(2,1fr)}
+    }
     @media (max-width:600px){
+        .thol-calendar-grid{grid-template-columns:1fr}
         .thol-hero h1{font-size:22px}
         .thol-hero{padding:24px 16px}
-        .thol-card{gap:12px;padding:12px}
-        .thol-card-date-box{width:52px;height:52px}
-        .thol-card-day{font-size:20px}
-        .thol-card-name{font-size:14px}
-        .thol-card-badges{gap:3px}
+        .thol-next-holiday{flex-direction:column;text-align:center;gap:10px}
+        .thol-cal-hitem{flex-wrap:wrap;gap:8px}
+        .thol-cal-hdate{min-width:auto}
     }
 
     /* Dark mode */
     body.dark-mode .thol-hero{background:linear-gradient(135deg,#4338ca 0%,#6d28d9 100%);box-shadow:0 4px 20px rgba(67,56,202,.3)}
-    body.dark-mode .thol-month-title{color:#e4e4e7;border-bottom-color:#374151}
-    body.dark-mode .thol-card{background:#1f2937;box-shadow:0 1px 6px rgba(0,0,0,.3)}
-    body.dark-mode .thol-card--upcoming{background:linear-gradient(135deg,#1e1b4b,#2e1065);border-color:#6366f1}
-    body.dark-mode .thol-card-date-box{background:#374151}
-    body.dark-mode .thol-card-day,
-    body.dark-mode .thol-card-name{color:#e4e4e7}
-    body.dark-mode .thol-card-fulldate{color:#9ca3af}
-    body.dark-mode .thol-card-dow{color:#9ca3af}
-    body.dark-mode .thol-dday--future{background:#312e81;color:#a5b4fc}
-    body.dark-mode .thol-dday--past{background:#374151;color:#6b7280}
-    body.dark-mode .thol-tag--weekend{background:#451a03;color:#fb923c}
-    body.dark-mode .thol-tag--substitute{background:#052e16;color:#4ade80}
-    body.dark-mode .thol-tag--longweekend{background:#2e1065;color:#c4b5fd}
+    body.dark-mode .thol-next-holiday{background:#1f2937;box-shadow:0 2px 10px rgba(0,0,0,.3);border-left-color:#6366f1}
+    body.dark-mode .thol-next-holiday-text{color:#e4e4e7}
+    body.dark-mode .thol-next-holiday-text span{color:#a5b4fc}
+    body.dark-mode .thol-next-holiday-dday{background:#312e81;color:#a5b4fc}
     body.dark-mode .thol-lw-title{color:#e4e4e7}
     body.dark-mode .thol-lw-card{background:#1f2937;box-shadow:0 1px 6px rgba(0,0,0,.3);border-left-color:#6366f1}
     body.dark-mode .thol-lw-card strong{color:#e4e4e7}
     body.dark-mode .thol-lw-card span{color:#9ca3af}
+    body.dark-mode .thol-cal-month{background:#1f2937;box-shadow:0 1px 8px rgba(0,0,0,.3)}
+    body.dark-mode .thol-cal-month-header{background:#111827;color:#e4e4e7;border-bottom-color:#374151}
+    body.dark-mode .thol-cal-month-header--current{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff}
+    body.dark-mode .thol-cal-wd{color:#6b7280}
+    body.dark-mode .thol-cal-wd:first-child{color:#f87171}
+    body.dark-mode .thol-cal-wd:last-child{color:#60a5fa}
+    body.dark-mode .thol-cal-day{color:#d1d5db}
+    body.dark-mode .thol-cal-day--weekend-sat{background:#1e3a5f;color:#60a5fa}
+    body.dark-mode .thol-cal-day--weekend-sun{background:#3b1c1c;color:#f87171}
+    body.dark-mode .thol-cal-day--holiday{background:#dc2626;color:#fff!important}
+    body.dark-mode .thol-cal-day--today{box-shadow:0 0 0 2px #60a5fa inset;color:#60a5fa}
+    body.dark-mode .thol-cal-day--today.thol-cal-day--holiday{box-shadow:0 0 0 2px #60a5fa,0 0 0 4px rgba(96,165,250,.3);color:#fff!important}
+    body.dark-mode .thol-cal-tooltip{background:#e4e4e7;color:#111827}
+    body.dark-mode .thol-cal-tooltip::after{border-top-color:#e4e4e7}
+    body.dark-mode .thol-cal-holiday-list-title{color:#e4e4e7;border-bottom-color:#374151}
+    body.dark-mode .thol-cal-hitem{background:#1f2937;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+    body.dark-mode .thol-cal-hdate{color:#a5b4fc}
+    body.dark-mode .thol-cal-hname{color:#e4e4e7}
+    body.dark-mode .thol-cal-hdday--future{background:#312e81;color:#a5b4fc}
+    body.dark-mode .thol-cal-hdday--past{background:#374151;color:#6b7280}
+    body.dark-mode .thol-cal-htag--sub{background:#052e16;color:#4ade80}
+    body.dark-mode .thol-cal-htag--lw{background:#2e1065;color:#c4b5fd}
     </style>
     <?php
 }
 
 /* ──────────────────────────────────────────────
- *  4. Shortcode [thisgun_holidays]
+ *  4. Shortcode [nalkkul_holidays]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_holidays', 'thisgun_hol_shortcode' );
+add_shortcode( 'nalkkul_holidays', 'nalkkul_hol_shortcode' );
 
-function thisgun_hol_shortcode() {
+function nalkkul_hol_shortcode() {
     $current_year = intval( date( 'Y' ) );
     $current_month = intval( date( 'n' ) );
 
     // Fetch current year
-    $holidays = thisgun_hol_fetch_year( $current_year );
+    $holidays = nalkkul_hol_fetch_year( $current_year );
     if ( is_wp_error( $holidays ) ) {
         ob_start();
-        thisgun_hol_styles();
+        nalkkul_hol_styles();
         echo '<div class="thol-wrap"><div class="thol-error" style="text-align:center;padding:40px;color:#d32f2f">';
         echo esc_html( $holidays->get_error_message() );
         echo '</div></div>';
@@ -405,19 +433,22 @@ function thisgun_hol_shortcode() {
     // If November or December, also fetch next year
     $next_year_holidays = array();
     if ( $current_month >= 11 ) {
-        $next = thisgun_hol_fetch_year( $current_year + 1 );
+        $next = nalkkul_hol_fetch_year( $current_year + 1 );
         if ( ! is_wp_error( $next ) ) {
             $next_year_holidays = $next;
         }
     }
 
     // Detect long weekends
-    $lw_data = thisgun_hol_detect_long_weekends( $holidays );
+    $lw_data = nalkkul_hol_detect_long_weekends( $holidays );
     $long_weekends = $lw_data['weekends'];
     $lw_date_map = $lw_data['date_map'];
 
     // Count stats
     $today = date( 'Y-m-d' );
+    $today_day = intval( date( 'j' ) );
+    $today_month = intval( date( 'n' ) );
+    $today_year = intval( date( 'Y' ) );
     $total = count( $holidays );
     $remaining = 0;
     $next_upcoming = null;
@@ -431,14 +462,15 @@ function thisgun_hol_shortcode() {
         }
     }
 
-    // Group by month
-    $by_month = array();
+    // Build holiday lookup: 'M-D' => array of names
+    $hol_lookup = array();
     foreach ( $holidays as $h ) {
-        $by_month[ $h['month'] ][] = $h;
+        $key = $h['month'] . '-' . $h['day'];
+        $hol_lookup[ $key ] = $h['name'];
     }
 
     ob_start();
-    thisgun_hol_styles();
+    nalkkul_hol_styles();
     ?>
     <div class="thol-wrap">
         <!-- Hero -->
@@ -457,7 +489,7 @@ function thisgun_hol_shortcode() {
                 <div class="thol-hero-stat">
                     <strong><?php echo esc_html( $next_upcoming['name'] ); ?></strong>
                     다음 공휴일 (<?php
-                        $dd = thisgun_hol_dday( $next_upcoming['date'] );
+                        $dd = nalkkul_hol_dday( $next_upcoming['date'] );
                         if ( $dd === 0 ) {
                             echo '오늘!';
                         } else {
@@ -469,6 +501,25 @@ function thisgun_hol_shortcode() {
             </div>
         </div>
 
+        <!-- Next Holiday Banner -->
+        <?php if ( $next_upcoming ) :
+            $next_dd = nalkkul_hol_dday( $next_upcoming['date'] );
+        ?>
+        <div class="thol-next-holiday">
+            <div class="thol-next-holiday-icon">&#x1F389;</div>
+            <div class="thol-next-holiday-text">
+                다음 공휴일: <span><?php echo esc_html( $next_upcoming['month'] ); ?>월 <?php echo esc_html( $next_upcoming['day'] ); ?>일 <?php echo esc_html( $next_upcoming['name'] ); ?></span>
+            </div>
+            <div class="thol-next-holiday-dday">
+                <?php if ( $next_dd === 0 ) : ?>
+                    오늘!
+                <?php else : ?>
+                    D-<?php echo esc_html( $next_dd ); ?>일
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <!-- Long Weekends -->
         <?php if ( ! empty( $long_weekends ) ) : ?>
         <div class="thol-lw-section">
@@ -477,81 +528,106 @@ function thisgun_hol_shortcode() {
                 <?php foreach ( $long_weekends as $lw ) : ?>
                 <div class="thol-lw-card">
                     <strong><?php echo esc_html( $lw['days'] ); ?>일 연휴</strong>
-                    <span><?php echo esc_html( thisgun_hol_format_date( $lw['start'] ) ); ?> ~ <?php echo esc_html( thisgun_hol_format_date( $lw['end'] ) ); ?></span>
+                    <span><?php echo esc_html( nalkkul_hol_format_date( $lw['start'] ) ); ?> ~ <?php echo esc_html( nalkkul_hol_format_date( $lw['end'] ) ); ?></span>
                 </div>
                 <?php endforeach; ?>
             </div>
         </div>
         <?php endif; ?>
 
-        <!-- Monthly Sections -->
-        <?php foreach ( $by_month as $month => $month_holidays ) : ?>
-        <div class="thol-month">
-            <div class="thol-month-title"><?php echo esc_html( $month ); ?>월</div>
-            <?php foreach ( $month_holidays as $h ) :
-                $dday = thisgun_hol_dday( $h['date'] );
-                $is_past = $dday < 0;
-                $is_today = $dday === 0;
-                $is_upcoming = ( $next_upcoming && $h['date'] === $next_upcoming['date'] );
-                $is_weekend = thisgun_hol_is_weekend( $h['date'] );
-                $is_sub = thisgun_hol_is_substitute( $h['name'] );
-                $dow_str = thisgun_hol_day_of_week( $h['date'] );
-                $dow_num = intval( date( 'w', strtotime( $h['date'] ) ) );
-                $in_lw = isset( $lw_date_map[ $h['date'] ] );
-
-                $card_class = 'thol-card';
-                if ( $is_upcoming ) $card_class .= ' thol-card--upcoming';
-                elseif ( $is_past ) $card_class .= ' thol-card--past';
-                if ( $is_weekend ) $card_class .= ' thol-card--weekend';
+        <!-- Calendar Grid: 12 months -->
+        <div class="thol-calendar-grid">
+            <?php for ( $m = 1; $m <= 12; $m++ ) :
+                $first_day_ts = mktime( 0, 0, 0, $m, 1, $current_year );
+                $days_in_month = intval( date( 't', $first_day_ts ) );
+                $start_dow = intval( date( 'w', $first_day_ts ) ); // 0=Sun
+                $is_current_month = ( $m === $today_month && $current_year === $today_year );
             ?>
-            <div class="<?php echo esc_attr( $card_class ); ?>">
-                <div class="thol-card-date-box">
-                    <span class="thol-card-day"><?php echo esc_html( $h['day'] ); ?></span>
-                    <span class="thol-card-dow <?php echo $dow_num === 0 ? 'thol-card-dow--sun' : ( $dow_num === 6 ? 'thol-card-dow--sat' : '' ); ?>">
-                        <?php echo esc_html( $dow_str ); ?>
-                    </span>
+            <div class="thol-cal-month">
+                <div class="thol-cal-month-header <?php echo $is_current_month ? 'thol-cal-month-header--current' : ''; ?>">
+                    <?php echo esc_html( $m ); ?>월
                 </div>
-                <div class="thol-card-info">
-                    <div class="thol-card-name"><?php echo esc_html( $h['name'] ); ?></div>
-                    <div class="thol-card-fulldate"><?php echo esc_html( thisgun_hol_format_date( $h['date'] ) ); ?></div>
+                <div class="thol-cal-weekdays">
+                    <div class="thol-cal-wd">일</div>
+                    <div class="thol-cal-wd">월</div>
+                    <div class="thol-cal-wd">화</div>
+                    <div class="thol-cal-wd">수</div>
+                    <div class="thol-cal-wd">목</div>
+                    <div class="thol-cal-wd">금</div>
+                    <div class="thol-cal-wd">토</div>
                 </div>
-                <div class="thol-card-badges">
-                    <?php if ( $is_upcoming ) : ?>
-                        <span class="thol-tag thol-tag--upcoming-label">다음 공휴일</span>
-                    <?php endif; ?>
+                <div class="thol-cal-days">
+                    <?php
+                    // Empty cells before 1st
+                    for ( $e = 0; $e < $start_dow; $e++ ) :
+                    ?>
+                        <div class="thol-cal-day thol-cal-day--empty"></div>
+                    <?php endfor; ?>
 
-                    <?php if ( $is_today ) : ?>
-                        <span class="thol-dday thol-dday--today">오늘!</span>
-                    <?php elseif ( $is_past ) : ?>
-                        <span class="thol-dday thol-dday--past"><?php echo esc_html( abs( $dday ) ); ?>일 지남</span>
-                    <?php else : ?>
-                        <span class="thol-dday thol-dday--future">D-<?php echo esc_html( $dday ); ?></span>
-                    <?php endif; ?>
+                    <?php for ( $d = 1; $d <= $days_in_month; $d++ ) :
+                        $dow = ( $start_dow + $d - 1 ) % 7;
+                        $hol_key = $m . '-' . $d;
+                        $is_holiday = isset( $hol_lookup[ $hol_key ] );
+                        $is_today_cell = ( $is_current_month && $d === $today_day );
+                        $is_sat = ( $dow === 6 );
+                        $is_sun = ( $dow === 0 );
 
-                    <?php if ( $is_weekend ) : ?>
-                        <span class="thol-tag thol-tag--weekend">주말</span>
-                    <?php endif; ?>
-
-                    <?php if ( $is_sub ) : ?>
-                        <span class="thol-tag thol-tag--substitute">대체공휴일</span>
-                    <?php endif; ?>
-
-                    <?php if ( $in_lw ) : ?>
-                        <span class="thol-tag thol-tag--longweekend">연휴</span>
-                    <?php endif; ?>
+                        $day_class = 'thol-cal-day';
+                        if ( $is_holiday ) $day_class .= ' thol-cal-day--holiday';
+                        elseif ( $is_sun ) $day_class .= ' thol-cal-day--weekend-sun';
+                        elseif ( $is_sat ) $day_class .= ' thol-cal-day--weekend-sat';
+                        if ( $is_today_cell ) $day_class .= ' thol-cal-day--today';
+                    ?>
+                    <div class="<?php echo esc_attr( $day_class ); ?>">
+                        <?php echo esc_html( $d ); ?>
+                        <?php if ( $is_holiday ) : ?>
+                            <span class="thol-cal-tooltip"><?php echo esc_html( $hol_lookup[ $hol_key ] ); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endfor; ?>
                 </div>
+            </div>
+            <?php endfor; ?>
+        </div>
+
+        <!-- Holiday List below calendar -->
+        <div class="thol-cal-holiday-list">
+            <div class="thol-cal-holiday-list-title"><?php echo esc_html( $current_year ); ?>년 공휴일 목록</div>
+            <?php foreach ( $holidays as $h ) :
+                $dday = nalkkul_hol_dday( $h['date'] );
+                $is_past = $dday < 0;
+                $is_today_h = $dday === 0;
+                $is_sub = nalkkul_hol_is_substitute( $h['name'] );
+                $in_lw = isset( $lw_date_map[ $h['date'] ] );
+                $dow_str = nalkkul_hol_day_of_week( $h['date'] );
+            ?>
+            <div class="thol-cal-hitem <?php echo $is_past ? 'thol-cal-hitem--past' : ''; ?>">
+                <div class="thol-cal-hdate"><?php echo esc_html( $h['month'] ); ?>월 <?php echo esc_html( $h['day'] ); ?>일 (<?php echo esc_html( $dow_str ); ?>)</div>
+                <div class="thol-cal-hname"><?php echo esc_html( $h['name'] ); ?></div>
+                <?php if ( $is_sub ) : ?>
+                    <span class="thol-cal-htag thol-cal-htag--sub">대체공휴일</span>
+                <?php endif; ?>
+                <?php if ( $in_lw ) : ?>
+                    <span class="thol-cal-htag thol-cal-htag--lw">연휴</span>
+                <?php endif; ?>
+                <?php if ( $is_today_h ) : ?>
+                    <span class="thol-cal-hdday thol-cal-hdday--today">오늘!</span>
+                <?php elseif ( $is_past ) : ?>
+                    <span class="thol-cal-hdday thol-cal-hdday--past"><?php echo esc_html( abs( $dday ) ); ?>일 전</span>
+                <?php else : ?>
+                    <span class="thol-cal-hdday thol-cal-hdday--future">D-<?php echo esc_html( $dday ); ?></span>
+                <?php endif; ?>
             </div>
             <?php endforeach; ?>
         </div>
-        <?php endforeach; ?>
 
         <?php
-        // Next year section if applicable
+        // Next year section if applicable (Nov/Dec)
         if ( ! empty( $next_year_holidays ) ) :
             $ny = $current_year + 1;
-            $ny_by_month = array();
+            $ny_hol_lookup = array();
             foreach ( $next_year_holidays as $h ) {
-                $ny_by_month[ $h['month'] ][] = $h;
+                $ny_hol_lookup[ $h['month'] . '-' . $h['day'] ] = $h['name'];
             }
         ?>
         <div class="thol-hero" style="margin-top:32px">
@@ -564,40 +640,49 @@ function thisgun_hol_shortcode() {
             </div>
         </div>
 
-        <?php foreach ( $ny_by_month as $month => $month_holidays ) : ?>
-        <div class="thol-month">
-            <div class="thol-month-title"><?php echo esc_html( $ny . '년 ' . $month ); ?>월</div>
-            <?php foreach ( $month_holidays as $h ) :
-                $dow_str = thisgun_hol_day_of_week( $h['date'] );
-                $dow_num = intval( date( 'w', strtotime( $h['date'] ) ) );
-                $dday = thisgun_hol_dday( $h['date'] );
-                $is_weekend = thisgun_hol_is_weekend( $h['date'] );
-                $is_sub = thisgun_hol_is_substitute( $h['name'] );
+        <div class="thol-calendar-grid">
+            <?php for ( $m = 1; $m <= 12; $m++ ) :
+                $first_day_ts = mktime( 0, 0, 0, $m, 1, $ny );
+                $days_in_month = intval( date( 't', $first_day_ts ) );
+                $start_dow = intval( date( 'w', $first_day_ts ) );
             ?>
-            <div class="thol-card">
-                <div class="thol-card-date-box">
-                    <span class="thol-card-day"><?php echo esc_html( $h['day'] ); ?></span>
-                    <span class="thol-card-dow <?php echo $dow_num === 0 ? 'thol-card-dow--sun' : ( $dow_num === 6 ? 'thol-card-dow--sat' : '' ); ?>">
-                        <?php echo esc_html( $dow_str ); ?>
-                    </span>
+            <div class="thol-cal-month">
+                <div class="thol-cal-month-header"><?php echo esc_html( $m ); ?>월</div>
+                <div class="thol-cal-weekdays">
+                    <div class="thol-cal-wd">일</div>
+                    <div class="thol-cal-wd">월</div>
+                    <div class="thol-cal-wd">화</div>
+                    <div class="thol-cal-wd">수</div>
+                    <div class="thol-cal-wd">목</div>
+                    <div class="thol-cal-wd">금</div>
+                    <div class="thol-cal-wd">토</div>
                 </div>
-                <div class="thol-card-info">
-                    <div class="thol-card-name"><?php echo esc_html( $h['name'] ); ?></div>
-                    <div class="thol-card-fulldate"><?php echo esc_html( thisgun_hol_format_date( $h['date'] ) ); ?></div>
-                </div>
-                <div class="thol-card-badges">
-                    <span class="thol-dday thol-dday--future">D-<?php echo esc_html( $dday ); ?></span>
-                    <?php if ( $is_weekend ) : ?>
-                        <span class="thol-tag thol-tag--weekend">주말</span>
-                    <?php endif; ?>
-                    <?php if ( $is_sub ) : ?>
-                        <span class="thol-tag thol-tag--substitute">대체공휴일</span>
-                    <?php endif; ?>
+                <div class="thol-cal-days">
+                    <?php for ( $e = 0; $e < $start_dow; $e++ ) : ?>
+                        <div class="thol-cal-day thol-cal-day--empty"></div>
+                    <?php endfor; ?>
+                    <?php for ( $d = 1; $d <= $days_in_month; $d++ ) :
+                        $dow = ( $start_dow + $d - 1 ) % 7;
+                        $hol_key = $m . '-' . $d;
+                        $is_holiday = isset( $ny_hol_lookup[ $hol_key ] );
+                        $is_sat = ( $dow === 6 );
+                        $is_sun = ( $dow === 0 );
+                        $day_class = 'thol-cal-day';
+                        if ( $is_holiday ) $day_class .= ' thol-cal-day--holiday';
+                        elseif ( $is_sun ) $day_class .= ' thol-cal-day--weekend-sun';
+                        elseif ( $is_sat ) $day_class .= ' thol-cal-day--weekend-sat';
+                    ?>
+                    <div class="<?php echo esc_attr( $day_class ); ?>">
+                        <?php echo esc_html( $d ); ?>
+                        <?php if ( $is_holiday ) : ?>
+                            <span class="thol-cal-tooltip"><?php echo esc_html( $ny_hol_lookup[ $hol_key ] ); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php endfor; ?>
                 </div>
             </div>
-            <?php endforeach; ?>
+            <?php endfor; ?>
         </div>
-        <?php endforeach; ?>
         <?php endif; ?>
     </div>
     <?php

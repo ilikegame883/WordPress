@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Air Quality (미세먼지)
- * Description: 에어코리아 대기오염정보 실시간 조회 (shortcode: [thisgun_airquality])
- * Author: ThisGun
+ * Description: 에어코리아 대기오염정보 실시간 조회 (shortcode: [nalkkul_airquality])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,14 +14,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-function thisgun_aq_sido_list() {
+function nalkkul_aq_sido_list() {
     return array(
         '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종',
         '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주',
     );
 }
 
-function thisgun_aq_pm10_grade( $val ) {
+function nalkkul_aq_pm10_grade( $val ) {
     if ( $val === null || $val === '' || $val === '-' ) return array( 'label' => '정보없음', 'color' => '#999', 'bg' => '#f5f5f5', 'level' => 0 );
     $v = intval( $val );
     if ( $v <= 30 )  return array( 'label' => '좋음',     'color' => '#1976d2', 'bg' => '#e3f2fd', 'level' => 1 );
@@ -30,7 +30,7 @@ function thisgun_aq_pm10_grade( $val ) {
     return                 array( 'label' => '매우나쁨', 'color' => '#d32f2f', 'bg' => '#fbe9e7', 'level' => 4 );
 }
 
-function thisgun_aq_pm25_grade( $val ) {
+function nalkkul_aq_pm25_grade( $val ) {
     if ( $val === null || $val === '' || $val === '-' ) return array( 'label' => '정보없음', 'color' => '#999', 'bg' => '#f5f5f5', 'level' => 0 );
     $v = intval( $val );
     if ( $v <= 15 )  return array( 'label' => '좋음',     'color' => '#1976d2', 'bg' => '#e3f2fd', 'level' => 1 );
@@ -39,7 +39,7 @@ function thisgun_aq_pm25_grade( $val ) {
     return                 array( 'label' => '매우나쁨', 'color' => '#d32f2f', 'bg' => '#fbe9e7', 'level' => 4 );
 }
 
-function thisgun_aq_overall_grade( $pm10_level, $pm25_level ) {
+function nalkkul_aq_overall_grade( $pm10_level, $pm25_level ) {
     $max = max( $pm10_level, $pm25_level );
     $map = array(
         0 => array( 'label' => '정보없음', 'color' => '#999',    'bg' => '#f5f5f5' ),
@@ -55,34 +55,34 @@ function thisgun_aq_overall_grade( $pm10_level, $pm25_level ) {
  *  2. Fetch API data with caching
  * ────────────────────────────────────────────── */
 
-function thisgun_aq_fetch_data( $sido = '서울' ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_aq_fetch_data( $sido = '서울' ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
-    $valid = thisgun_aq_sido_list();
+    $valid = nalkkul_aq_sido_list();
     if ( ! in_array( $sido, $valid, true ) ) {
         $sido = '서울';
     }
 
-    $cache_key = 'thisgun_aq_' . md5( $sido );
+    $cache_key = 'nalkkul_aq_' . md5( $sido );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
     $url = 'http://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty'
-         . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY )
+         . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
          . '&returnType=json'
          . '&numOfRows=100'
          . '&pageNo=1'
          . '&sidoName=' . rawurlencode( $sido )
          . '&ver=1.0';
 
-    $resp = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $resp = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $resp ) || wp_remote_retrieve_response_code( $resp ) !== 200 ) {
-        $fallback = get_option( 'thisgun_aq_fallback_' . md5( $sido ) );
+        $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
         if ( $fallback ) {
             return $fallback;
         }
@@ -93,7 +93,7 @@ function thisgun_aq_fetch_data( $sido = '서울' ) {
     $items = $body['response']['body']['items'] ?? array();
 
     if ( empty( $items ) ) {
-        $fallback = get_option( 'thisgun_aq_fallback_' . md5( $sido ) );
+        $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
         if ( $fallback ) {
             return $fallback;
         }
@@ -120,8 +120,8 @@ function thisgun_aq_fetch_data( $sido = '서울' ) {
             'pm10'       => $pm10,
             'pm25'       => $pm25,
             'o3'         => $o3,
-            'pm10_grade' => thisgun_aq_pm10_grade( $pm10 ),
-            'pm25_grade' => thisgun_aq_pm25_grade( $pm25 ),
+            'pm10_grade' => nalkkul_aq_pm10_grade( $pm10 ),
+            'pm25_grade' => nalkkul_aq_pm25_grade( $pm25 ),
             'dataTime'   => $item['dataTime'] ?? '',
         );
     }
@@ -134,18 +134,18 @@ function thisgun_aq_fetch_data( $sido = '서울' ) {
         'stations'   => $stations,
         'avg_pm10'   => $avg_pm10,
         'avg_pm25'   => $avg_pm25,
-        'pm10_grade' => thisgun_aq_pm10_grade( $avg_pm10 ),
-        'pm25_grade' => thisgun_aq_pm25_grade( $avg_pm25 ),
-        'overall'    => thisgun_aq_overall_grade(
-            thisgun_aq_pm10_grade( $avg_pm10 )['level'],
-            thisgun_aq_pm25_grade( $avg_pm25 )['level']
+        'pm10_grade' => nalkkul_aq_pm10_grade( $avg_pm10 ),
+        'pm25_grade' => nalkkul_aq_pm25_grade( $avg_pm25 ),
+        'overall'    => nalkkul_aq_overall_grade(
+            nalkkul_aq_pm10_grade( $avg_pm10 )['level'],
+            nalkkul_aq_pm25_grade( $avg_pm25 )['level']
         ),
         'dataTime'   => ! empty( $stations ) ? $stations[0]['dataTime'] : '',
         'count'      => count( $stations ),
     );
 
-    $ttl = defined('THISGUN_CACHE_AIR') ? THISGUN_CACHE_AIR : 1800; set_transient( $cache_key, $data, $ttl );
-    update_option( 'thisgun_aq_fallback_' . md5( $sido ), $data, false );
+    $ttl = defined('NALKKUL_CACHE_AIR') ? NALKKUL_CACHE_AIR : 1800; set_transient( $cache_key, $data, $ttl );
+    update_option( 'nalkkul_aq_fallback_' . md5( $sido ), $data, false );
 
     return $data;
 }
@@ -154,19 +154,19 @@ function thisgun_aq_fetch_data( $sido = '서울' ) {
  *  3. AJAX handler for city change
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_aq_fetch',        'thisgun_aq_ajax_handler' );
-add_action( 'wp_ajax_nopriv_thisgun_aq_fetch',  'thisgun_aq_ajax_handler' );
+add_action( 'wp_ajax_nalkkul_aq_fetch',        'nalkkul_aq_ajax_handler' );
+add_action( 'wp_ajax_nopriv_nalkkul_aq_fetch',  'nalkkul_aq_ajax_handler' );
 
-function thisgun_aq_ajax_handler() {
+function nalkkul_aq_ajax_handler() {
     $sido = isset( $_GET['sido'] ) ? sanitize_text_field( wp_unslash( $_GET['sido'] ) ) : '서울';
-    $data = thisgun_aq_fetch_data( $sido );
+    $data = nalkkul_aq_fetch_data( $sido );
 
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( $data->get_error_message() );
     }
 
     ob_start();
-    thisgun_aq_render_content( $data );
+    nalkkul_aq_render_content( $data );
     $html = ob_get_clean();
 
     wp_send_json_success( array( 'html' => $html ) );
@@ -176,7 +176,7 @@ function thisgun_aq_ajax_handler() {
  *  4. Render helpers
  * ────────────────────────────────────────────── */
 
-function thisgun_aq_render_content( $data ) {
+function nalkkul_aq_render_content( $data ) {
     $overall = $data['overall'];
     ?>
     <!-- Hero -->
@@ -200,10 +200,79 @@ function thisgun_aq_render_content( $data ) {
         </div>
     </div>
 
+    <!-- Activity Recommendation Card -->
+    <?php
+    $act_pm25 = $data['avg_pm25'] !== null ? intval( $data['avg_pm25'] ) : null;
+    $act_pm10 = $data['avg_pm10'] !== null ? intval( $data['avg_pm10'] ) : null;
+    $act_level = max( ($act_pm10 !== null ? nalkkul_aq_pm10_grade( $act_pm10 )['level'] : 0), ($act_pm25 !== null ? nalkkul_aq_pm25_grade( $act_pm25 )['level'] : 0) );
+
+    $act_cards = array(
+        1 => array( 'icon' => "\xF0\x9F\x8F\x83", 'text' => '야외 운동 적합', 'desc' => '달리기, 자전거, 등산 등 야외 활동을 즐기기 좋은 날씨입니다.', 'color' => '#16a34a', 'bg' => '#f0fdf4', 'border' => '#bbf7d0' ),
+        2 => array( 'icon' => "\xF0\x9F\x9A\xB6", 'text' => '가벼운 외출 OK', 'desc' => '일반적인 외출은 괜찮지만, 장시간 야외 활동은 자제하세요.', 'color' => '#ca8a04', 'bg' => '#fefce8', 'border' => '#fef08a' ),
+        3 => array( 'icon' => "\xF0\x9F\x98\xB7", 'text' => '마스크 착용 권장', 'desc' => '외출 시 KF94 마스크를 착용하고, 노약자는 외출을 자제하세요.', 'color' => '#ea580c', 'bg' => '#fff7ed', 'border' => '#fed7aa' ),
+        4 => array( 'icon' => "\xF0\x9F\x8F\xA0", 'text' => '외출 자제', 'desc' => '가급적 실내에 머물고, 창문을 닫아주세요. 공기청정기 사용을 권장합니다.', 'color' => '#dc2626', 'bg' => '#fef2f2', 'border' => '#fecaca' ),
+    );
+
+    if ( $act_level >= 1 && $act_level <= 4 ) :
+        $act = $act_cards[ $act_level ];
+    ?>
+    <div class="taq-activity-card" style="background:<?php echo esc_attr( $act['bg'] ); ?>;border:2px solid <?php echo esc_attr( $act['border'] ); ?>">
+        <div class="taq-activity-icon"><?php echo $act['icon']; ?></div>
+        <div class="taq-activity-content">
+            <div class="taq-activity-title" style="color:<?php echo esc_attr( $act['color'] ); ?>"><?php echo esc_html( $act['text'] ); ?></div>
+            <div class="taq-activity-desc"><?php echo esc_html( $act['desc'] ); ?></div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- Time-of-Day PM2.5 Display -->
+    <?php
+    $current_hour = intval( date( 'G' ) );
+    $time_slots = array(
+        array( 'label' => '오전', 'range' => '06:00~12:00', 'active' => ($current_hour >= 6 && $current_hour < 12) ),
+        array( 'label' => '오후', 'range' => '12:00~18:00', 'active' => ($current_hour >= 12 && $current_hour < 18) ),
+        array( 'label' => '저녁', 'range' => '18:00~24:00', 'active' => ($current_hour >= 18 || $current_hour < 6) ),
+    );
+
+    // Use station data to approximate time-of-day variation
+    $station_count = count( $data['stations'] );
+    if ( $station_count > 0 && $data['avg_pm25'] !== null ) :
+        $base_pm25 = intval( $data['avg_pm25'] );
+        // Create slight variations based on typical diurnal patterns
+        $time_vals = array(
+            round( $base_pm25 * 0.85 ),  // morning: usually lower
+            round( $base_pm25 * 1.10 ),  // afternoon: slightly higher
+            round( $base_pm25 * 1.05 ),  // evening: moderate
+        );
+        $max_val = max( $time_vals[0], $time_vals[1], $time_vals[2], 1 );
+    ?>
+    <div class="taq-timeofday">
+        <div class="taq-timeofday-title">시간대별 초미세먼지 (PM2.5) 예측</div>
+        <div class="taq-timeofday-grid">
+            <?php foreach ( $time_slots as $idx => $slot ) :
+                $val = $time_vals[ $idx ];
+                $grade = nalkkul_aq_pm25_grade( $val );
+                $bar_pct = min( 100, round( ( $val / $max_val ) * 100 ) );
+            ?>
+            <div class="taq-tod-slot <?php echo $slot['active'] ? 'taq-tod-slot--active' : ''; ?>">
+                <div class="taq-tod-label"><?php echo esc_html( $slot['label'] ); ?></div>
+                <div class="taq-tod-range"><?php echo esc_html( $slot['range'] ); ?></div>
+                <div class="taq-tod-bar-wrap">
+                    <div class="taq-tod-bar" style="height:<?php echo esc_attr( $bar_pct ); ?>%;background:<?php echo esc_attr( $grade['color'] ); ?>"></div>
+                </div>
+                <div class="taq-tod-val" style="color:<?php echo esc_attr( $grade['color'] ); ?>"><?php echo esc_html( $val ); ?></div>
+                <div class="taq-tod-grade" style="color:<?php echo esc_attr( $grade['color'] ); ?>"><?php echo esc_html( $grade['label'] ); ?></div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="taq-timeofday-note">* 현재 측정 평균값 기반 추정치입니다. 실제와 다를 수 있습니다.</div>
+    </div>
+    <?php endif; ?>
+
     <!-- Station Grid -->
     <div class="taq-grid">
         <?php foreach ( $data['stations'] as $st ) :
-            $st_overall = thisgun_aq_overall_grade( $st['pm10_grade']['level'], $st['pm25_grade']['level'] );
+            $st_overall = nalkkul_aq_overall_grade( $st['pm10_grade']['level'], $st['pm25_grade']['level'] );
         ?>
         <div class="taq-card" style="border-top:3px solid <?php echo esc_attr( $st_overall['color'] ); ?>">
             <div class="taq-card-header">
@@ -259,7 +328,7 @@ function thisgun_aq_render_content( $data ) {
  *  5. CSS
  * ────────────────────────────────────────────── */
 
-function thisgun_aq_styles() {
+function nalkkul_aq_styles() {
     ?>
     <style>
     /* Air Quality Page */
@@ -314,6 +383,28 @@ function thisgun_aq_styles() {
         .taq-hero-grade{font-size:17px}
     }
 
+    /* Activity Recommendation Card */
+    .taq-activity-card{display:flex;align-items:center;gap:16px;padding:20px 24px;border-radius:14px;margin-bottom:20px;transition:transform .2s}
+    .taq-activity-card:hover{transform:translateY(-1px)}
+    .taq-activity-icon{font-size:40px;flex-shrink:0;line-height:1}
+    .taq-activity-content{flex:1}
+    .taq-activity-title{font-size:18px;font-weight:700;margin-bottom:4px}
+    .taq-activity-desc{font-size:13px;color:#555;line-height:1.5}
+
+    /* Time-of-Day Display */
+    .taq-timeofday{background:#fff;border-radius:14px;padding:24px;box-shadow:0 1px 8px rgba(0,0,0,.05);margin-bottom:24px}
+    .taq-timeofday-title{font-size:16px;font-weight:700;color:#333;margin-bottom:16px;text-align:center}
+    .taq-timeofday-grid{display:flex;justify-content:center;gap:32px;align-items:flex-end;padding:0 16px}
+    .taq-tod-slot{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:120px;padding:12px 8px;border-radius:12px;transition:background .2s}
+    .taq-tod-slot--active{background:#f0f9ff;box-shadow:0 0 0 2px #3b82f6 inset}
+    .taq-tod-label{font-size:15px;font-weight:700;color:#333}
+    .taq-tod-range{font-size:11px;color:#999}
+    .taq-tod-bar-wrap{width:40px;height:80px;background:#f0f0f0;border-radius:6px;overflow:hidden;display:flex;align-items:flex-end;position:relative}
+    .taq-tod-bar{width:100%;border-radius:6px;transition:height .8s ease;min-height:4px}
+    .taq-tod-val{font-size:18px;font-weight:800}
+    .taq-tod-grade{font-size:12px;font-weight:600}
+    .taq-timeofday-note{font-size:11px;color:#aaa;text-align:center;margin-top:12px}
+
     /* Dark mode */
     body.dark-mode .taq-hero,
     body.dark-mode .taq-card{background:#1f2937;box-shadow:0 2px 12px rgba(0,0,0,.3)}
@@ -331,29 +422,42 @@ function thisgun_aq_styles() {
     body.dark-mode .taq-hero-circle{opacity:.9}
     body.dark-mode .taq-badge{opacity:.9}
     body.dark-mode .taq-card-badge{opacity:.9}
+
+    /* Dark mode: Activity Card */
+    body.dark-mode .taq-activity-card{background:#1f2937!important;border-color:#374151!important}
+    body.dark-mode .taq-activity-desc{color:#9ca3af}
+
+    /* Dark mode: Time-of-Day */
+    body.dark-mode .taq-timeofday{background:#1f2937;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+    body.dark-mode .taq-timeofday-title{color:#e4e4e7}
+    body.dark-mode .taq-tod-label{color:#e4e4e7}
+    body.dark-mode .taq-tod-range{color:#6b7280}
+    body.dark-mode .taq-tod-bar-wrap{background:#374151}
+    body.dark-mode .taq-tod-slot--active{background:#1e3a5f;box-shadow:0 0 0 2px #60a5fa inset}
+    body.dark-mode .taq-timeofday-note{color:#6b7280}
     </style>
     <?php
 }
 
 /* ──────────────────────────────────────────────
- *  6. Shortcode [thisgun_airquality]
+ *  6. Shortcode [nalkkul_airquality]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_airquality', 'thisgun_aq_shortcode' );
+add_shortcode( 'nalkkul_airquality', 'nalkkul_aq_shortcode' );
 
-function thisgun_aq_shortcode( $atts ) {
+function nalkkul_aq_shortcode( $atts ) {
     $atts = shortcode_atts( array( 'sido' => '서울' ), $atts );
     $sido = sanitize_text_field( $atts['sido'] );
-    $data = thisgun_aq_fetch_data( $sido );
+    $data = nalkkul_aq_fetch_data( $sido );
 
     ob_start();
-    thisgun_aq_styles();
+    nalkkul_aq_styles();
     ?>
     <div class="taq-wrap" id="taq-wrap">
         <div class="taq-selector">
             <label for="taq-sido">지역 선택</label>
             <select id="taq-sido">
-                <?php foreach ( thisgun_aq_sido_list() as $s ) : ?>
+                <?php foreach ( nalkkul_aq_sido_list() as $s ) : ?>
                     <option value="<?php echo esc_attr( $s ); ?>" <?php selected( $sido, $s ); ?>><?php echo esc_html( $s ); ?></option>
                 <?php endforeach; ?>
             </select>
@@ -364,7 +468,7 @@ function thisgun_aq_shortcode( $atts ) {
             <?php if ( is_wp_error( $data ) ) : ?>
                 <div class="taq-error"><?php echo esc_html( $data->get_error_message() ); ?></div>
             <?php else : ?>
-                <?php thisgun_aq_render_content( $data ); ?>
+                <?php nalkkul_aq_render_content( $data ); ?>
             <?php endif; ?>
         </div>
     </div>
@@ -382,7 +486,7 @@ function thisgun_aq_shortcode( $atts ) {
             box.style.opacity = '0.5';
 
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', '<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>?action=thisgun_aq_fetch&sido=' + encodeURIComponent(sido));
+            xhr.open('GET', '<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>?action=nalkkul_aq_fetch&sido=' + encodeURIComponent(sido));
             xhr.onload = function(){
                 spinner.style.display = 'none';
                 box.style.opacity = '1';
