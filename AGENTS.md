@@ -95,4 +95,6 @@ Use this identity consistently across menus, metadata, footer copy, policy pages
   - Tests, checks, or commands run
   - Next recommended step
 - Do not store secrets, passwords, API keys, cookies, or full `wp-config.php` contents in the context file.
+- Keep `docs/ai-context.md` concise; move AdSense task tracking to `docs/adsense-checklist.md`.
+- Use `scripts/pre-commit-secrets-check.sh` or the installed local pre-commit hook before commits that may include config, environment, backup, or authentication files.
 - If no project state changed, it is enough to say in the final response that no context update was needed.

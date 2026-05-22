@@ -46,7 +46,8 @@ awk -v stamp="$TIMESTAMP" '
 ' "$CONTEXT_FILE" > "$TMP_FILE"
 mv "$TMP_FILE" "$CONTEXT_FILE"
 
-GIT_STATUS="$(git -C "$ROOT_DIR" status --short 2>/dev/null || true)"
+mapfile -t GIT_STATUS_LINES < <(git -C "$ROOT_DIR" status --short 2>/dev/null || true)
+STATUS_LIMIT=40
 
 {
   echo ""
@@ -57,8 +58,11 @@ GIT_STATUS="$(git -C "$ROOT_DIR" status --short 2>/dev/null || true)"
   echo "Git status snapshot:"
   echo ""
   echo '```text'
-  if [[ -n "$GIT_STATUS" ]]; then
-    echo "$GIT_STATUS"
+  if [[ "${#GIT_STATUS_LINES[@]}" -gt 0 ]]; then
+    printf '%s\n' "${GIT_STATUS_LINES[@]:0:$STATUS_LIMIT}"
+    if [[ "${#GIT_STATUS_LINES[@]}" -gt "$STATUS_LIMIT" ]]; then
+      echo "... truncated; ${#GIT_STATUS_LINES[@]} total status lines"
+    fi
   else
     echo "clean"
   fi

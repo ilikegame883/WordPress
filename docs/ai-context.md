@@ -1,16 +1,17 @@
 # AI Context
 
-Last updated: 2026-05-22 18:27:37 KST
+Last updated: 2026-05-22 18:48:24 KST
 
-This file is the handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
+This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
 ## How To Use
 
 - Read `AGENTS.md`, `CLAUDE.md`, and then this file before starting meaningful work.
-- Keep this file short and useful. Prefer decisions, current state, risks, and next steps over full transcripts.
+- Keep this file short and useful. Prefer current state, risks, decisions, and next steps over full transcripts.
 - Update it before the final response after substantive changes or strategic decisions.
 - Never write secrets, credentials, cookies, private keys, or full `wp-config.php` contents here.
 - For quick notes, run `scripts/ai-context-note.sh "short summary of the session"`.
+- Move AdSense-specific task tracking to `docs/adsense-checklist.md`.
 
 ## Persistent Site Direction
 
@@ -34,6 +35,13 @@ It is okay to link to this page from menus, hub pages, and related content.
 - The worktree already contains many modified, deleted, and untracked files. Treat unrelated changes as user-owned and do not revert them.
 - WordPress core files should stay untouched. Use child themes, custom plugins, MU plugins, WordPress settings, or WP-CLI.
 - Before broad database changes, create a database export under `wp-content/ai-backups/`.
+- AdSense task tracking belongs in `docs/adsense-checklist.md`; keep this file focused on cross-session memory.
+
+## Next Recommended Steps
+
+- Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
+- Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
+- Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
 
 ## Session Notes
 
@@ -56,3 +64,14 @@ Next recommended step: after every meaningful work session, update this file wit
 - `CLAUDE.md` remains ignored intentionally as a local assistant instruction file; `AGENTS.md`, `docs/ai-context.md`, and `scripts/ai-context-note.sh` are the portable project-level handoff files.
 
 Next recommended step: review the remaining dirty worktree separately before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
+
+### 2026-05-22 - Context quality and secret guard
+
+- User asked to implement the context-quality and automatic mistake-prevention improvements.
+- Added `docs/adsense-checklist.md` so AdSense task tracking stays separate from this handoff file.
+- Updated `docs/ai-context.md` structure with a short next-step section and a rule to keep detailed topic tracking out of this file.
+- Added `scripts/pre-commit-secrets-check.sh` and installed `.git/hooks/pre-commit` as a local symlink to it.
+- Updated `scripts/ai-context-note.sh` to truncate long git status snapshots.
+- Updated `AGENTS.md` to mention the AdSense checklist and pre-commit secret guard.
+
+Next recommended step: use `docs/adsense-checklist.md` as the working board for AdSense cleanup, and keep this file to short handoff notes only.
