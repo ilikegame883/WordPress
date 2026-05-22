@@ -4,6 +4,18 @@ CLAUDE.md
 test.php
 wp-config.php
 
+# 로컬 환경 및 비밀값
+.env
+.env.*
+!.env.example
+.indexnow-key
+
+# AI/브라우저 자동화 로컬 상태
+.playwright-mcp/
+
+# 대화/작업 임시 로그
+conversation-log-*.txt
+
 # 테마 및 플러그인
 wp-content/themes/
 wp-content/plugins/
@@ -15,6 +27,17 @@ wp-content/uploads/
 wp-content/cache/
 wp-content/advanced-cache.php
 wp-content/wp-cache-config.php
+
+# 백업/DB 덤프
+wp-content/ai-backups/
+*.sql
+*.sql.gz
+*.dump
+
+# 루트에 임시로 저장한 검토용 스크린샷
+/*screenshot*.png
+/menu-*.png
+/stock-*.png
 
 # Wordfence 로그
 wp-content/wflogs/

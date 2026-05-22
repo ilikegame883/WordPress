@@ -1,0 +1,98 @@
+# AGENTS.md
+
+## Mission
+
+This WordPress site exists to earn sustainable revenue, with Google AdSense approval as the immediate priority.
+
+The site should be treated as a public-data-based utility site, not a general personal blog. The strongest asset is the collection of original tools built around public APIs and practical calculators.
+
+## Protected Area
+
+- Do not rewrite, redesign, or structurally modify the stock analysis dashboard page without explicit user approval:
+  - `https://nalkkul.com/stock-analysis/`
+  - WordPress page title: `주식 분석 대시보드`
+  - Current page ID: `693`
+- It is fine to link to this page from menus, hub pages, or related content.
+
+## Primary Goal
+
+Prepare nalkkul.com for AdSense review by improving:
+
+1. Clear site purpose
+2. Original publisher content
+3. Navigation quality
+4. Index hygiene
+5. Trust signals
+6. Policy pages
+7. User experience
+
+## Operating Rules
+
+- Prefer cleanup, consolidation, noindex, and page-quality improvements over publishing more posts.
+- Do not add broad, unrelated topics just to increase content volume.
+- Do not index login, registration, profile, thin utility, test, duplicate, or empty pages.
+- Keep core WordPress files untouched.
+- Use child themes, custom plugins, WordPress settings, or WP-CLI for changes.
+- Before broad database changes, create a database export under `wp-content/ai-backups/`.
+- Do not expose secrets from `wp-config.php`.
+
+## Content Scope
+
+Allowed focus areas:
+
+- Public-data tools
+- Finance and real estate utilities
+- Hospital, pharmacy, medicine, air-quality, transport, and local life data tools
+- Practical calculators that support the utility-site identity
+- Development notes that explain how nalkkul.com tools were actually built
+
+Avoid or noindex before AdSense approval:
+
+- Travel or airline diary posts
+- Product or medicine personal reviews unrelated to the core tool strategy
+- Fortune, tarot, entertainment, viral, quiz, or game-style pages
+- Generic WordPress articles that do not connect to this site's tools or operating experience
+- Empty archive, account, search, and profile pages
+
+## Page Quality Standard
+
+An indexable tool page should have:
+
+- A clear title and purpose
+- The actual working tool or calculator
+- Step-by-step usage guidance
+- A real example or scenario
+- Data source and update-cycle notes
+- Known limitations or disclaimers
+- Related internal links
+- Useful FAQ
+
+Thin shortcode-only pages should be noindexed until expanded.
+
+## AdSense Review Priorities
+
+1. Keep only strong, useful pages indexable.
+2. Make navigation smaller and easier to understand.
+3. Strengthen the homepage, tool hub, about, contact, privacy policy, and terms pages.
+4. Build depth around a small number of core tools instead of exposing every experimental page.
+5. Re-submit to AdSense only after Search Console shows the main pages are crawlable and indexed.
+
+## Current Strategic Direction
+
+The site should present itself as:
+
+> 날꿀닷컴: 공공데이터 기반 무료 생활 도구
+
+Use this identity consistently across menus, metadata, footer copy, policy pages, and supporting content.
+
+## AI Context Continuity
+
+- At the start of each AI-assisted session, read `docs/ai-context.md` after this file if it exists.
+- Before the final response for any substantive site, content, code, SEO, database, or strategy work, update `docs/ai-context.md` with:
+  - What changed
+  - Key decisions or assumptions
+  - Files or WordPress objects touched
+  - Tests, checks, or commands run
+  - Next recommended step
+- Do not store secrets, passwords, API keys, cookies, or full `wp-config.php` contents in the context file.
+- If no project state changed, it is enough to say in the final response that no context update was needed.
