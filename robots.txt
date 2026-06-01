@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+Disallow: /wp-content/cache/
+Disallow: /?s=
+Disallow: /search/
+Disallow: /*?replytocom
+Disallow: /xmlrpc.php
+
+# Sitemaps
+Sitemap: https://nalkkul.com/sitemap_index.xml

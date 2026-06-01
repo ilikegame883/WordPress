@@ -2,9 +2,16 @@
 
 ## Mission
 
-This WordPress site exists to earn sustainable revenue, with Google AdSense approval as the immediate priority.
+This WordPress site exists to earn sustainable revenue. Google AdSense approval is the immediate priority, but the broader goal is to build a useful public-data utility site that can generate revenue through AdSense or other sustainable monetization methods.
 
 The site should be treated as a public-data-based utility site, not a general personal blog. The strongest asset is the collection of original tools built around public APIs and practical calculators.
+
+## Business Goal
+
+- The site's purpose is to generate sustainable revenue by serving genuinely useful public-data tools and practical calculators.
+- Google AdSense approval is the first monetization target.
+- Other revenue methods may be considered later only if they fit the site's utility-first identity, preserve user trust, and do not push the site toward thin, unrelated, or low-quality content.
+- Monetization decisions should support long-term site quality, search visibility, and repeat usefulness rather than short-term traffic volume.
 
 ## Protected Area
 
@@ -76,6 +83,25 @@ Thin shortcode-only pages should be noindexed until expanded.
 3. Strengthen the homepage, tool hub, about, contact, privacy policy, and terms pages.
 4. Build depth around a small number of core tools instead of exposing every experimental page.
 5. Re-submit to AdSense only after Search Console shows the main pages are crawlable and indexed.
+
+## Search Console Guardrails
+
+- Submit the direct Yoast sitemap index `https://nalkkul.com/sitemap_index.xml`, not the redirected `https://nalkkul.com/sitemap.xml`.
+- When reviewing a Search Console URL inspection result, distinguish:
+  - inspected URL / user-declared canonical
+  - Google-selected canonical
+  - sitemap shown by Search Console
+  - referring page
+  Do not treat a noindexed referring page such as `/blog/` or `/travel-safety/` as the target URL or as the direct cause without evidence.
+- Before recommending fixes for `Crawled - currently not indexed`, verify the live URL with:
+  - HTTP status
+  - `meta robots`
+  - canonical
+  - sitemap membership
+  - WordPress modified time compared with the Search Console last crawl time
+- If the live URL returns 200, allows indexing, has a self canonical, and is in the sitemap, treat the issue as indexing priority/quality/recrawl timing first, not as a technical block.
+- Do not repeatedly request indexing for the same unchanged URL. Request indexing once after a clean live test, then improve homepage/tool-hub/internal links and page depth while waiting for recrawl.
+- For AdSense readiness, prioritize indexing requests for the homepage, tool hub, trust pages, and core public-data tools before optional calculators or posts.
 
 ## Current Strategic Direction
 

@@ -4,25 +4,40 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 
 ## Site Positioning
 
-- [ ] Use the identity `날꿀닷컴: 공공데이터 기반 무료 생활 도구` consistently on homepage, navigation, footer, metadata, and policy pages.
-- [ ] Make the homepage explain the site as a practical public-data utility site, not a personal blog.
-- [ ] Keep navigation focused on core utility categories.
+- [x] Keep the business goal clear: sustainable revenue first through AdSense approval, later through other trust-preserving monetization if it fits the utility-site identity.
+- [x] Use the identity `날꿀닷컴: 공공데이터 기반 무료 생활 도구` consistently on homepage, navigation, footer, metadata, and policy pages.
+- [x] Make the homepage explain the site as a practical public-data utility site, not a personal blog.
+- [x] Keep navigation focused on core utility categories.
 
 ## Index Hygiene
 
-- [ ] Keep only strong, useful pages indexable.
-- [ ] Noindex or remove login, registration, profile, search, account, test, empty, duplicate, and thin shortcode-only pages.
-- [ ] Review remaining travel, review, entertainment, quiz, and broad unrelated posts before AdSense review.
-- [ ] Confirm `robots.txt`, sitemap, and Search Console coverage after cleanup.
+- [x] Keep only strong, useful pages indexable.
+- [x] Noindex or remove login, registration, profile, search, account, test, empty, duplicate, and thin shortcode-only pages.
+- [x] Review remaining travel, review, entertainment, quiz, and broad unrelated posts before AdSense review.
+- [ ] Confirm `robots.txt`, sitemap, and Search Console coverage after cleanup. Page sitemap is public-clean; post sitemap is origin-clean but public FastCGI cache may show one stale daily stock post until expiry.
+- [ ] Submit or re-submit `https://nalkkul.com/sitemap_index.xml` in Search Console and verify `/air-quality/` and `/biz-check/` are discovered through the sitemap.
+
+## Search Console Submission Priority
+
+- [ ] Submit `https://nalkkul.com/sitemap_index.xml` in the Sitemaps report.
+- [ ] Remove or ignore failed `https://nalkkul.com/sitemap.xml` submissions; use the direct Yoast sitemap index going forward.
+- [x] Before requesting indexing for a URL, confirm live HTTP 200, `index, follow`, self canonical, and sitemap membership.
+- [ ] Compare Search Console's last crawl time with WordPress `post_modified`; if Google crawled before the latest page improvements, treat the report as stale until live inspection/recrawl.
+- [ ] Treat `/blog/`, `/travel-safety/`, or other noindexed referring pages as discovery references unless there is separate evidence they are causing a canonical/indexing problem.
+- [ ] Request indexing for core trust/navigation pages: `/`, `/sitemap-page/`, `/about/`, `/contact/`, `/개인정보처리방침/`, `/이용약관/`.
+- [ ] Request indexing for core public-data tools: `/stock-analysis/`, `/real-estate/`, `/air-quality/`, `/hospital/`, `/pharmacy/`, `/biz-check/`, `/company-info/`, `/safety/`.
+- [ ] Request indexing for supporting utilities only after the core set is stable: `/salary-calculator/`, `/loan-calculator/`, `/rent-price/`, `/real-estate-dashboard/`.
+- [x] Do not manually request indexing for `/blog/`, login/register/profile pages, search pages, travel/review/entertainment posts, or thin experimental tools before AdSense review.
+- [x] Do not repeatedly request indexing for unchanged URLs; after one clean live request, improve content depth/internal links and wait for recrawl.
 
 ## Core Pages
 
-- [ ] Homepage has clear purpose, internal links to core tools, and trust signals.
-- [ ] Tool hub groups public-data tools by user intent.
-- [ ] About page explains who runs the site and why the tools exist.
-- [ ] Contact page gives a real contact path.
-- [ ] Privacy policy is published and linked.
-- [ ] Terms or disclaimer page is published and linked.
+- [x] Homepage has clear purpose, internal links to core tools, and trust signals.
+- [x] Tool hub groups public-data tools by user intent.
+- [x] About page explains who runs the site and why the tools exist.
+- [x] Contact page gives a real contact path.
+- [x] Privacy policy is published and linked.
+- [x] Terms or disclaimer page is published and linked.
 
 ## Tool Page Quality
 
@@ -37,16 +52,40 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 
 ## Content Strategy
 
-- [ ] Prioritize deep guides around a small number of strong tools.
-- [ ] Use actual data from site tools when writing analysis or guide content.
-- [ ] Avoid generic articles that do not connect to the site's tools or operating experience.
-- [ ] Avoid publishing volume for its own sake.
+- [x] Prioritize deep guides around a small number of strong tools.
+- [x] Use actual data from site tools when writing analysis or guide content.
+- [x] Avoid generic articles that do not connect to the site's tools or operating experience.
+- [x] Avoid publishing volume for its own sake.
 
 ## Pre-Review Checks
 
+- [x] Current AdSense notice from 2026-06-01: site ownership verification + `가치가 별로 없는 콘텐츠`; review-mode cleanup is complete, but wait for public post-sitemap cache expiry before the next request.
+- [x] Homepage has the AdSense account verification meta tag in the `<head>`.
+- [x] Site Kit global AdSense snippet is disabled; indexable pages use the controlled AdSense review-mode snippet.
+- [x] Root `ads.txt` is publicly reachable and matches the local file.
+- [ ] AdSense site status changes from `needs-attention` after the next review.
+- [x] Suppress AdSense/Site Kit ad code on noindex, login/register/profile, search, and 404/non-content pages where possible. Origin checks pass; public FastCGI cache may lag briefly.
+- [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
+- [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
+- [x] Noindex or consolidate automated daily stock-screening posts until the core tool pages have stronger indexing and trust.
 - [ ] Search Console shows main pages are crawlable.
 - [ ] Main pages are indexed or in a healthy discovery state.
-- [ ] Mobile UX is readable and navigation is simple.
-- [ ] No obvious broken links on homepage, tool hub, policy pages, and top tools.
-- [ ] Ads.txt is correct before final review.
+- [ ] `https://nalkkul.com/air-quality/` is indexed or no longer stuck in `Crawled - currently not indexed`.
+- [ ] `https://nalkkul.com/biz-check/` is indexed or no longer stuck in `Crawled - currently not indexed`.
+- [x] Mobile UX is readable and navigation is simple.
+- [x] No obvious broken links on homepage, tool hub, policy pages, and top tools.
+- [x] Ads.txt is correct before final review.
 - [ ] Re-submit to AdSense only after the main public pages are stable.
+
+## Weak-Page Pass Before Next AdSense Review
+
+- [x] Expand homepage from a short intro into a stronger public-data utility landing page with examples, data-source map, operating principles, and top tool paths.
+- [x] Expand `/sitemap-page/` from a link list into a stronger tool hub with use cases and comparison guidance.
+- [x] Expand or temporarily noindex `/pharmacy/`.
+- [x] Expand or temporarily noindex `/rent-price/`.
+- [x] Review `/company-info/` for original guidance, examples, data-source notes, limitations, related links, and FAQ.
+- [x] Review `/safety/` for original guidance, examples, data-source notes, limitations, related links, and FAQ.
+- [x] Review `/real-estate-dashboard/` for original guidance, examples, data-source notes, limitations, related links, and FAQ.
+- [x] Review `/salary-calculator/` and `/loan-calculator/` as supporting utilities; keep indexed only if they clearly fit the public-data/finance utility identity.
+- [x] Review the car total cost calculator as a supporting utility; keep indexed only if it has enough original guidance and is linked from an appropriate hub.
+- 2026-06-02 03:18 KST 추가: homepage-sections/sitemap-page/sidebar/chatbot 노출 링크를 공공데이터 중심으로 재정리하고, `adsense-review-link-sanitizer.php` MU 플러그인으로 심사 중 숨김 처리 대상(`/salary-calculator/`, `/loan-calculator/`, `/exchange-calculator/`, `/qr-generator/`, `/password-generator/`) 링크가 공개 HTML에 남지 않도록 보강했다. 단, Nginx FastCGI gzip 변형 캐시(`fastcgi_cache_valid 200 30m`)에 이전 HTML이 남아 있을 수 있어 일반 Cloudflare 경로는 최대 30분 후 자연 갱신 확인 필요.
