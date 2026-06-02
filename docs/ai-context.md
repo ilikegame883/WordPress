@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-02 04:05:28 KST
+Last updated: 2026-06-02 18:30:45 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -218,3 +218,102 @@ Next recommended step: for future browser checks, use Chromium through `npx --ye
 - Strategic recommendation: do not resubmit immediately. Wait for public cache to settle, verify Search Console live tests for the narrowed sitemap/core URLs, then request indexing once for clean priority URLs before a final near-term AdSense review attempt.
 
 Next recommended step: expand the weakest remaining indexable pages by usefulness and trust, especially `/contact/`, `/about/`, `/sitemap-page/`, `/pharmacy/`, `/rent-price/`, and `/stock-analysis/` supporting/context text without structurally redesigning protected page `693`.
+
+### 2026-06-02 - AdSense expectations reset
+
+- User expressed doubt that the site will ever be approved for AdSense.
+- Strategic judgment: approval is still possible, but should no longer be treated as the primary measure of whether the site is worth continuing.
+- Recommendation: make at most one more carefully prepared AdSense attempt after the narrowed review surface settles. If rejected again, pause AdSense for 2-3 months and focus on search indexing, repeat-use public-data tools, and traffic/utility depth.
+- Business framing: the site should continue as a useful public-data utility product first; monetization should follow demonstrated usefulness rather than drive page-volume or topic-expansion decisions.
+
+Next recommended step: choose a non-AdSense 60-day operating target, such as improving 3-5 core tools, getting priority URLs indexed, and measuring organic impressions/clicks before revisiting monetization.
+
+### 2026-06-02 - Post-AdSense 60-day operating direction
+
+- User asked what to do next if AdSense is no longer a believable near-term goal.
+- Recommendation: stop treating AdSense approval as the main project milestone for the next 60 days.
+- Proposed operating target: build nalkkul.com as a repeat-use public-data utility product, centered on 3-5 core tools with stronger UX, explanatory content, examples, and search visibility.
+- Suggested metrics: priority URL indexing, Search Console impressions/clicks/queries, tool usage events, repeat visits, and reduced dead/thin/noindex surfaces.
+- Monetization should be revisited after utility/search signals improve; avoid adding unrelated content or ad-heavy layouts during this period.
+
+Next recommended step: pick the first core tool cluster to improve, preferably air quality, pharmacy/hospital, real estate/rent, company/biz-check, or stock analysis support content.
+
+### 2026-06-02 - Non-AdSense monetization alternatives
+
+- User pushed back that pausing AdSense without alternatives feels impossible.
+- Strategic adjustment: do not wait passively for AdSense. Build a parallel monetization stack.
+- Recommended near-term options: apply for Kakao AdFit first; add contextual affiliate monetization through Coupang Partners, Adpick, and/or LinkPrice with clear disclosure and `rel="sponsored nofollow"` links.
+- Recommended later options: test Ezoic after basic traffic/quality signals improve; consider Dable or Media.net only after traffic and publisher credibility are stronger.
+- Avoid low-trust ad formats such as aggressive popups, forced redirects, fake download buttons, adult/gambling/native clickbait, or unrelated viral offers because they would damage the public-data utility identity.
+
+Next recommended step: if user agrees, implement a small monetization layer that can load Kakao AdFit/affiliate blocks only on selected indexable content pages and never on login, account, noindex, policy, or thin utility pages.
+
+### 2026-06-02 - Kakao AdFit beginner registration guidance
+
+- User asked for a beginner-friendly explanation of how to register for Kakao AdFit.
+- Guidance should explain the sequence: prepare site pages, sign in with Kakao account, create AdFit account, register website as a media property, create at least one ad unit, install the script on the site, wait for review, then adjust placement after approval.
+- Important policy detail: Kakao AdFit may review only after the latest SDK/script is installed and sending ad requests; media review checks content attributes, ad placement, ad calls, and operating-policy compliance.
+
+Next recommended step: once the user creates an AdFit ad unit and shares the non-secret script/ad unit info, add it through a scoped MU plugin rather than pasting it into random theme/core files.
+
+### 2026-06-02 - Kakao AdFit script installed
+
+- User provided Kakao AdFit unit `DAN-aUe4sAAypKItenvD` sized `300x250`.
+- Added `wp-content/mu-plugins/kakao-adfit-monetization.php` to append one Kakao AdFit block after main content on the front page, selected core tool pages, and indexable posts.
+- Excluded noindex, login/account, search, 404, preview, policy/trust pages, and thin/supporting utility pages from Kakao AdFit placement.
+- Updated `wp-content/mu-plugins/adsense-verification-meta.php` with a filter so AdSense ownership meta remains but the AdSense JS is disabled while the Kakao AdFit monetization layer is active.
+- Ran `php -l` on the Kakao AdFit and AdSense MU plugins, flushed WordPress/WP Super Cache, and cache-busted live checks confirmed Kakao appears on `/`, `/pharmacy/`, `/hospital/`, `/company-info/` while Kakao/AdSense JS are absent from `/contact/`, `/login/`, `/salary-calculator/`, and the privacy policy URL.
+
+Next recommended step: wait for Kakao AdFit media review, then tune placement density only after approval and never add ads to noindex/account/policy/thin pages.
+
+### 2026-06-02 - Coupang Partners signup decision
+
+- User asked whether to sign up for Coupang Partners now.
+- Recommendation: sign up now, but do not add affiliate links to the site until a disclosure/placement layer is prepared.
+- For registration, use `https://nalkkul.com` as the website/channel and describe it as a public-data utility site.
+- Before publishing Coupang links, add a clear economic-interest disclosure and ensure affiliate links use `rel="sponsored nofollow"`.
+- Initial placement should avoid medical/pharmacy claims and focus on safer contextual pages such as air quality, real estate/moving, development tools, and selected utility guides.
+
+Next recommended step: after signup, create a small affiliate disclosure/placement MU plugin before adding any Coupang product links.
+
+### 2026-06-02 - Affiliate disclosure layer added
+
+- User completed Coupang Partners signup.
+- Added `wp-content/mu-plugins/affiliate-disclosure.php`.
+- The plugin processes content containing Coupang affiliate domains (`coupang.com`, `link.coupang.com`, `coupa.ng`) and automatically adds an economic-interest disclosure before the content.
+- It also forces Coupang links to use `rel="sponsored nofollow noopener noreferrer"` and `target="_blank"`.
+- The plugin does not add visible content when no Coupang links exist, and it leaves normal non-affiliate links unchanged.
+- Ran `php -l wp-content/mu-plugins/affiliate-disclosure.php`.
+- Tested with `wp eval`: a sample Coupang link received the disclosure and safe rel attributes; a normal example.com link was unchanged.
+
+Next recommended step: ask the user for 3-5 actual Coupang short links, starting with safer contexts such as `/air-quality/` products rather than medicine/medical claims.
+
+### 2026-06-02 - First Coupang Partners widget placed
+
+- User provided a Coupang Partners iframe for `https://coupa.ng/cnc3wE`, sized `120x240`.
+- Added `wp-content/mu-plugins/coupang-partners-placement.php`.
+- The widget is scoped only to `/air-quality/` / page ID `654`, after main content, with a visible Coupang Partners economic-interest disclosure.
+- Excludes admin, feeds, search, 404, preview, password-protected content, and noindexed pages.
+- Ran `php -l` for `coupang-partners-placement.php` and `affiliate-disclosure.php`, flushed WordPress/WP Super Cache.
+- Cache-busted public checks confirmed `/air-quality/` shows the Coupang widget plus disclosure and Kakao AdFit; `/`, `/pharmacy/`, `/contact/`, and `/salary-calculator/` do not show the Coupang widget.
+
+Next recommended step: monitor whether the combined `/air-quality/` monetization density feels acceptable; avoid adding more widgets until basic impressions/clicks are observed.
+
+### 2026-06-02 - Second Coupang air-quality banner added
+
+- User provided a second Coupang Partners iframe for `https://coupa.ng/cnc3Bs`, also sized `120x240`.
+- Updated `wp-content/mu-plugins/coupang-partners-placement.php` so both Coupang banners render in the same `/air-quality/` affiliate widget instead of creating a separate ad section.
+- Added a small flex row for the two banners to keep the layout compact.
+- Ran `php -l wp-content/mu-plugins/coupang-partners-placement.php`, flushed WordPress/WP Super Cache.
+- Cache-busted public checks confirmed both `cnc3wE` and `cnc3Bs` plus disclosure appear only on `/air-quality/`; `/`, `/pharmacy/`, `/contact/`, and `/salary-calculator/` remain free of Coupang widgets.
+
+Next recommended step: stop adding more Coupang widgets to `/air-quality/` until impressions/clicks are observed, because the page now has Kakao AdFit plus two Coupang banners.
+
+### 2026-06-02 - Third Coupang air-quality banner added
+
+- User provided a third Coupang Partners iframe for `https://coupa.ng/cnc3D0`, also sized `120x240`.
+- Added it to the existing `/air-quality/` Coupang affiliate widget as a third banner in the same compact row.
+- Ran `php -l wp-content/mu-plugins/coupang-partners-placement.php`, flushed WordPress/WP Super Cache.
+- Cache-busted public checks confirmed all three Coupang banners (`cnc3wE`, `cnc3Bs`, `cnc3D0`) plus disclosure appear only on `/air-quality/`; `/`, `/pharmacy/`, `/contact/`, and `/salary-calculator/` remain free of Coupang widgets.
+
+Next recommended step: do not add more ads to `/air-quality/` for now. The page now has Kakao AdFit plus three Coupang banners, so observe impressions/clicks before increasing monetization density.

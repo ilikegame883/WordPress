@@ -114,7 +114,7 @@ add_action(
 	static function () {
 		$client_id = nalkkul_adsense_client_id();
 
-		if ( '' === $client_id || ! nalkkul_adsense_is_indexable_content() ) {
+		if ( '' === $client_id || ! apply_filters( 'nalkkul_adsense_review_script_enabled', true ) || ! nalkkul_adsense_is_indexable_content() ) {
 			return;
 		}
 
