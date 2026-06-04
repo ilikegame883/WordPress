@@ -538,3 +538,23 @@ Next recommended step: in the Search Console UI, inspect the homepage and reques
   - `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` remain `URL is unknown to Google`.
 
 Next recommended step: the user needs to use the Search Console UI for manual indexing requests, because the API/MCP cannot press that button. Request indexing once for `https://nalkkul.com/` first, then once for `https://nalkkul.com/sitemap-page/` if quota allows.
+
+### 2026-06-05 - Early GSC recheck
+
+- User asked to commit and continue.
+- No new local code/content changes were available to commit; unrelated dirty worktree files were left untouched.
+- Current local time during the check: `2026-06-05 05:41 KST`.
+- Confirmed the old webroot service-account key path is still absent.
+- Live checks:
+  - `robots.txt` returns HTTP 200 and advertises `Sitemap: https://nalkkul.com/sitemap_index.xml`.
+  - Live Yoast sitemap index contains only `post-sitemap.xml` and `page-sitemap.xml`; each child sitemap has 16 URLs.
+  - Homepage links directly to `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, `/weekend-holiday-hospital-pharmacy-guide/`, `/today-air-quality-pm10-pm25-check/`, `/bad-air-quality-ventilation-mask-guide/`, and `/sitemap-page/`.
+- GSC recheck:
+  - Sitemap index remains downloaded with zero warnings/errors.
+  - Performance data for `2026-05-08` through `2026-06-04` still shows only the homepage with 6 clicks and 6 impressions.
+  - Homepage remains `Submitted and indexed`, last crawl `2026-06-01T15:45:02Z`.
+  - Tool hub `/sitemap-page/` remains `Crawled - currently not indexed`, last crawl `2026-05-26T06:46:19Z`.
+  - `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` remain `URL is unknown to Google`.
+  - The two air-quality support posts remain `Crawled - currently not indexed`, technically clean with self canonicals.
+
+Next recommended step: no further technical SEO change is indicated right now. The user should request indexing once in the Search Console UI for the homepage and then the tool hub, because Google still has not crawled the new homepage/tool-hub link paths.
