@@ -9,6 +9,9 @@ wp-config.php
 .env.*
 !.env.example
 .indexnow-key
+wp-admin/.config/
+*.service-account.json
+*service-account*.json
 
 # AI/브라우저 자동화 로컬 상태
 .playwright-mcp/

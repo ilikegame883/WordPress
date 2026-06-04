@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-04 15:44:00 KST
+Last updated: 2026-06-04 19:18:06 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -40,12 +40,13 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Next Recommended Steps
 
-- Do not immediately request AdSense review again. Wait until the public FastCGI cache expires and Search Console live tests show the narrowed review surface.
-- The origin server is now correct: key pages have improved titles/descriptions, the origin page sitemap has 16 URLs, and noindexed supporting/thin pages are excluded from the origin sitemap.
-- Public Cloudflare/Nginx responses may show stale FastCGI-cached HTML for up to about 30 minutes after the review-mode changes. The shell user cannot purge `/var/cache/nginx` without sudo.
-- After 30-60 minutes, retest public `https://nalkkul.com/page-sitemap.xml`, `/salary-calculator/`, `/loan-calculator/`, and the car total cost calculator. They should match the origin noindex/sitemap state.
-- Then submit `https://nalkkul.com/sitemap_index.xml` in Search Console, run live inspection for the homepage, tool hub, trust pages, and core public-data tools, and request indexing once for each clean priority URL.
-- Continue strengthening `/company-info/`, `/safety/`, and `/real-estate-dashboard/` while waiting for recrawl.
+- Stop treating repeated Search Console indexing requests as the main lever; unchanged URLs have already been requested many times.
+- Use Search Console live inspection only after real page changes, then monitor crawl/index/query data rather than repeatedly pressing request indexing.
+- Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
+- Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
+- In Search Console, live-inspect newly changed/new URLs once after content changes, then observe crawl/index/query data instead of repeating requests.
+- `/real-estate/` + `/rent-price/` now has a supporting 전월세 실거래가 guide and internal links from both tool pages, the real-estate dashboard, and the tool hub.
+- Google Search Console MCP is now configured via OAuth and can see the `nalkkul.com` properties. The current chat session may still need restart before the `gsc` MCP appears as a native tool, but direct MCP calls already work.
 - Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
 - Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
@@ -328,3 +329,152 @@ Next recommended step: do not add more ads to `/air-quality/` for now. The page 
 - Live checks confirmed `/air-quality/` still shows all three Coupang banners with disclosure; `/real-estate/`, `/rent-price/`, `/real-estate-dashboard/`, `/contact/`, and `/salary-calculator/` show no Coupang widget because the real-estate slot has no banners and excluded pages remain blocked.
 
 Next recommended step: do not add more ads until there is traffic. If adding real-estate monetization later, fill only the `real_estate` slot with at most 2-3 relevant banners.
+
+### 2026-06-04 - `/air-quality/` traffic-improvement pass
+
+- User reported monetization metrics are still `0` and asked to improve `/air-quality/` traffic.
+- Updated WordPress page ID `654` title from `미세먼지 실시간` to `미세먼지 실시간 조회`.
+- Rewrote page content to move `[nalkkul_airquality]` near the top, expand search-focused guidance around `오늘 미세먼지`, PM10/PM2.5 differences, bad-air checklist, official data sources, limitations, examples, related links, and FAQ.
+- Updated Yoast metadata:
+  - SEO title: `오늘 미세먼지 실시간 조회 - 지역별 PM10·PM2.5 대기질 확인`
+  - Meta description: `오늘 미세먼지와 초미세먼지(PM10·PM2.5)를 에어코리아 공개 데이터로 확인하세요. 지역별 대기질, 등급 기준, 나쁨일 때 행동요령을 함께 안내합니다.`
+  - Focus keyword: `오늘 미세먼지 실시간 조회`
+- Visible text length increased from about 2,025 to 3,229 Korean characters after stripping shortcode output.
+- Ran `wp post update`, `wp post meta update`, `wp cache flush`, and WP Super Cache clear.
+- Cache-busted live check confirmed updated title/description, `index, follow`, self canonical, shortcode rendering, official source links, Kakao AdFit, and Coupang widgets remain present on `/air-quality/`.
+
+Next recommended step: submit/live-inspect `/air-quality/` in Search Console once after this content update, then monitor impressions and queries before adding any more ads.
+
+### 2026-06-04 - Search Console repeated indexing requests reassessment
+
+- User said they have requested indexing repeatedly for many pages for about three months, likely more than 10 times, and pages still are not indexing.
+- Reassessment: stop treating repeated Search Console indexing requests as a useful lever. If requests have failed this many times, the issue is not request count.
+- Live diagnostic checks for core URLs (`/`, `/sitemap-page/`, `/air-quality/`, `/biz-check/`, `/company-info/`, `/pharmacy/`, `/hospital/`, `/real-estate/`, `/rent-price/`) show HTTP 200, `index, follow`, self canonicals, and normal titles.
+- Live sitemap checks show `sitemap_index.xml` has page and post sitemaps; `page-sitemap.xml` contains 16 URLs including `/air-quality/`; `post-sitemap.xml` contains 12 URLs.
+- Conclusion: current evidence points to indexing priority/site quality/discovery/trust rather than a technical block. Do not recommend more unchanged URL inspection requests as the main fix.
+
+Next recommended step: focus on improving internal links, crawl paths, query-focused page depth, and a small number of supporting posts/case studies that link into core tools. Use Search Console for observation, not repeated button pressing.
+
+### 2026-06-04 - `/air-quality/` supporting post added
+
+- Created WordPress post ID `1186`: `https://nalkkul.com/today-air-quality-pm10-pm25-check/`.
+- Post title: `오늘 미세먼지 확인 방법 — 서울·인천·경기 PM10·PM2.5 실시간 조회 예시`.
+- Used live tool data fetched through the existing air-quality code for 서울, 인천, 경기 at `2026-06-04 16:00`.
+- Added practical explanation for checking PM10/PM2.5, bad-air behavior guidance, official AirKorea source links, and internal links to `/air-quality/`, `/hospital/`, and `/pharmacy/`.
+- Updated `/air-quality/` page ID `654` again to link back to the new supporting post from its related-links section.
+- Updated Yoast metadata for the new post with focus keyword `오늘 미세먼지 확인 방법`.
+- Ran WordPress cache flush and WP Super Cache clear.
+- Cache-busted live checks confirmed the new post is `index, follow`, has a self canonical, links to `/air-quality/`, and appears in `post-sitemap.xml`; `/air-quality/` also links back to the new post and remains `index, follow` with self canonical.
+- CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
+
+Next recommended step: add one or two more high-intent support pieces only if they answer real searches, such as 지역별 미세먼지 조회 예시 or 미세먼지 나쁨일 때 환기/마스크 기준, then link them into `/air-quality/` and the tool hub.
+
+### 2026-06-04 - `/air-quality/` behavior-guide cluster added
+
+- Created WordPress post ID `1188`: `https://nalkkul.com/bad-air-quality-ventilation-mask-guide/`.
+- Post title: `미세먼지 나쁨일 때 환기·마스크 기준 — PM10·PM2.5 행동요령 정리`.
+- Used official AirKorea pages for the behavior guidance basis:
+  - `https://m.airkorea.or.kr/info/behaviorInfo1`
+  - `https://m.airkorea.or.kr/info/behavior`
+  - `https://www.airkorea.or.kr/web/airMatter?pMENU_NO=130`
+- Content explains PM10/PM2.5 grade thresholds, ventilation decisions, KF mask considerations, outdoor activity decisions, home checklist, FAQ, and links to `/air-quality/`, `/today-air-quality-pm10-pm25-check/`, `/hospital/`, and `/pharmacy/`.
+- Added related-link blocks to existing posts `1069` and `737` so the old air-quality case-study/API articles now link into the `/air-quality/` cluster.
+- Updated `/air-quality/` page ID `654` to link to the new behavior-guide post.
+- Updated tool hub page ID `559` with a short `미세먼지 읽을거리` section linking to the new guide, the previous support post, and the older Seoul/Incheon case-study post.
+- Added Yoast titles, meta descriptions, and focus keywords for post IDs `1188`, `1069`, and `737`; deleted noindex meta from `1188` if present.
+- Ran `wp cache flush`; `wp super-cache flush` is unavailable in this WP-CLI environment, so called `wp_cache_clear_cache()` through `wp eval` instead.
+- Cache-busted live checks confirmed the new post is `index, follow`, has a self canonical, links to official AirKorea and `/air-quality/`, and appears in `post-sitemap.xml`; `/air-quality/` and `/sitemap-page/` both link to the new post.
+- CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
+
+Next recommended step: in Search Console, live-inspect the two new/changed air-quality support URLs once. After that, stop pressing indexing repeatedly and move to the next cluster, likely `/pharmacy/` + `/hospital/` or `/real-estate/` + `/rent-price/`.
+
+### 2026-06-04 - Google Search Console MCP setup
+
+- User created a Google Cloud service account JSON key for Search Console API access.
+- The key had been placed under `wp-admin/.config/gsc/` inside the web root; moved it outside the site to `/home/wpadmin/.config/gsc/` and set directory/file permissions to `700`/`600`.
+- Added `.gitignore` rules to prevent future `wp-admin/.config/` and service-account JSON files from being committed.
+- Installed and built `https://github.com/sarahpark/google-search-console-mcp` under `/home/wpadmin/.local/mcp/google-search-console-mcp`.
+- Added a `gsc` MCP server entry to `.mcp.json` pointing to the built MCP server and the external service-account key path.
+- Validation performed:
+  - `.mcp.json` parses with `jq`.
+  - service-account key file exists outside the repo with `600` permissions.
+  - old webroot key path is absent.
+  - MCP server starts without credential-path errors.
+  - `scripts/pre-commit-secrets-check.sh` completed without findings.
+- Direct Search Console API `sites.list` call returned `sites_count=0`, so the service account is not yet visible on any Search Console property.
+- Important limitation: this MCP is read-only. It can inspect URL/indexing data, search analytics, and sitemaps, but it cannot press Search Console's manual `Request indexing` button.
+
+Next recommended step: add the service account email from the JSON key as a user in Search Console for the `nalkkul.com` property, then restart the Codex/IDE session so the new `gsc` MCP server is loaded.
+
+### 2026-06-04 - Google Search Console MCP OAuth connected
+
+- User reported Search Console would not accept the service-account email (`email not found`), so switched from service-account MCP to OAuth MCP.
+- User completed `npx -y gsc-mcp-server --setup`; OAuth token file exists at `/home/wpadmin/.gsc-mcp-server/token.json` with `600` permissions.
+- Updated `.mcp.json` so `gsc` now runs `npx -y gsc-mcp-server` instead of the service-account MCP.
+- Validation performed:
+  - `.mcp.json` parses with `jq`.
+  - `gsc-mcp-server` exposes tools: `gsc_list_sites`, `gsc_search_analytics`, `gsc_inspect_url`, `gsc_list_sitemaps`, `gsc_get_sitemap`, `gsc_submit_sitemap`, `gsc_delete_sitemap`.
+  - `gsc_list_sites` sees `sc-domain:nalkkul.com`, `sc-domain:thisgun.net`, and `https://nalkkul.com/`, each with `siteOwner` permission.
+- GSC URL Inspection API results for the two new air-quality supporting posts:
+  - `https://nalkkul.com/today-air-quality-pm10-pm25-check/`: `Crawled - currently not indexed`, robots allowed, indexing allowed, fetch successful, user canonical and Google canonical both self, crawled as mobile, last crawl `2026-06-04T08:24:56Z` (`2026-06-04 17:24:56 KST`).
+  - `https://nalkkul.com/bad-air-quality-ventilation-mask-guide/`: `Crawled - currently not indexed`, robots allowed, indexing allowed, fetch successful, user canonical and Google canonical both self, crawled as mobile, last crawl `2026-06-04T08:26:57Z` (`2026-06-04 17:26:57 KST`).
+- GSC sitemap list shows `https://nalkkul.com/sitemap_index.xml` submitted on `2026-05-26T06:42:27Z`, with no warnings/errors in the API response.
+- Interpretation: Google has already crawled the two new posts after creation and sees them as technically indexable. The blocker is indexing priority/quality, not crawling, robots, fetch, or canonical.
+- Important limitation remains: OAuth MCP can inspect and submit sitemaps, but it still cannot press Search Console's manual `Request indexing` button for normal pages.
+
+Next recommended step: do not repeatedly request indexing for these two URLs. Let the fresh crawl settle, then use GSC performance/index data to choose the next cluster, probably `/pharmacy/` + `/hospital/` or `/real-estate/` + `/rent-price/`.
+
+### 2026-06-04 - `/pharmacy/` + `/hospital/` health cluster added
+
+- Used Google Search Console MCP to compare recent 28-day data (`2026-05-07` to `2026-06-03`):
+  - Top pages showed only the homepage with 6 clicks and 6 impressions.
+  - Page/query reports for `/pharmacy/`, `/hospital/`, `/real-estate/`, and `/rent-price/` had no rows.
+  - GSC inspection showed `/pharmacy/` and `/hospital/` are `Crawled - currently not indexed`, robots allowed, indexing allowed, fetch successful, self canonicals, crawled as mobile on `2026-05-26`.
+  - `/real-estate/` is also `Crawled - currently not indexed`; `/rent-price/` is `URL is unknown to Google`.
+- Decision: improve `/pharmacy/` + `/hospital/` first because both are already known/crawled by Google and fit the public-data utility identity.
+- Created WordPress post ID `1193`: `https://nalkkul.com/weekend-holiday-hospital-pharmacy-guide/`.
+- Post title: `주말·공휴일 문 여는 병원·약국 찾는 방법 — 방문 전 확인 체크리스트`.
+- Content focuses on finding hospital/pharmacy candidates and confirming opening status; it avoids medical diagnosis/treatment advice and directs emergency situations to 119/official emergency resources.
+- Official resources linked in the post:
+  - `https://www.e-gen.or.kr/egen/holiday_medical.do`
+  - `https://www.e-gen.or.kr/`
+  - `https://www.hira.or.kr/ra/hosp/getHealthMap.do`
+- Updated `/pharmacy/` page ID `660`, `/hospital/` page ID `675`, tool hub page ID `559`, and existing API-build post ID `738` with related links into the new health cluster.
+- Updated Yoast titles, meta descriptions, and focus keywords for post ID `1193`, page IDs `660` and `675`, and post ID `738`.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Cache-busted live checks confirmed:
+  - New post is `index, follow`, has self canonical, links to `/hospital/`, `/pharmacy/`, E-Gen, and HIRA.
+  - `/pharmacy/`, `/hospital/`, and `/sitemap-page/` link to the new post and remain `index, follow` with self canonicals.
+  - `post-sitemap.xml` contains `weekend-holiday-hospital-pharmacy-guide`.
+- Submitted `https://nalkkul.com/sitemap_index.xml` through GSC MCP. It succeeded; GSC shows last submitted `2026-06-04T10:00:33Z` and pending, with zero warnings/errors in the API response.
+- GSC URL inspection after creation:
+  - New post `1193` is currently `URL is unknown to Google`, which is expected immediately after publishing.
+  - `/pharmacy/` and `/hospital/` still show their pre-update `2026-05-26` crawl data, so Google has not yet evaluated the new internal links.
+- CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
+
+Next recommended step: let the sitemap submission and new links settle. Do not repeatedly request indexing for the new health guide. Next active build target should be `/real-estate/` + `/rent-price/`, especially because `/rent-price/` is still unknown to Google.
+
+### 2026-06-04 - `/real-estate/` + `/rent-price/` cluster added
+
+- Followed the previous recommendation to improve `/real-estate/` + `/rent-price/`, especially because GSC showed `/rent-price/` as `URL is unknown to Google`.
+- Created WordPress post ID `1199`: `https://nalkkul.com/jeonse-monthly-rent-real-price-guide/`.
+- Post title: `전월세 실거래가 확인 방법 — 전세 보증금·월세 비교 체크리스트`.
+- Official resources linked in the post:
+  - `https://rt.molit.go.kr/`
+  - `https://www.reb.or.kr/r-one/main.do`
+- Content explains comparing same complex/same area, checking deposit and monthly rent, roughly calculating jeonse ratio, using 매매 실거래가 alongside 전월세 실거래가, and contract-before-signing checks such as registry, senior rights, and deposit insurance availability.
+- Updated `/rent-price/` page ID `774`, `/real-estate/` page ID `659`, `/real-estate-dashboard/` page ID `841`, and tool hub page ID `559` with related links into the new real-estate cluster.
+- Updated Yoast titles, meta descriptions, and focus keywords for post ID `1199` and page IDs `774`, `659`, and `841`.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Cache-busted live checks confirmed:
+  - New post is `index, follow`, has self canonical, links to `/rent-price/`, `/real-estate/`, `/real-estate-dashboard/`, MOLIT 실거래가 공개시스템, and REB R-ONE.
+  - `/rent-price/`, `/real-estate/`, `/real-estate-dashboard/`, and `/sitemap-page/` link to the new post and remain `index, follow` with self canonicals.
+  - `post-sitemap.xml` contains `jeonse-monthly-rent-real-price-guide`.
+- GSC URL inspection after creation:
+  - New post `1199` is currently `URL is unknown to Google`, expected immediately after publishing.
+  - `/rent-price/` is still `URL is unknown to Google`.
+  - `/real-estate/` remains `Crawled - currently not indexed` with previous crawl time `2026-05-26T09:53:24Z`; Google has not yet evaluated the new internal links.
+- Submitted `https://nalkkul.com/sitemap_index.xml` through GSC MCP. It succeeded; GSC shows last submitted `2026-06-04T10:16:51Z`, pending, and zero warnings/errors in the API response.
+- CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
+
+Next recommended step: wait for GSC to process the pending sitemap and discover `/rent-price/` plus the new guide. Do not repeatedly request indexing. Next active improvement should focus on homepage/tool-hub crawl paths or supporting one more high-intent real-estate guide only if it links directly to `/rent-price/`.

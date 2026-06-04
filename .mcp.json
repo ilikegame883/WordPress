@@ -8,12 +8,17 @@
       "command": "npx",
       "args": ["-y", "@upstash/context7-mcp@latest"]
     },
-    "firecrawl": {
+    "sequential-thinking": {
       "command": "npx",
-      "args": ["-y", "firecrawl-mcp"],
-      "env": {
-        "FIRECRAWL_API_KEY": "YOUR_API_KEY_HERE"
-      }
+      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"]
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp", "--headless", "--isolated"]
+    },
+    "gsc": {
+      "command": "npx",
+      "args": ["-y", "gsc-mcp-server"]
     }
   }
 }
