@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-04 19:18:06 KST
+Last updated: 2026-06-04 19:25:34 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -45,7 +45,8 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
 - In Search Console, live-inspect newly changed/new URLs once after content changes, then observe crawl/index/query data instead of repeating requests.
-- `/real-estate/` + `/rent-price/` now has a supporting 전월세 실거래가 guide and internal links from both tool pages, the real-estate dashboard, and the tool hub.
+- Search Console MCP/config context changes were committed in `a3c802e35a` (`Configure Search Console MCP context`).
+- Homepage and tool hub now link directly to the new air-quality, health, and real-estate support guides. Tool hub raw CSS text was cleaned up.
 - Google Search Console MCP is now configured via OAuth and can see the `nalkkul.com` properties. The current chat session may still need restart before the `gsc` MCP appears as a native tool, but direct MCP calls already work.
 - Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
@@ -478,3 +479,23 @@ Next recommended step: let the sitemap submission and new links settle. Do not r
 - CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
 
 Next recommended step: wait for GSC to process the pending sitemap and discover `/rent-price/` plus the new guide. Do not repeatedly request indexing. Next active improvement should focus on homepage/tool-hub crawl paths or supporting one more high-intent real-estate guide only if it links directly to `/rent-price/`.
+
+### 2026-06-04 - Commit and homepage discovery path cleanup
+
+- User asked to commit and continue.
+- Committed `.gitignore`, `.mcp.json`, and accumulated `docs/ai-context.md` Search Console/context work as `a3c802e35a` with message `Configure Search Console MCP context`.
+- Left unrelated dirty worktree files untouched.
+- Updated homepage page ID `506` with a `최근 보강한 생활 가이드` section linking directly to:
+  - `/jeonse-monthly-rent-real-price-guide/`
+  - `/weekend-holiday-hospital-pharmacy-guide/`
+  - `/today-air-quality-pm10-pm25-check/`
+  - `/bad-air-quality-ventilation-mask-guide/`
+- Updated homepage meta description to mention 부동산 실거래가, 전월세, 미세먼지, 병원·약국, and 사업자 상태.
+- Cleaned tool hub page ID `559` by removing raw `.nalkkul-scenario-table` CSS text that had become visible after WordPress stripped the old `<style>` tag.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Cache-busted live checks confirmed:
+  - Homepage is `index, follow`, has self canonical, updated meta description, and links to all four featured support guides.
+  - Tool hub is `index, follow`, has self canonical, links to the air-quality, health, and real-estate guide sections, and no longer exposes the raw CSS text.
+- CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
+
+Next recommended step: wait 24-48 hours, then use GSC MCP to check whether `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and the other new support posts have moved from `URL is unknown to Google` to discovered/crawled states.
