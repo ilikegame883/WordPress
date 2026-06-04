@@ -514,3 +514,14 @@ Next recommended step: wait 24-48 hours, then use GSC MCP to check whether `/ren
 - Re-submitted `https://nalkkul.com/sitemap_index.xml` after the homepage/tool-hub changes; GSC shows last submitted `2026-06-04T13:26:52Z`, pending, zero warnings, and zero errors.
 
 Next recommended step: use the Search Console UI to live-test and request indexing once for the homepage first, because Google has not crawled the new homepage links yet. Then wait for GSC to process the pending sitemap before requesting the new guide URLs again.
+
+### 2026-06-04 - Search Console sitemap cleanup
+
+- User asked to commit and continue.
+- No new local code/content changes were available to commit; unrelated dirty worktree files were left untouched.
+- Cleaned Search Console sitemap submissions through the GSC MCP:
+  - Deleted the stale redirected submission `https://nalkkul.com/sitemap.xml`.
+  - Re-submitted the direct Yoast sitemap index `https://nalkkul.com/sitemap_index.xml`.
+- GSC now lists only `https://nalkkul.com/sitemap_index.xml`; last submitted `2026-06-04T14:12:46Z`, pending, zero warnings, zero errors.
+
+Next recommended step: in the Search Console UI, inspect the homepage and request indexing once so Google sees the new homepage links to the recently added support guides. After that, wait for the direct sitemap submission to process before checking the new guide URLs again.
