@@ -525,3 +525,16 @@ Next recommended step: use the Search Console UI to live-test and request indexi
 - GSC now lists only `https://nalkkul.com/sitemap_index.xml`; last submitted `2026-06-04T14:12:46Z`, pending, zero warnings, zero errors.
 
 Next recommended step: in the Search Console UI, inspect the homepage and request indexing once so Google sees the new homepage links to the recently added support guides. After that, wait for the direct sitemap submission to process before checking the new guide URLs again.
+
+### 2026-06-04 - GSC post-cleanup status check
+
+- User asked to commit and continue again.
+- No new local code/content changes were available to commit; unrelated dirty worktree files were left untouched.
+- Confirmed the old webroot service-account key path `wp-admin/.config/gsc/angular-port-498408-q5-62ef6e05a72f.json` is absent, even though the IDE still shows the old tab.
+- GSC sitemap list now contains only `https://nalkkul.com/sitemap_index.xml`; last submitted `2026-06-04T14:12:46Z`, last downloaded `2026-06-04T14:12:47Z`, zero warnings, zero errors.
+- GSC URL Inspection results after sitemap cleanup:
+  - Homepage remains `Submitted and indexed`, but last crawl is still `2026-06-01T15:45:02Z`, so Google has not yet seen the newest homepage guide links.
+  - Tool hub `/sitemap-page/` remains `Crawled - currently not indexed`, last crawl `2026-05-26T06:46:19Z`.
+  - `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` remain `URL is unknown to Google`.
+
+Next recommended step: the user needs to use the Search Console UI for manual indexing requests, because the API/MCP cannot press that button. Request indexing once for `https://nalkkul.com/` first, then once for `https://nalkkul.com/sitemap-page/` if quota allows.
