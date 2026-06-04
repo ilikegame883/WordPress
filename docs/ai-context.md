@@ -499,3 +499,18 @@ Next recommended step: wait for GSC to process the pending sitemap and discover 
 - CLI note: loading WordPress from CLI still triggers an existing non-fatal warning in `wp-content/mu-plugins/custom-auth.php` about missing `REQUEST_METHOD`.
 
 Next recommended step: wait 24-48 hours, then use GSC MCP to check whether `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and the other new support posts have moved from `URL is unknown to Google` to discovered/crawled states.
+
+### 2026-06-04 - Strategy doc commit and GSC follow-up
+
+- User asked to commit and continue.
+- Committed `ADSENSE_STRATEGY.md` as `ece638594e` with message `Document AdSense approval strategy`.
+- Left unrelated dirty worktree files untouched.
+- Live checks confirmed homepage, tool hub, `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, `/weekend-holiday-hospital-pharmacy-guide/`, and the two air-quality support posts return HTTP 200 and self canonicals; live Yoast sitemap index contains only `post-sitemap.xml` and `page-sitemap.xml`, with 16 URLs each.
+- GSC URL Inspection results:
+  - Homepage is `Submitted and indexed`, last crawled `2026-06-01T15:45:02Z`.
+  - `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` are still `URL is unknown to Google`.
+  - The two air-quality support posts remain `Crawled - currently not indexed`, with robots allowed, indexing allowed, successful fetch, and self canonicals.
+- GSC performance for `2026-05-07` to `2026-06-03` still shows only the homepage with 6 clicks and 6 impressions.
+- Re-submitted `https://nalkkul.com/sitemap_index.xml` after the homepage/tool-hub changes; GSC shows last submitted `2026-06-04T13:26:52Z`, pending, zero warnings, and zero errors.
+
+Next recommended step: use the Search Console UI to live-test and request indexing once for the homepage first, because Google has not crawled the new homepage links yet. Then wait for GSC to process the pending sitemap before requesting the new guide URLs again.
