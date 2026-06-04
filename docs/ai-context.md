@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-02 18:30:45 KST
+Last updated: 2026-06-04 15:44:00 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -317,3 +317,14 @@ Next recommended step: stop adding more Coupang widgets to `/air-quality/` until
 - Cache-busted public checks confirmed all three Coupang banners (`cnc3wE`, `cnc3Bs`, `cnc3D0`) plus disclosure appear only on `/air-quality/`; `/`, `/pharmacy/`, `/contact/`, and `/salary-calculator/` remain free of Coupang widgets.
 
 Next recommended step: do not add more ads to `/air-quality/` for now. The page now has Kakao AdFit plus three Coupang banners, so observe impressions/clicks before increasing monetization density.
+
+### 2026-06-04 - Coupang slot manager refactor
+
+- User reported Kakao/Coupang monetization metrics are still `0` and asked to proceed with the slot manager.
+- Refactored `wp-content/mu-plugins/coupang-partners-placement.php` from an `/air-quality/`-specific widget into a slot manager.
+- Current slots: `air_quality` with the three existing Coupang banners, and `real_estate` covering page IDs `659`, `774`, and `841` with no banners yet.
+- The renderer now selects the current slot by page ID, caps banners to 3, validates `coupa.ng` hosts, and only outputs on safe indexable singular pages.
+- Ran `php -l wp-content/mu-plugins/coupang-partners-placement.php`, checked slot configuration with `wp eval`, flushed WordPress/WP Super Cache, and cache-busted live checks.
+- Live checks confirmed `/air-quality/` still shows all three Coupang banners with disclosure; `/real-estate/`, `/rent-price/`, `/real-estate-dashboard/`, `/contact/`, and `/salary-calculator/` show no Coupang widget because the real-estate slot has no banners and excluded pages remain blocked.
+
+Next recommended step: do not add more ads until there is traffic. If adding real-estate monetization later, fill only the `real_estate` slot with at most 2-3 relevant banners.
