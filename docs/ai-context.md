@@ -558,3 +558,15 @@ Next recommended step: the user needs to use the Search Console UI for manual in
   - The two air-quality support posts remain `Crawled - currently not indexed`, technically clean with self canonicals.
 
 Next recommended step: no further technical SEO change is indicated right now. The user should request indexing once in the Search Console UI for the homepage and then the tool hub, because Google still has not crawled the new homepage/tool-hub link paths.
+
+### 2026-06-05 - Quick GSC recheck unchanged
+
+- User asked again to commit and continue.
+- No new local code/content changes were available to commit; unrelated dirty worktree files were left untouched.
+- Current local time during the quick recheck: `2026-06-05 05:51 KST`.
+- GSC URL Inspection remained unchanged:
+  - Homepage is still `Submitted and indexed`, last crawl `2026-06-01T15:45:02Z`.
+  - Tool hub `/sitemap-page/` is still `Crawled - currently not indexed`, last crawl `2026-05-26T06:46:19Z`.
+  - `/rent-price/` and `/jeonse-monthly-rent-real-price-guide/` are still `URL is unknown to Google`.
+
+Next recommended step: stop rechecking every few minutes. The next useful action is still a manual Search Console UI indexing request for the homepage, then the tool hub if quota allows.
