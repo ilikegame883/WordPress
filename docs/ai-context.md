@@ -570,3 +570,11 @@ Next recommended step: no further technical SEO change is indicated right now. T
   - `/rent-price/` and `/jeonse-monthly-rent-real-price-guide/` are still `URL is unknown to Google`.
 
 Next recommended step: stop rechecking every few minutes. The next useful action is still a manual Search Console UI indexing request for the homepage, then the tool hub if quota allows.
+
+### 2026-06-05 - Manual indexing request reported
+
+- User reported they just used the Search Console UI to request indexing.
+- Based on the previous instruction flow, this is assumed to include the homepage `https://nalkkul.com/`; whether `/sitemap-page/` was also requested was not confirmed.
+- Current local time when recorded: `2026-06-05 09:09 KST`.
+
+Next recommended step: wait at least 12-24 hours before rechecking URL Inspection. Rechecking immediately is unlikely to show a meaningful crawl/indexing change.
