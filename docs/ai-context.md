@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 05:23 KST
+Last updated: 2026-06-09 05:38 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -819,3 +819,21 @@ Next recommended step: do not commit or edit `wp-content/mu-plugins/stock-analys
 - No Search Console indexing request was made.
 
 Next recommended step: wait for Google to crawl the 2026-06-08 19:31 KST real-estate cluster versions. Do not make another real-estate SEO/content change until GSC shows a fresh crawl or query evidence. If doing cleanup meanwhile, review whether auto stock summary posts are noindexed in practice after the next cron-generated post.
+
+### 2026-06-09 - Auto stock summary noindex audit
+
+- User asked to commit and proceed.
+- Git worktree was already clean, so there was no code/content change to commit at the start of this pass.
+- Audited the automated stock screening summary posts:
+  - 11 published posts with titles matching `한국 주식 스크리닝 분석`.
+  - All 11 have Yoast `_yoast_wpseo_meta-robots-noindex = 1`.
+  - Latest auto summary post ID `1215` also renders live with `<meta name='robots' content='noindex, follow' />`.
+  - Live `post-sitemap.xml` contains 15 URLs and does not include the automated stock screening summary posts.
+- Current stock automation state:
+  - `nalkkul_sa_last_post_id = 1215`.
+  - `nalkkul_sa_last_post_date = 20260605`.
+  - `nalkkul_sa_auto_post_enabled = 1`.
+  - `nalkkul_sa_cron_screening` is scheduled daily; `nalkkul_sa_cron_cleanup` is scheduled weekly.
+- No DB or code changes were made in this audit.
+
+Next recommended step: after the next daily stock cron creates a new summary post, verify that the new post also has Yoast noindex and stays out of `post-sitemap.xml`. For real-estate SEO, continue waiting for GSC to crawl the 2026-06-08 19:31 KST versions before changing those pages again.
