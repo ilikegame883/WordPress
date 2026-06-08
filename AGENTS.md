@@ -100,7 +100,9 @@ Thin shortcode-only pages should be noindexed until expanded.
   - sitemap membership
   - WordPress modified time compared with the Search Console last crawl time
 - If the live URL returns 200, allows indexing, has a self canonical, and is in the sitemap, treat the issue as indexing priority/quality/recrawl timing first, not as a technical block.
-- Do not repeatedly request indexing for the same unchanged URL. Request indexing once after a clean live test, then improve homepage/tool-hub/internal links and page depth while waiting for recrawl.
+- Do not present Search Console live inspection or "Request indexing" as the automatic next step after every site edit. It is only a recrawl hint, not a strategy or guarantee.
+- Do not repeatedly request indexing for the same unchanged URL. Request indexing at most once after a materially changed URL passes a clean live test, then shift effort to homepage/tool-hub/internal links, page depth, and query intent instead of pressing the button again.
+- If a URL has already been requested many times over weeks or months and remains unindexed, stop recommending another request unless a specific Search Console diagnostic changed. Use Search Console to collect evidence, not as the main lever.
 - For AdSense readiness, prioritize indexing requests for the homepage, tool hub, trust pages, and core public-data tools before optional calculators or posts.
 
 ## Current Strategic Direction

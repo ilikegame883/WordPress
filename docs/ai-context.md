@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 16:32 KST
+Last updated: 2026-06-08 16:45 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -40,11 +40,12 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Next Recommended Steps
 
-- Stop treating repeated Search Console indexing requests as the main lever; unchanged URLs have already been requested many times.
-- Use Search Console live inspection only after real page changes, then monitor crawl/index/query data rather than repeatedly pressing request indexing.
+- Stop treating Search Console indexing requests as the main lever; unchanged URLs have already been requested many times and have not produced results.
+- Do not recommend live inspection/request indexing as the automatic next step after every site edit. Use Search Console mainly to collect diagnostics, crawl dates, discovered queries, and page-status evidence.
+- Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
-- In Search Console, live-inspect newly changed/new URLs once after content changes, then observe crawl/index/query data instead of repeating requests.
+- In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
 - Search Console MCP/config context changes were committed in `a3c802e35a` (`Configure Search Console MCP context`).
 - Homepage and tool hub now link directly to the new air-quality, health, and real-estate support guides. Tool hub raw CSS text was cleaned up.
 - Google Search Console MCP is now configured via OAuth and can see the `nalkkul.com` properties. The current chat session may still need restart before the `gsc` MCP appears as a native tool, but direct MCP calls already work.
@@ -709,4 +710,14 @@ Next recommended step: wait for Google to recrawl the post sitemap. Do not reque
 - A direct-link grep on live `/sitemap-page/` found no direct hrefs to the previously hidden weak tool URLs such as `/gas-price/`, `/ev-charger/`, `/highway/`, `/land-price/`, `/parking/`, `/travel-safety/`, `/stock-price/`, calculator placeholders, or category archives.
 - Remaining unrelated dirty worktree items still exist: deleted Google Site Kit Korean language-pack files and modified protected `wp-content/mu-plugins/stock-analysis.php`; they were not touched for this task.
 
-Next recommended step: because `/sitemap-page/` actually changed, one Search Console live inspection/index request for that URL is reasonable. After that, stop resubmitting unchanged URLs and monitor recrawl/indexing while deciding separately what to do with the Site Kit language-file deletions and protected stock-analysis plugin change.
+Next recommended step: do not make another indexing request the default follow-up. Instead, collect current Search Console status for the narrowed core URLs, compare last crawl times with actual WordPress modified times, and use that evidence to choose the next content/internal-link improvement. Decide separately what to do with the Site Kit language-file deletions and protected stock-analysis plugin change.
+
+### 2026-06-08 - Search Console request strategy corrected
+
+- User correctly pointed out that repeatedly doing live inspections and indexing requests after edits has not produced visible results.
+- Decision: stop using "request indexing" as the routine next step after each modification.
+- Updated `AGENTS.md` to state that live inspection/request indexing is only a recrawl hint, not a strategy or guarantee.
+- Updated this context so future sessions use Search Console for evidence gathering first: current URL status, last crawl time, canonical, sitemap membership, discovered queries, and whether Google has reprocessed the materially changed version.
+- Official Google documentation also says requesting a crawl/indexing does not guarantee inclusion in Search results, so future recommendations should not imply that pressing the button will solve indexing.
+
+Next recommended step: build a current status table for the core URLs from Search Console or manual diagnostics, then improve the page or internal-link structure only where the evidence points.
