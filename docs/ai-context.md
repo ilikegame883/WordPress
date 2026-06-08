@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 13:20 KST
+Last updated: 2026-06-08 16:25 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -677,3 +677,23 @@ Next recommended step: wait for recrawl on `/rent-price/`, `/air-quality/`, `/ph
   - Modified `wp-content/mu-plugins/stock-analysis.php`; this is protected and requires explicit user approval before commit or structural review.
 
 Next recommended step: leave `stock-analysis.php` alone unless the user explicitly approves it. Decide separately whether to restore/reinstall or commit the deleted Google Site Kit Korean language files; they are admin/plugin translation assets, not public content improvements.
+
+### 2026-06-08 - Post sitemap review surface narrowed
+
+- User asked to proceed with the next post-sitemap cleanup step.
+- Checked live `post-sitemap.xml`: it contained 16 URLs.
+- Confirmed automated daily stock screening posts such as `1171`-`1176`, `1182`, `1184`, `1198`, and `1206` already have Yoast noindex meta and are not in the live post sitemap.
+- Audited the 16 live sitemap posts by WordPress ID, title, text length, live robots meta, and canonical.
+- Decision:
+  - Kept the long tool-building/development notes (`716`-`720`, `737`-`739`) because they explain how nalkkul.com tools were actually built and fit the allowed public-data utility strategy.
+  - Kept the core support guides for air quality, hospital/pharmacy, and rent-price discovery (`1186`, `1188`, `1193`, `1199`) plus the relevant older air-quality case study (`1069`).
+  - Noindexed post `1068` (`4월 14일 KOSPI 2.74% 급등 — 삼성전자·SK하이닉스 기술적 분석과 향후 전망`) because it is a short dated market-commentary post and weaker for the evergreen AdSense review surface than the tool pages and tool-building notes.
+- Created DB backup before the DB change: `wp-content/ai-backups/nalkkul-before-post-sitemap-noindex-20260608-161849.sql`.
+- Updated post `1068` Yoast meta `_yoast_wpseo_meta-robots-noindex` to `1`.
+- Ran `wp yoast index --reindex --skip-confirmation`, `wp cache flush`, and `wp_cache_clear_cache()`.
+- Verification:
+  - Live `post-sitemap.xml` now contains 15 URLs.
+  - Post `1068` is absent from `post-sitemap.xml`.
+  - Live HTML for post `1068` returns HTTP 200 with `<meta name='robots' content='noindex, follow' />`.
+
+Next recommended step: wait for Google to recrawl the post sitemap. Do not request indexing for noindexed post `1068`; focus future Search Console checks on the homepage, tool hub, core tool pages, and newly strengthened support guides.
