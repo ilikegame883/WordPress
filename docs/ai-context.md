@@ -608,3 +608,19 @@ Next recommended step: request indexing once for a small set of core URLs that h
 - Improvement diagnosis: no obvious robots/canonical/sitemap metadata block was found. The remaining issue is likely discovery/indexing priority and perceived page value.
 
 Next recommended step: stop repeating broad indexing requests. Strengthen `/rent-price/` discovery and value first by adding stronger contextual internal links from `/real-estate/` and `/real-estate-dashboard/`, then add richer real examples to `/rent-price/`, `/air-quality/`, `/pharmacy/`, and `/hospital/`.
+
+### 2026-06-08 - `/rent-price/` discovery and examples strengthened
+
+- User asked to proceed with the next improvement.
+- Updated WordPress page ID `774` (`/rent-price/`) with a new `계약 전 이렇게 비교해 보세요` section.
+  - Added practical examples for checking high jeonse deposit vs sale price, comparing monthly rent conditions, and preparing for renewal negotiation.
+  - Added a contextual link from the example section to `/real-estate/`.
+- Updated WordPress page ID `659` (`/real-estate/`) with a stronger upper-page contextual section linking to `/rent-price/`.
+- Updated WordPress page ID `841` (`/real-estate-dashboard/`) with a stronger upper-page contextual section linking to `/rent-price/`.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Live checks confirmed:
+  - `/rent-price/`, `/real-estate/`, and `/real-estate-dashboard/` expose the new sections.
+  - All three pages still have self canonicals.
+  - All three pages remain in `page-sitemap.xml`.
+
+Next recommended step: wait for Google to recrawl the strengthened real-estate pages, then recheck whether `/rent-price/` moves out of `URL is unknown to Google`. Do not repeat indexing requests immediately.
