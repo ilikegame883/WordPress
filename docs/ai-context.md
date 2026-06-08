@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 16:25 KST
+Last updated: 2026-06-08 16:32 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -697,3 +697,16 @@ Next recommended step: leave `stock-analysis.php` alone unless the user explicit
   - Live HTML for post `1068` returns HTTP 200 with `<meta name='robots' content='noindex, follow' />`.
 
 Next recommended step: wait for Google to recrawl the post sitemap. Do not request indexing for noindexed post `1068`; focus future Search Console checks on the homepage, tool hub, core tool pages, and newly strengthened support guides.
+
+### 2026-06-08 - Tool hub internal links tightened
+
+- User asked to proceed with the next site-improvement step.
+- Audited `/sitemap-page/`, `page-sitemap.xml`, and `post-sitemap.xml`.
+- `page-sitemap.xml` still contains the narrowed 16 core pages; live `/sitemap-page/` is currently WordPress page content, not the `[nalkkul_sitemap]` shortcode output.
+- Updated WordPress page ID `559` (`도구 모음`) to add a `도구 제작 기록` section linking to the API primer and three public-data tool-building posts.
+- Updated `wp-content/mu-plugins/sitemap-page.php` as a safe shortcode fallback so it no longer exposes noindexed/thin optional tools, query-string page IDs, broad calculator placeholders, or category archive links.
+- Verification: `php -l wp-content/mu-plugins/sitemap-page.php`, `wp cache flush`, `wp_cache_clear_cache()`, live `curl -I` returned HTTP 200, and cache-busted live HTML showed the new `도구 제작 기록` section.
+- A direct-link grep on live `/sitemap-page/` found no direct hrefs to the previously hidden weak tool URLs such as `/gas-price/`, `/ev-charger/`, `/highway/`, `/land-price/`, `/parking/`, `/travel-safety/`, `/stock-price/`, calculator placeholders, or category archives.
+- Remaining unrelated dirty worktree items still exist: deleted Google Site Kit Korean language-pack files and modified protected `wp-content/mu-plugins/stock-analysis.php`; they were not touched for this task.
+
+Next recommended step: because `/sitemap-page/` actually changed, one Search Console live inspection/index request for that URL is reasonable. After that, stop resubmitting unchanged URLs and monitor recrawl/indexing while deciding separately what to do with the Site Kit language-file deletions and protected stock-analysis plugin change.
