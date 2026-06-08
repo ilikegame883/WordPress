@@ -15,7 +15,7 @@ class Thisgun_Tools_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_tools',
+            'nalkkul_tools',
             '인기 도구 바로가기',
             array( 'description' => '인기 도구/서비스 바로가기 링크 그리드' )
         );
@@ -25,30 +25,30 @@ class Thisgun_Tools_Widget extends WP_Widget {
         $title = ! empty( $instance['title'] ) ? $instance['title'] : '🔥 인기 도구';
 
         $tools = array(
-            array( 'icon' => '🔮', 'label' => '타로',        'url' => '/tarot/' ),
-            array( 'icon' => '🏛️', 'label' => '사주',        'url' => '/saju/' ),
-            array( 'icon' => '💕', 'label' => '궁합',        'url' => '/gunghap/' ),
-            array( 'icon' => '🧠', 'label' => 'MBTI',       'url' => '/mbti-test/' ),
-            array( 'icon' => '💰', 'label' => '연봉 계산기', 'url' => '/salary-calculator/' ),
-            array( 'icon' => '📱', 'label' => 'QR코드',     'url' => '/qr-generator/' ),
+            array( 'icon' => '📊', 'label' => '주식 분석',   'url' => '/stock-analysis/' ),
+            array( 'icon' => '🏠', 'label' => '부동산',     'url' => '/real-estate-dashboard/' ),
+            array( 'icon' => '🌫️', 'label' => '미세먼지',   'url' => '/air-quality/' ),
+            array( 'icon' => '🏥', 'label' => '병원 찾기',   'url' => '/hospital/' ),
+            array( 'icon' => '💊', 'label' => '약국 찾기',   'url' => '/pharmacy/' ),
+            array( 'icon' => '🏢', 'label' => '사업자 조회', 'url' => '/biz-check/' ),
         );
 
         echo $args['before_widget'];
         ?>
         <style>
-            .thisgun-tools-title {
+            .nalkkul-tools-title {
                 font-size: 1.1em;
                 font-weight: 700;
                 margin-bottom: 12px;
                 padding-bottom: 8px;
                 border-bottom: 2px solid #1e73be;
             }
-            .thisgun-tools-grid {
+            .nalkkul-tools-grid {
                 display: grid;
                 grid-template-columns: repeat(3, 1fr);
                 gap: 8px;
             }
-            .thisgun-tools-grid a {
+            .nalkkul-tools-grid a {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -63,19 +63,19 @@ class Thisgun_Tools_Widget extends WP_Widget {
                 transition: all 0.2s ease;
                 border: 1px solid #e9ecef;
             }
-            .thisgun-tools-grid a:hover {
+            .nalkkul-tools-grid a:hover {
                 background: #1e73be;
                 color: #fff;
                 transform: translateY(-2px);
                 box-shadow: 0 4px 8px rgba(30,115,190,0.25);
                 border-color: #1e73be;
             }
-            .thisgun-tools-grid a .ttg-icon {
+            .nalkkul-tools-grid a .ttg-icon {
                 font-size: 1.5em;
                 margin-bottom: 4px;
                 line-height: 1;
             }
-            .thisgun-tools-grid a .ttg-label {
+            .nalkkul-tools-grid a .ttg-label {
                 line-height: 1.2;
                 text-align: center;
                 white-space: nowrap;
@@ -84,8 +84,8 @@ class Thisgun_Tools_Widget extends WP_Widget {
                 max-width: 100%;
             }
         </style>
-        <div class="thisgun-tools-title"><?php echo esc_html( $title ); ?></div>
-        <div class="thisgun-tools-grid">
+        <div class="nalkkul-tools-title"><?php echo esc_html( $title ); ?></div>
+        <div class="nalkkul-tools-grid">
             <?php foreach ( $tools as $tool ) : ?>
                 <a href="<?php echo esc_url( $tool['url'] ); ?>">
                     <span class="ttg-icon"><?php echo $tool['icon']; ?></span>
@@ -123,7 +123,7 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_popular',
+            'nalkkul_popular',
             '인기 글',
             array( 'description' => '최근 인기 글 목록 (댓글 수 기준)' )
         );
@@ -133,32 +133,23 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
         $title = ! empty( $instance['title'] ) ? $instance['title'] : '📈 인기 글';
         $count = ! empty( $instance['count'] ) ? absint( $instance['count'] ) : 5;
 
-        // Try comment_count first, fall back to recent
-        $posts = get_posts( array(
-            'posts_per_page' => $count,
-            'orderby'        => 'comment_count',
-            'order'          => 'DESC',
-            'post_status'    => 'publish',
-            'post_type'      => 'post',
-        ) );
-
-        // If all have 0 comments, show recent instead
-        $has_comments = false;
-        foreach ( $posts as $p ) {
-            if ( $p->comment_count > 0 ) {
-                $has_comments = true;
-                break;
-            }
-        }
-        if ( ! $has_comments ) {
-            $posts = get_posts( array(
+        // 페이지뷰 기준 (폴백: 무작위) — view-counter.php
+        $posts = function_exists( 'nalkkul_get_popular_posts' )
+            ? nalkkul_get_popular_posts( $count )
+            : get_posts( array(
                 'posts_per_page' => $count,
-                'orderby'        => 'date',
-                'order'          => 'DESC',
+                'orderby'        => 'rand',
                 'post_status'    => 'publish',
                 'post_type'      => 'post',
             ) );
+
+        if ( empty( $posts ) ) {
+            return;
         }
+
+        $posts = array_values( array_filter( $posts, static function ( $post ) {
+            return '1' !== (string) get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true );
+        } ) );
 
         if ( empty( $posts ) ) {
             return;
@@ -167,29 +158,29 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
         echo $args['before_widget'];
         ?>
         <style>
-            .thisgun-popular-title {
+            .nalkkul-popular-title {
                 font-size: 1.1em;
                 font-weight: 700;
                 margin-bottom: 12px;
                 padding-bottom: 8px;
                 border-bottom: 2px solid #1e73be;
             }
-            .thisgun-popular-list {
+            .nalkkul-popular-list {
                 list-style: none;
                 margin: 0;
                 padding: 0;
             }
-            .thisgun-popular-list li {
+            .nalkkul-popular-list li {
                 margin-bottom: 10px;
                 padding-bottom: 10px;
                 border-bottom: 1px solid #eee;
             }
-            .thisgun-popular-list li:last-child {
+            .nalkkul-popular-list li:last-child {
                 margin-bottom: 0;
                 padding-bottom: 0;
                 border-bottom: none;
             }
-            .thisgun-popular-list li a {
+            .nalkkul-popular-list li a {
                 display: flex;
                 align-items: flex-start;
                 gap: 10px;
@@ -197,10 +188,10 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
                 color: #333;
                 transition: color 0.2s;
             }
-            .thisgun-popular-list li a:hover {
+            .nalkkul-popular-list li a:hover {
                 color: #1e73be;
             }
-            .thisgun-popular-list .tpl-num {
+            .nalkkul-popular-list .tpl-num {
                 flex-shrink: 0;
                 width: 24px;
                 height: 24px;
@@ -214,11 +205,11 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
                 justify-content: center;
                 margin-top: 2px;
             }
-            .thisgun-popular-list .tpl-content {
+            .nalkkul-popular-list .tpl-content {
                 flex: 1;
                 min-width: 0;
             }
-            .thisgun-popular-list .tpl-title {
+            .nalkkul-popular-list .tpl-title {
                 font-size: 0.9em;
                 font-weight: 500;
                 line-height: 1.4;
@@ -227,14 +218,14 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
                 -webkit-box-orient: vertical;
                 overflow: hidden;
             }
-            .thisgun-popular-list .tpl-meta {
+            .nalkkul-popular-list .tpl-meta {
                 font-size: 0.75em;
                 color: #999;
                 margin-top: 2px;
             }
         </style>
-        <div class="thisgun-popular-title"><?php echo esc_html( $title ); ?></div>
-        <ul class="thisgun-popular-list">
+        <div class="nalkkul-popular-title"><?php echo esc_html( $title ); ?></div>
+        <ul class="nalkkul-popular-list">
             <?php
             $i = 0;
             foreach ( $posts as $p ) :
@@ -292,7 +283,7 @@ class Thisgun_Auth_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_auth',
+            'nalkkul_auth',
             '로그인/회원가입',
             array( 'description' => '로그인/회원가입 버튼 또는 사용자 프로필' )
         );

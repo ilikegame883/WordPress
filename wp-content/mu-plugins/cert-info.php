@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Certification Info (자격증 정보)
- * Description: 국가자격증 정보 조회 - 내장 데이터 기반 (shortcode: [thisgun_cert])
- * Author: ThisGun
+ * Description: 국가자격증 정보 조회 - 내장 데이터 기반 (shortcode: [nalkkul_cert])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -11,13 +11,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* ──────────────────────────────────────────────
- *  1. Shortcode: [thisgun_cert]
+ *  1. Shortcode: [nalkkul_cert]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_cert', 'thisgun_cert_shortcode' );
+add_shortcode( 'nalkkul_cert', 'nalkkul_cert_shortcode' );
 
-function thisgun_cert_shortcode() {
-    add_action( 'wp_footer', 'thisgun_cert_inline_assets', 99 );
+function nalkkul_cert_shortcode() {
+    add_action( 'wp_footer', 'nalkkul_cert_inline_assets', 99 );
 
     ob_start();
     ?>
@@ -71,7 +71,7 @@ function thisgun_cert_shortcode() {
  *  2. Inline CSS & JS (with built-in data)
  * ────────────────────────────────────────────── */
 
-function thisgun_cert_inline_assets() {
+function nalkkul_cert_inline_assets() {
     ?>
     <style>
     /* ── Certification Info Styles ── */

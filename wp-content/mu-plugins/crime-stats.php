@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Crime Stats (지역 안전도 조회)
- * Description: 지역별 범죄 통계 및 안전도 점수 조회 - 내장 데이터 기반 (shortcode: [thisgun_crimestats])
- * Author: ThisGun
+ * Description: 지역별 범죄 통계 및 안전도 점수 조회 - 내장 데이터 기반 (shortcode: [nalkkul_crimestats])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -11,13 +11,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* ──────────────────────────────────────────────
- *  1. Shortcode: [thisgun_crimestats]
+ *  1. Shortcode: [nalkkul_crimestats]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_crimestats', 'thisgun_crimestats_shortcode' );
+add_shortcode( 'nalkkul_crimestats', 'nalkkul_crimestats_shortcode' );
 
-function thisgun_crimestats_shortcode() {
-    add_action( 'wp_footer', 'thisgun_crimestats_inline_assets', 99 );
+function nalkkul_crimestats_shortcode() {
+    add_action( 'wp_footer', 'nalkkul_crimestats_inline_assets', 99 );
 
     ob_start();
     ?>
@@ -60,7 +60,7 @@ function thisgun_crimestats_shortcode() {
  *  2. Inline CSS & JS (with built-in data)
  * ────────────────────────────────────────────── */
 
-function thisgun_crimestats_inline_assets() {
+function nalkkul_crimestats_inline_assets() {
     ?>
     <style>
     /* ── Crime Stats Styles ── */

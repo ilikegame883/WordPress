@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Thisgun Pharmacy Finder
  * Description: 약국 찾기 (건강보험심사평가원 API)
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  City / District data
  * ────────────────────────────────────────────── */
-function thisgun_pharm_cities() {
+function nalkkul_pharm_cities() {
     return array(
         '서울특별시' => array('강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'),
         '부산광역시' => array('강서구','금정구','기장군','남구','동구','동래구','부산진구','북구','사상구','사하구','서구','수영구','연제구','영도구','중구','해운대구'),
@@ -24,7 +24,7 @@ function thisgun_pharm_cities() {
 /* ──────────────────────────────────────────────
  *  시도코드 매핑
  * ────────────────────────────────────────────── */
-function thisgun_pharm_sido_codes() {
+function nalkkul_pharm_sido_codes() {
     return array(
         '서울특별시' => '110000',
         '부산광역시' => '210000',
@@ -35,7 +35,7 @@ function thisgun_pharm_sido_codes() {
 /* ──────────────────────────────────────────────
  *  시군구코드 매핑
  * ────────────────────────────────────────────── */
-function thisgun_pharm_sggu_codes() {
+function nalkkul_pharm_sggu_codes() {
     return array(
         '서울특별시' => array(
             '강남구'=>'110001','강동구'=>'110002','강북구'=>'110003','강서구'=>'110004',
@@ -62,12 +62,12 @@ function thisgun_pharm_sggu_codes() {
 /* ──────────────────────────────────────────────
  *  Fetch pharmacy data from API
  * ────────────────────────────────────────────── */
-function thisgun_pharm_fetch( $city, $district, $name = '' ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_pharm_fetch( $city, $district, $name = '' ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', 'API 키가 설정되지 않았습니다.' );
     }
 
-    $cities = thisgun_pharm_cities();
+    $cities = nalkkul_pharm_cities();
     if ( ! isset( $cities[ $city ] ) ) {
         return new WP_Error( 'bad_city', '유효하지 않은 시/도입니다.' );
     }
@@ -80,7 +80,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
     if ( ! empty( $name ) ) {
         $cache_parts[] = $name;
     }
-    $cache_key = 'thisgun_pharm_' . md5( implode( '_', $cache_parts ) );
+    $cache_key = 'nalkkul_pharm_' . md5( implode( '_', $cache_parts ) );
 
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
@@ -88,8 +88,8 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
     }
 
     // 시도/시군구 코드 매핑
-    $sido_codes = thisgun_pharm_sido_codes();
-    $sggu_codes = thisgun_pharm_sggu_codes();
+    $sido_codes = nalkkul_pharm_sido_codes();
+    $sggu_codes = nalkkul_pharm_sggu_codes();
 
     $sido_cd = $sido_codes[ $city ] ?? '';
     $sggu_cd = '';
@@ -102,7 +102,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
     }
 
     $params = array(
-        'serviceKey' => THISGUN_DATA_GO_KR_KEY,
+        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
         'sidoCd'     => $sido_cd,
         'pageNo'     => '1',
         'numOfRows'  => '20',
@@ -124,7 +124,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
     }
     $url .= implode( '&', $query_parts );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         return new WP_Error( 'api_fail', 'API 연결에 실패했습니다: ' . $response->get_error_message() );
@@ -139,7 +139,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
 
     if ( empty( $body ) ) {
         // Might be XML error response, try alternate endpoint
-        return thisgun_pharm_fetch_alt( $city, $district, $name, $cache_key );
+        return nalkkul_pharm_fetch_alt( $city, $district, $name, $cache_key );
     }
 
     // Check response structure
@@ -151,7 +151,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
             $raw = array( $raw );
         }
         foreach ( $raw as $item ) {
-            $items[] = thisgun_pharm_parse_item( $item );
+            $items[] = nalkkul_pharm_parse_item( $item );
         }
     }
 
@@ -163,7 +163,7 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
     }
 
     if ( ! empty( $items ) ) {
-        $ttl = defined('THISGUN_CACHE_PHARMACY') ? THISGUN_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
+        $ttl = defined('NALKKUL_CACHE_PHARMACY') ? NALKKUL_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
     }
 
     return $items;
@@ -172,9 +172,9 @@ function thisgun_pharm_fetch( $city, $district, $name = '' ) {
 /* ──────────────────────────────────────────────
  *  Alternate endpoint (getParmacyListInfoInqire)
  * ────────────────────────────────────────────── */
-function thisgun_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
+function nalkkul_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
     $params = array(
-        'serviceKey' => THISGUN_DATA_GO_KR_KEY,
+        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
         'Q0'         => $city,
         'Q1'         => $district,
         'QT'         => '1',
@@ -198,7 +198,7 @@ function thisgun_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
     }
     $url .= implode( '&', $query_parts );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         return new WP_Error( 'api_fail', 'API 연결에 실패했습니다.' );
@@ -218,12 +218,12 @@ function thisgun_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
             $raw = array( $raw );
         }
         foreach ( $raw as $item ) {
-            $items[] = thisgun_pharm_parse_item( $item );
+            $items[] = nalkkul_pharm_parse_item( $item );
         }
     }
 
     if ( ! empty( $items ) ) {
-        $ttl = defined('THISGUN_CACHE_PHARMACY') ? THISGUN_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
+        $ttl = defined('NALKKUL_CACHE_PHARMACY') ? NALKKUL_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
     }
 
     return $items;
@@ -232,7 +232,7 @@ function thisgun_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
 /* ──────────────────────────────────────────────
  *  Parse a single pharmacy item
  * ────────────────────────────────────────────── */
-function thisgun_pharm_parse_item( $item ) {
+function nalkkul_pharm_parse_item( $item ) {
     $result = array(
         'name'    => $item['yadmNm'] ?? $item['dutyName'] ?? '',
         'address' => $item['addr'] ?? $item['dutyAddr'] ?? '',
@@ -250,8 +250,8 @@ function thisgun_pharm_parse_item( $item ) {
         $start = $item[ 'dutyTime' . $num . 's' ] ?? '';
         $end   = $item[ 'dutyTime' . $num . 'c' ] ?? '';
         if ( ! empty( $start ) && ! empty( $end ) ) {
-            $start_fmt = thisgun_pharm_format_time( $start );
-            $end_fmt   = thisgun_pharm_format_time( $end );
+            $start_fmt = nalkkul_pharm_format_time( $start );
+            $end_fmt   = nalkkul_pharm_format_time( $end );
             $hours[]   = $day_name . ' ' . $start_fmt . '~' . $end_fmt;
         }
     }
@@ -264,7 +264,7 @@ function thisgun_pharm_parse_item( $item ) {
 /* ──────────────────────────────────────────────
  *  Format time: "0900" → "09:00"
  * ────────────────────────────────────────────── */
-function thisgun_pharm_format_time( $t ) {
+function nalkkul_pharm_format_time( $t ) {
     $t = str_pad( (string) $t, 4, '0', STR_PAD_LEFT );
     return substr( $t, 0, 2 ) . ':' . substr( $t, 2, 2 );
 }
@@ -272,11 +272,11 @@ function thisgun_pharm_format_time( $t ) {
 /* ──────────────────────────────────────────────
  *  AJAX: get districts for selected city
  * ────────────────────────────────────────────── */
-function thisgun_pharm_ajax_districts() {
-    check_ajax_referer( 'thisgun_pharm_nonce', 'nonce' );
+function nalkkul_pharm_ajax_districts() {
+    check_ajax_referer( 'nalkkul_pharm_nonce', 'nonce' );
 
     $city   = sanitize_text_field( $_POST['city'] ?? '' );
-    $cities = thisgun_pharm_cities();
+    $cities = nalkkul_pharm_cities();
 
     if ( ! isset( $cities[ $city ] ) ) {
         wp_send_json_error( array( 'message' => '유효하지 않은 시/도입니다.' ) );
@@ -284,20 +284,20 @@ function thisgun_pharm_ajax_districts() {
 
     wp_send_json_success( array( 'districts' => $cities[ $city ] ) );
 }
-add_action( 'wp_ajax_thisgun_pharm_districts', 'thisgun_pharm_ajax_districts' );
-add_action( 'wp_ajax_nopriv_thisgun_pharm_districts', 'thisgun_pharm_ajax_districts' );
+add_action( 'wp_ajax_nalkkul_pharm_districts', 'nalkkul_pharm_ajax_districts' );
+add_action( 'wp_ajax_nopriv_nalkkul_pharm_districts', 'nalkkul_pharm_ajax_districts' );
 
 /* ──────────────────────────────────────────────
  *  AJAX: search pharmacies
  * ────────────────────────────────────────────── */
-function thisgun_pharm_ajax_search() {
-    check_ajax_referer( 'thisgun_pharm_nonce', 'nonce' );
+function nalkkul_pharm_ajax_search() {
+    check_ajax_referer( 'nalkkul_pharm_nonce', 'nonce' );
 
     $city     = sanitize_text_field( $_POST['city'] ?? '' );
     $district = sanitize_text_field( $_POST['district'] ?? '' );
     $name     = sanitize_text_field( $_POST['pharm_name'] ?? '' );
 
-    $data = thisgun_pharm_fetch( $city, $district, $name );
+    $data = nalkkul_pharm_fetch( $city, $district, $name );
 
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( array( 'message' => $data->get_error_message() ) );
@@ -312,15 +312,15 @@ function thisgun_pharm_ajax_search() {
 
     wp_send_json_success( array( 'items' => $data ) );
 }
-add_action( 'wp_ajax_thisgun_pharm_search', 'thisgun_pharm_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_pharm_search', 'thisgun_pharm_ajax_search' );
+add_action( 'wp_ajax_nalkkul_pharm_search', 'nalkkul_pharm_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_pharm_search', 'nalkkul_pharm_ajax_search' );
 
 /* ──────────────────────────────────────────────
- *  Shortcode: [thisgun_pharmacy]
+ *  Shortcode: [nalkkul_pharmacy]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_pharmacy', function () {
-    $cities = thisgun_pharm_cities();
-    $nonce  = wp_create_nonce( 'thisgun_pharm_nonce' );
+add_shortcode( 'nalkkul_pharmacy', function () {
+    $cities = nalkkul_pharm_cities();
+    $nonce  = wp_create_nonce( 'nalkkul_pharm_nonce' );
 
     ob_start();
     ?>
@@ -476,7 +476,7 @@ add_shortcode( 'thisgun_pharmacy', function () {
             btnSearch.disabled    = true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_pharm_search');
+            fd.append('action','nalkkul_pharm_search');
             fd.append('nonce', nonce);
             fd.append('city', city);
             fd.append('district', district);

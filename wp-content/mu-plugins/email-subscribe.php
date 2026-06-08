@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Create the subscribers table on first load
  */
-function thisgun_email_create_table() {
+function nalkkul_email_create_table() {
     global $wpdb;
     $table = $wpdb->prefix . 'email_subscribers';
 
@@ -31,12 +31,12 @@ function thisgun_email_create_table() {
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta( $sql );
 }
-add_action( 'init', 'thisgun_email_create_table' );
+add_action( 'init', 'nalkkul_email_create_table' );
 
 /* ─────────────────────────────────────────────
  * FRONTEND: Bottom slide-up banner
  * ───────────────────────────────────────────── */
-function thisgun_email_banner() {
+function nalkkul_email_banner() {
     if ( ! is_single() ) {
         return;
     }
@@ -45,10 +45,10 @@ function thisgun_email_banner() {
         return;
     }
 
-    $nonce = wp_create_nonce( 'thisgun_email_subscribe' );
+    $nonce = wp_create_nonce( 'nalkkul_email_subscribe' );
     ?>
     <style>
-        #thisgun-subscribe-bar {
+        #nalkkul-subscribe-bar {
             position: fixed;
             bottom: -200px;
             left: 0;
@@ -62,30 +62,30 @@ function thisgun_email_banner() {
             max-height: 80px;
             box-sizing: border-box;
         }
-        #thisgun-subscribe-bar.is-visible {
+        #nalkkul-subscribe-bar.is-visible {
             bottom: 0;
         }
-        #thisgun-subscribe-bar .tsb-inner {
+        #nalkkul-subscribe-bar .tsb-inner {
             max-width: 900px;
             margin: 0 auto;
             display: flex;
             align-items: center;
             gap: 14px;
         }
-        #thisgun-subscribe-bar .tsb-text {
+        #nalkkul-subscribe-bar .tsb-text {
             font-size: 0.95em;
             font-weight: 600;
             white-space: nowrap;
             flex-shrink: 0;
         }
-        #thisgun-subscribe-bar .tsb-form {
+        #nalkkul-subscribe-bar .tsb-form {
             display: flex;
             align-items: center;
             gap: 8px;
             flex: 1;
             min-width: 0;
         }
-        #thisgun-subscribe-bar .tsb-form input[type="email"] {
+        #nalkkul-subscribe-bar .tsb-form input[type="email"] {
             flex: 1;
             min-width: 0;
             padding: 8px 12px;
@@ -94,7 +94,7 @@ function thisgun_email_banner() {
             font-size: 0.9em;
             outline: none;
         }
-        #thisgun-subscribe-bar .tsb-form button {
+        #nalkkul-subscribe-bar .tsb-form button {
             flex-shrink: 0;
             padding: 8px 18px;
             background: #fff;
@@ -106,10 +106,10 @@ function thisgun_email_banner() {
             cursor: pointer;
             transition: background 0.2s;
         }
-        #thisgun-subscribe-bar .tsb-form button:hover {
+        #nalkkul-subscribe-bar .tsb-form button:hover {
             background: #e8f0fe;
         }
-        #thisgun-subscribe-bar .tsb-close {
+        #nalkkul-subscribe-bar .tsb-close {
             flex-shrink: 0;
             background: none;
             border: none;
@@ -119,30 +119,30 @@ function thisgun_email_banner() {
             padding: 0 4px;
             line-height: 1;
         }
-        #thisgun-subscribe-bar .tsb-close:hover {
+        #nalkkul-subscribe-bar .tsb-close:hover {
             color: #fff;
         }
-        #thisgun-subscribe-bar .tsb-msg {
+        #nalkkul-subscribe-bar .tsb-msg {
             font-size: 0.9em;
             font-weight: 500;
         }
         @media (max-width: 600px) {
-            #thisgun-subscribe-bar {
+            #nalkkul-subscribe-bar {
                 max-height: none;
                 padding: 12px 14px;
             }
-            #thisgun-subscribe-bar .tsb-inner {
+            #nalkkul-subscribe-bar .tsb-inner {
                 flex-wrap: wrap;
                 gap: 8px;
             }
-            #thisgun-subscribe-bar .tsb-text {
+            #nalkkul-subscribe-bar .tsb-text {
                 flex: 1 1 100%;
                 font-size: 0.85em;
             }
-            #thisgun-subscribe-bar .tsb-form {
+            #nalkkul-subscribe-bar .tsb-form {
                 flex: 1 1 100%;
             }
-            #thisgun-subscribe-bar .tsb-close {
+            #nalkkul-subscribe-bar .tsb-close {
                 position: absolute;
                 top: 8px;
                 right: 10px;
@@ -150,23 +150,23 @@ function thisgun_email_banner() {
         }
     </style>
 
-    <div id="thisgun-subscribe-bar" role="complementary" aria-label="이메일 구독">
+    <div id="nalkkul-subscribe-bar" role="complementary" aria-label="이메일 구독">
         <div class="tsb-inner">
             <span class="tsb-text">매일 유용한 정보를 받아보세요!</span>
-            <form class="tsb-form" id="thisgun-subscribe-form" onsubmit="return false;">
+            <form class="tsb-form" id="nalkkul-subscribe-form" onsubmit="return false;">
                 <input type="email" name="email" placeholder="이메일 주소" required autocomplete="email">
                 <button type="submit">구독하기</button>
             </form>
-            <button class="tsb-close" id="thisgun-subscribe-close" aria-label="닫기">&times;</button>
+            <button class="tsb-close" id="nalkkul-subscribe-close" aria-label="닫기">&times;</button>
         </div>
     </div>
 
     <script>
     (function(){
-        var STORAGE_KEY = 'thisgun_sub_dismiss';
-        var bar = document.getElementById('thisgun-subscribe-bar');
-        var form = document.getElementById('thisgun-subscribe-form');
-        var closeBtn = document.getElementById('thisgun-subscribe-close');
+        var STORAGE_KEY = 'nalkkul_sub_dismiss';
+        var bar = document.getElementById('nalkkul-subscribe-bar');
+        var form = document.getElementById('nalkkul-subscribe-form');
+        var closeBtn = document.getElementById('nalkkul-subscribe-close');
 
         // Check localStorage
         var dismissed = localStorage.getItem(STORAGE_KEY);
@@ -224,7 +224,7 @@ function thisgun_email_banner() {
                     var res = JSON.parse(xhr.responseText);
                     var inner = bar.querySelector('.tsb-inner');
                     var msg = res.data || (res.success ? '구독 완료!' : '오류가 발생했습니다.');
-                    inner.innerHTML = '<span class="tsb-msg">' + msg + '</span><button class="tsb-close" aria-label="닫기" onclick="this.closest(\'#thisgun-subscribe-bar\').remove()">&times;</button>';
+                    inner.innerHTML = '<span class="tsb-msg">' + msg + '</span><button class="tsb-close" aria-label="닫기" onclick="this.closest(\'#nalkkul-subscribe-bar\').remove()">&times;</button>';
                     localStorage.setItem(STORAGE_KEY, Date.now().toString());
                     setTimeout(function(){
                         bar.classList.remove('is-visible');
@@ -239,19 +239,19 @@ function thisgun_email_banner() {
                 btn.disabled = false;
                 btn.textContent = '구독하기';
             };
-            xhr.send('action=thisgun_subscribe&email=' + encodeURIComponent(email) + '&nonce=<?php echo $nonce; ?>');
+            xhr.send('action=nalkkul_subscribe&email=' + encodeURIComponent(email) + '&nonce=<?php echo $nonce; ?>');
         });
     })();
     </script>
     <?php
 }
-add_action( 'wp_footer', 'thisgun_email_banner' );
+add_action( 'wp_footer', 'nalkkul_email_banner' );
 
 /* ─────────────────────────────────────────────
  * AJAX handler
  * ───────────────────────────────────────────── */
-function thisgun_subscribe_ajax() {
-    check_ajax_referer( 'thisgun_email_subscribe', 'nonce' );
+function nalkkul_subscribe_ajax() {
+    check_ajax_referer( 'nalkkul_email_subscribe', 'nonce' );
 
     $email = isset( $_POST['email'] ) ? sanitize_email( $_POST['email'] ) : '';
 
@@ -284,36 +284,36 @@ function thisgun_subscribe_ajax() {
 
     wp_send_json_success( '구독 완료! 유용한 정보를 보내드리겠습니다. 🎉' );
 }
-add_action( 'wp_ajax_thisgun_subscribe', 'thisgun_subscribe_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_subscribe', 'thisgun_subscribe_ajax' );
+add_action( 'wp_ajax_nalkkul_subscribe', 'nalkkul_subscribe_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_subscribe', 'nalkkul_subscribe_ajax' );
 
 /* ─────────────────────────────────────────────
  * ADMIN: Settings → 이메일 구독자
  * ───────────────────────────────────────────── */
-function thisgun_email_admin_menu() {
+function nalkkul_email_admin_menu() {
     add_options_page(
         '이메일 구독자',
         '이메일 구독자',
         'manage_options',
-        'thisgun-email-subscribers',
-        'thisgun_email_admin_page'
+        'nalkkul-email-subscribers',
+        'nalkkul_email_admin_page'
     );
 }
-add_action( 'admin_menu', 'thisgun_email_admin_menu' );
+add_action( 'admin_menu', 'nalkkul_email_admin_menu' );
 
-function thisgun_email_admin_page() {
+function nalkkul_email_admin_page() {
     global $wpdb;
     $table = $wpdb->prefix . 'email_subscribers';
 
     // Handle CSV export
-    if ( isset( $_GET['thisgun_export_csv'] ) && wp_verify_nonce( $_GET['_wpnonce'], 'thisgun_export_csv' ) ) {
-        thisgun_export_csv();
+    if ( isset( $_GET['nalkkul_export_csv'] ) && wp_verify_nonce( $_GET['_wpnonce'], 'nalkkul_export_csv' ) ) {
+        nalkkul_export_csv();
         return;
     }
 
     // Handle delete
-    if ( isset( $_POST['thisgun_delete_sub'] ) && wp_verify_nonce( $_POST['_wpnonce'], 'thisgun_delete_sub' ) ) {
-        $del_id = absint( $_POST['thisgun_delete_sub'] );
+    if ( isset( $_POST['nalkkul_delete_sub'] ) && wp_verify_nonce( $_POST['_wpnonce'], 'nalkkul_delete_sub' ) ) {
+        $del_id = absint( $_POST['nalkkul_delete_sub'] );
         $wpdb->delete( $table, array( 'id' => $del_id ), array( '%d' ) );
         echo '<div class="notice notice-success"><p>삭제되었습니다.</p></div>';
     }
@@ -330,8 +330,8 @@ function thisgun_email_admin_page() {
     $pages     = ceil( $total_all / $per );
 
     $export_url = wp_nonce_url(
-        admin_url( 'options-general.php?page=thisgun-email-subscribers&thisgun_export_csv=1' ),
-        'thisgun_export_csv'
+        admin_url( 'options-general.php?page=nalkkul-email-subscribers&nalkkul_export_csv=1' ),
+        'nalkkul_export_csv'
     );
     ?>
     <div class="wrap">
@@ -376,8 +376,8 @@ function thisgun_email_admin_page() {
                             <td><?php echo $sub->is_active ? '<span style="color:green;">활성</span>' : '<span style="color:#999;">비활성</span>'; ?></td>
                             <td>
                                 <form method="post" style="display:inline;">
-                                    <?php wp_nonce_field( 'thisgun_delete_sub' ); ?>
-                                    <button type="submit" name="thisgun_delete_sub" value="<?php echo esc_attr( $sub->id ); ?>"
+                                    <?php wp_nonce_field( 'nalkkul_delete_sub' ); ?>
+                                    <button type="submit" name="nalkkul_delete_sub" value="<?php echo esc_attr( $sub->id ); ?>"
                                             class="button button-small" onclick="return confirm('정말 삭제하시겠습니까?');">삭제</button>
                                 </form>
                             </td>
@@ -404,7 +404,7 @@ function thisgun_email_admin_page() {
     <?php
 }
 
-function thisgun_export_csv() {
+function nalkkul_export_csv() {
     if ( ! current_user_can( 'manage_options' ) ) {
         wp_die( '권한이 없습니다.' );
     }

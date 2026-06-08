@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  1. Weather icon mapping
  * ────────────────────────────────────────────── */
-function thisgun_weather_icon( $code ) {
+function nalkkul_weather_icon( $code ) {
     $map = array(
         '01d' => '☀️',   '01n' => '🌙',
         '02d' => '⛅',    '02n' => '🌤️',
@@ -29,7 +29,7 @@ function thisgun_weather_icon( $code ) {
 /* ──────────────────────────────────────────────
  *  2. Air Quality Index mapping
  * ────────────────────────────────────────────── */
-function thisgun_aqi_info( $aqi ) {
+function nalkkul_aqi_info( $aqi ) {
     $map = array(
         1 => array( 'label' => '좋음',     'class' => 'tg-air-good' ),
         2 => array( 'label' => '보통',     'class' => 'tg-air-moderate' ),
@@ -43,19 +43,19 @@ function thisgun_aqi_info( $aqi ) {
 /* ──────────────────────────────────────────────
  *  3. Server-side API data fetch + transient cache
  * ────────────────────────────────────────────── */
-function thisgun_get_weather_data() {
+function nalkkul_get_weather_data() {
     // Check API key
-    if ( ! defined( 'THISGUN_OPENWEATHER_API_KEY' ) || empty( THISGUN_OPENWEATHER_API_KEY ) ) {
+    if ( ! defined( 'NALKKUL_OPENWEATHER_API_KEY' ) || empty( NALKKUL_OPENWEATHER_API_KEY ) ) {
         return new WP_Error( 'no_api_key', '날씨 API 키를 설정해주세요' );
     }
 
-    $transient_key = 'thisgun_weather_data_v2';
+    $transient_key = 'nalkkul_weather_data_v2';
     $cached = get_transient( $transient_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $key = THISGUN_OPENWEATHER_API_KEY;
+    $key = NALKKUL_OPENWEATHER_API_KEY;
     $lat = 37.5665;
     $lon = 126.978;
 
@@ -70,7 +70,7 @@ function thisgun_get_weather_data() {
         $resp = wp_remote_get( $url, array( 'timeout' => 10 ) );
         if ( is_wp_error( $resp ) || wp_remote_retrieve_response_code( $resp ) !== 200 ) {
             // Try to return old cached data if available
-            $old = get_option( 'thisgun_weather_fallback' );
+            $old = get_option( 'nalkkul_weather_fallback' );
             if ( $old ) {
                 return $old;
             }
@@ -186,8 +186,8 @@ function thisgun_get_weather_data() {
     $data['temp_max'] = round( $today_max );
 
     // Store in transient (30 min) and fallback option
-    $ttl = defined('THISGUN_CACHE_WEATHER') ? THISGUN_CACHE_WEATHER : 1800; set_transient( $transient_key, $data, $ttl );
-    update_option( 'thisgun_weather_fallback', $data, false );
+    $ttl = defined('NALKKUL_CACHE_WEATHER') ? NALKKUL_CACHE_WEATHER : 1800; set_transient( $transient_key, $data, $ttl );
+    update_option( 'nalkkul_weather_fallback', $data, false );
 
     return $data;
 }
@@ -195,8 +195,8 @@ function thisgun_get_weather_data() {
 /* ──────────────────────────────────────────────
  *  4. Render HTML
  * ────────────────────────────────────────────── */
-function thisgun_weather_render() {
-    $data = thisgun_get_weather_data();
+function nalkkul_weather_render() {
+    $data = nalkkul_get_weather_data();
 
     ob_start();
     ?>
@@ -249,7 +249,7 @@ function thisgun_weather_render() {
             <span class="tg-weather-location"><?php echo esc_html( $data['location'] ); ?></span>
         </div>
         <div class="tg-weather-main">
-            <span class="tg-weather-icon"><?php echo thisgun_weather_icon( $data['icon'] ); ?></span>
+            <span class="tg-weather-icon"><?php echo nalkkul_weather_icon( $data['icon'] ); ?></span>
             <div class="tg-weather-temp-wrap">
                 <span class="tg-weather-temp"><?php echo esc_html( $data['temp'] ); ?><span class="degree">°</span></span>
                 <span class="tg-weather-minmax"><?php echo esc_html( $data['temp_min'] ); ?>° / <?php echo esc_html( $data['temp_max'] ); ?>°</span>
@@ -261,12 +261,12 @@ function thisgun_weather_render() {
         <?php if ( ! empty( $data['pm10'] ) || ! empty( $data['pm25'] ) ) : ?>
         <div class="tg-weather-air">
             <?php if ( ! empty( $data['pm10_level'] ) ) :
-                $pm10_info = thisgun_aqi_info( $data['pm10_level'] );
+                $pm10_info = nalkkul_aqi_info( $data['pm10_level'] );
             ?>
                 <span class="tg-weather-air-badge <?php echo esc_attr( $pm10_info['class'] ); ?>">미세 <?php echo esc_html( $pm10_info['label'] ); ?></span>
             <?php endif; ?>
             <?php if ( ! empty( $data['pm25_level'] ) ) :
-                $pm25_info = thisgun_aqi_info( $data['pm25_level'] );
+                $pm25_info = nalkkul_aqi_info( $data['pm25_level'] );
             ?>
                 <span class="tg-weather-air-badge <?php echo esc_attr( $pm25_info['class'] ); ?>">초미세 <?php echo esc_html( $pm25_info['label'] ); ?></span>
             <?php endif; ?>
@@ -277,7 +277,7 @@ function thisgun_weather_render() {
             <?php foreach ( $data['hourly'] as $hour ) : ?>
             <div class="tg-weather-hour">
                 <div class="tg-weather-hour-time"><?php echo esc_html( $hour['time'] ); ?></div>
-                <div class="tg-weather-hour-icon"><?php echo thisgun_weather_icon( $hour['icon'] ); ?></div>
+                <div class="tg-weather-hour-icon"><?php echo nalkkul_weather_icon( $hour['icon'] ); ?></div>
                 <div class="tg-weather-hour-temp"><?php echo esc_html( $hour['temp'] ); ?>°</div>
             </div>
             <?php endforeach; ?>
@@ -290,10 +290,10 @@ function thisgun_weather_render() {
 }
 
 /* ──────────────────────────────────────────────
- *  5. Shortcode: [thisgun_weather]
+ *  5. Shortcode: [nalkkul_weather]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_weather', function () {
-    return thisgun_weather_render();
+add_shortcode( 'nalkkul_weather', function () {
+    return nalkkul_weather_render();
 } );
 
 /* ──────────────────────────────────────────────
@@ -303,7 +303,7 @@ class Thisgun_Weather_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_weather',
+            'nalkkul_weather',
             '날씨',
             array( 'description' => '실시간 날씨 위젯 (서울, OpenWeatherMap)' )
         );
@@ -311,16 +311,16 @@ class Thisgun_Weather_Widget extends WP_Widget {
 
     public function widget( $args, $instance ) {
         echo $args['before_widget'];
-        echo thisgun_weather_render();
+        echo nalkkul_weather_render();
         echo $args['after_widget'];
     }
 
     public function form( $instance ) {
-        $has_key = defined( 'THISGUN_OPENWEATHER_API_KEY' ) && ! empty( THISGUN_OPENWEATHER_API_KEY );
+        $has_key = defined( 'NALKKUL_OPENWEATHER_API_KEY' ) && ! empty( NALKKUL_OPENWEATHER_API_KEY );
         ?>
         <p>서울 날씨를 표시합니다.</p>
         <p>API 키: <?php echo $has_key ? '<span style="color:green">설정됨 ✓</span>' : '<span style="color:red">미설정</span>'; ?></p>
-        <p><small>wp-config.php에 <code>THISGUN_OPENWEATHER_API_KEY</code> 상수를 정의하세요.</small></p>
+        <p><small>wp-config.php에 <code>NALKKUL_OPENWEATHER_API_KEY</code> 상수를 정의하세요.</small></p>
         <?php
     }
 
@@ -341,7 +341,7 @@ add_action( 'widgets_init', function () {
  * ────────────────────────────────────────────── */
 add_action( 'init', function () {
     // Only run once
-    if ( get_option( 'thisgun_weather_widget_installed' ) ) {
+    if ( get_option( 'nalkkul_weather_widget_installed' ) ) {
         return;
     }
 
@@ -352,14 +352,14 @@ add_action( 'init', function () {
 
     // Check if already in sidebar
     foreach ( $sidebars['sidebar-1'] as $widget_id ) {
-        if ( strpos( $widget_id, 'thisgun_weather' ) === 0 ) {
-            update_option( 'thisgun_weather_widget_installed', 1 );
+        if ( strpos( $widget_id, 'nalkkul_weather' ) === 0 ) {
+            update_option( 'nalkkul_weather_widget_installed', 1 );
             return;
         }
     }
 
     // Find next instance number
-    $widget_settings = get_option( 'widget_thisgun_weather', array() );
+    $widget_settings = get_option( 'widget_nalkkul_weather', array() );
     if ( ! is_array( $widget_settings ) ) {
         $widget_settings = array();
     }
@@ -376,12 +376,12 @@ add_action( 'init', function () {
     // Create widget instance
     $widget_settings[ $instance_num ] = array();
     $widget_settings['_multiwidget'] = 1;
-    update_option( 'widget_thisgun_weather', $widget_settings );
+    update_option( 'widget_nalkkul_weather', $widget_settings );
 
     // Insert at position 0 (top of sidebar, before auth widget)
-    $widget_id = 'thisgun_weather-' . $instance_num;
+    $widget_id = 'nalkkul_weather-' . $instance_num;
     array_unshift( $sidebars['sidebar-1'], $widget_id );
     update_option( 'sidebars_widgets', $sidebars );
 
-    update_option( 'thisgun_weather_widget_installed', 1 );
+    update_option( 'nalkkul_weather_widget_installed', 1 );
 }, 20 );

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Medicine Info (의약품 정보 검색)
- * Description: 공공데이터포털 의약품 정보 조회 (shortcode: [thisgun_medicine])
- * Author: ThisGun
+ * Description: 공공데이터포털 의약품 정보 조회 (shortcode: [nalkkul_medicine])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,16 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Rate Limiting
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_MEDICINE_API', 'http://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList' );
-define( 'THISGUN_MEDICINE_RATE_LIMIT', 30 );
+define( 'NALKKUL_MEDICINE_API', 'http://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList' );
+define( 'NALKKUL_MEDICINE_RATE_LIMIT', 30 );
 
-function thisgun_medicine_cache_ttl() {
-    return defined( 'THISGUN_CACHE_MEDICINE' ) ? (int) THISGUN_CACHE_MEDICINE : 3600;
+function nalkkul_medicine_cache_ttl() {
+    return defined( 'NALKKUL_CACHE_MEDICINE' ) ? (int) NALKKUL_CACHE_MEDICINE : 3600;
 }
 
-function thisgun_medicine_check_rate_limit() {
+function nalkkul_medicine_check_rate_limit() {
     $ip  = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key = 'thisgun_medicine_rl_' . md5( $ip );
+    $key = 'nalkkul_medicine_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -31,7 +31,7 @@ function thisgun_medicine_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_MEDICINE_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_MEDICINE_RATE_LIMIT ) {
         return false;
     }
 
@@ -44,13 +44,13 @@ function thisgun_medicine_check_rate_limit() {
  *  2. AJAX Handler
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_medicine_search',        'thisgun_medicine_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_medicine_search',  'thisgun_medicine_ajax' );
+add_action( 'wp_ajax_nalkkul_medicine_search',        'nalkkul_medicine_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_medicine_search',  'nalkkul_medicine_ajax' );
 
-function thisgun_medicine_ajax() {
-    check_ajax_referer( 'thisgun_medicine_nonce', 'nonce' );
+function nalkkul_medicine_ajax() {
+    check_ajax_referer( 'nalkkul_medicine_nonce', 'nonce' );
 
-    if ( ! thisgun_medicine_check_rate_limit() ) {
+    if ( ! nalkkul_medicine_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' ) );
     }
 
@@ -66,14 +66,14 @@ function thisgun_medicine_ajax() {
     }
 
     // Check cache
-    $cache_key = 'thisgun_medicine_' . md5( $keyword . '_' . $page );
+    $cache_key = 'nalkkul_medicine_' . md5( $keyword . '_' . $page );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // API key check
-    $api_key = defined( 'THISGUN_DATA_GO_KR_KEY' ) ? THISGUN_DATA_GO_KR_KEY : '';
+    $api_key = defined( 'NALKKUL_DATA_GO_KR_KEY' ) ? NALKKUL_DATA_GO_KR_KEY : '';
     if ( empty( $api_key ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
@@ -84,9 +84,9 @@ function thisgun_medicine_ajax() {
         'numOfRows'  => 8,
         'type'       => 'json',
         'itemName'   => $keyword,
-    ), THISGUN_MEDICINE_API );
+    ), NALKKUL_MEDICINE_API );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         wp_send_json_error( array( 'message' => 'API 요청 중 오류가 발생했습니다.' ) );
@@ -145,7 +145,7 @@ function thisgun_medicine_ajax() {
     );
 
     // Cache
-    $ttl = thisgun_medicine_cache_ttl();
+    $ttl = nalkkul_medicine_cache_ttl();
     if ( $ttl > 0 ) {
         set_transient( $cache_key, $result, $ttl );
     }
@@ -154,15 +154,15 @@ function thisgun_medicine_ajax() {
 }
 
 /* ──────────────────────────────────────────────
- *  3. Shortcode: [thisgun_medicine]
+ *  3. Shortcode: [nalkkul_medicine]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_medicine', 'thisgun_medicine_shortcode' );
+add_shortcode( 'nalkkul_medicine', 'nalkkul_medicine_shortcode' );
 
-function thisgun_medicine_shortcode() {
-    add_action( 'wp_footer', 'thisgun_medicine_inline_assets', 99 );
+function nalkkul_medicine_shortcode() {
+    add_action( 'wp_footer', 'nalkkul_medicine_inline_assets', 99 );
 
-    $nonce = wp_create_nonce( 'thisgun_medicine_nonce' );
+    $nonce = wp_create_nonce( 'nalkkul_medicine_nonce' );
 
     ob_start();
     ?>
@@ -205,7 +205,7 @@ function thisgun_medicine_shortcode() {
  *  4. Inline CSS & JS
  * ────────────────────────────────────────────── */
 
-function thisgun_medicine_inline_assets() {
+function nalkkul_medicine_inline_assets() {
     ?>
     <style>
     /* ── Medicine Info Styles ── */
@@ -352,7 +352,7 @@ function thisgun_medicine_inline_assets() {
             btn.disabled=true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_medicine_search');
+            fd.append('action','nalkkul_medicine_search');
             fd.append('nonce',NONCE);
             fd.append('keyword',kw);
             fd.append('page',page||1);

@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-function thisgun_related_posts_content( $content ) {
+function nalkkul_related_posts_content( $content ) {
     if ( ! is_single() || ! is_singular( 'post' ) || ! is_main_query() ) {
         return $content;
     }
@@ -66,23 +66,23 @@ function thisgun_related_posts_content( $content ) {
     ob_start();
     ?>
     <style>
-        .thisgun-related {
+        .nalkkul-related {
             margin-top: 40px;
             padding-top: 30px;
             border-top: 2px solid #e9ecef;
         }
-        .thisgun-related-title {
+        .nalkkul-related-title {
             font-size: 1.2em;
             font-weight: 700;
             margin-bottom: 16px;
             color: #333;
         }
-        .thisgun-related-grid {
+        .nalkkul-related-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 16px;
         }
-        .thisgun-related-card {
+        .nalkkul-related-card {
             background: #f8f9fa;
             border-radius: 10px;
             padding: 18px 16px;
@@ -92,12 +92,12 @@ function thisgun_related_posts_content( $content ) {
             color: inherit;
             display: block;
         }
-        .thisgun-related-card:hover {
+        .nalkkul-related-card:hover {
             transform: translateY(-3px);
             box-shadow: 0 6px 16px rgba(0,0,0,0.1);
             border-color: #1e73be;
         }
-        .thisgun-related-card .trc-cat {
+        .nalkkul-related-card .trc-cat {
             display: inline-block;
             font-size: 0.7em;
             font-weight: 600;
@@ -107,7 +107,7 @@ function thisgun_related_posts_content( $content ) {
             border-radius: 4px;
             margin-bottom: 8px;
         }
-        .thisgun-related-card .trc-title {
+        .nalkkul-related-card .trc-title {
             font-size: 0.95em;
             font-weight: 600;
             line-height: 1.4;
@@ -118,10 +118,10 @@ function thisgun_related_posts_content( $content ) {
             overflow: hidden;
             color: #333;
         }
-        .thisgun-related-card:hover .trc-title {
+        .nalkkul-related-card:hover .trc-title {
             color: #1e73be;
         }
-        .thisgun-related-card .trc-excerpt {
+        .nalkkul-related-card .trc-excerpt {
             font-size: 0.8em;
             color: #888;
             line-height: 1.4;
@@ -131,22 +131,22 @@ function thisgun_related_posts_content( $content ) {
             overflow: hidden;
         }
         @media (max-width: 600px) {
-            .thisgun-related-grid {
+            .nalkkul-related-grid {
                 grid-template-columns: 1fr;
                 gap: 10px;
             }
         }
     </style>
-    <div class="thisgun-related">
-        <div class="thisgun-related-title">📌 관련 글 추천</div>
-        <div class="thisgun-related-grid">
+    <div class="nalkkul-related">
+        <div class="nalkkul-related-title">📌 관련 글 추천</div>
+        <div class="nalkkul-related-grid">
             <?php foreach ( $related as $rp ) :
                 $cats    = get_the_category( $rp->ID );
                 $cat     = ! empty( $cats ) ? $cats[0]->name : '';
                 $excerpt = wp_strip_all_tags( $rp->post_excerpt ?: $rp->post_content );
                 $excerpt = mb_strimwidth( $excerpt, 0, 40, '...' );
                 ?>
-                <a class="thisgun-related-card" href="<?php echo esc_url( get_permalink( $rp ) ); ?>">
+                <a class="nalkkul-related-card" href="<?php echo esc_url( get_permalink( $rp ) ); ?>">
                     <?php if ( $cat ) : ?>
                         <span class="trc-cat"><?php echo esc_html( $cat ); ?></span>
                     <?php endif; ?>
@@ -162,4 +162,4 @@ function thisgun_related_posts_content( $content ) {
     $running = false;
     return $content . $html;
 }
-add_filter( 'the_content', 'thisgun_related_posts_content', 20 );
+add_filter( 'the_content', 'nalkkul_related_posts_content', 20 );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Thisgun Bus Arrival
  * Description: 버스 도착정보 조회 (국토교통부 API)
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  City codes for bus API
  * ────────────────────────────────────────────── */
-function thisgun_bus_city_codes() {
+function nalkkul_bus_city_codes() {
     return array(
         '서울'   => 11,
         '부산'   => 21,
@@ -38,10 +38,10 @@ function thisgun_bus_city_codes() {
 /* ──────────────────────────────────────────────
  *  AJAX: Search bus stops by name
  * ────────────────────────────────────────────── */
-function thisgun_bus_ajax_search_stops() {
-    check_ajax_referer( 'thisgun_bus_nonce', 'nonce' );
+function nalkkul_bus_ajax_search_stops() {
+    check_ajax_referer( 'nalkkul_bus_nonce', 'nonce' );
 
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
 
@@ -52,7 +52,7 @@ function thisgun_bus_ajax_search_stops() {
         wp_send_json_error( array( 'message' => '도시와 정류장명을 입력해주세요.' ) );
     }
 
-    $city_codes = thisgun_bus_city_codes();
+    $city_codes = nalkkul_bus_city_codes();
     if ( ! isset( $city_codes[ $city_name ] ) ) {
         wp_send_json_error( array( 'message' => '유효하지 않은 도시입니다.' ) );
     }
@@ -60,14 +60,14 @@ function thisgun_bus_ajax_search_stops() {
     $city_code = $city_codes[ $city_name ];
 
     // Cache key
-    $cache_key = 'thisgun_bus_stops_' . md5( $city_code . '_' . $stop_name );
+    $cache_key = 'nalkkul_bus_stops_' . md5( $city_code . '_' . $stop_name );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     $params = array(
-        'serviceKey' => THISGUN_DATA_GO_KR_KEY,
+        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
         'cityCode'   => $city_code,
         'nodeNm'     => $stop_name,
         'numOfRows'  => 30,
@@ -86,7 +86,7 @@ function thisgun_bus_ajax_search_stops() {
     }
     $url .= implode( '&', $query_parts );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         wp_send_json_error( array( 'message' => 'API 연결에 실패했습니다: ' . $response->get_error_message() ) );
@@ -126,16 +126,16 @@ function thisgun_bus_ajax_search_stops() {
 
     wp_send_json_success( $result );
 }
-add_action( 'wp_ajax_thisgun_bus_search_stops', 'thisgun_bus_ajax_search_stops' );
-add_action( 'wp_ajax_nopriv_thisgun_bus_search_stops', 'thisgun_bus_ajax_search_stops' );
+add_action( 'wp_ajax_nalkkul_bus_search_stops', 'nalkkul_bus_ajax_search_stops' );
+add_action( 'wp_ajax_nopriv_nalkkul_bus_search_stops', 'nalkkul_bus_ajax_search_stops' );
 
 /* ──────────────────────────────────────────────
  *  AJAX: Get arrival info for a bus stop
  * ────────────────────────────────────────────── */
-function thisgun_bus_ajax_arrival() {
-    check_ajax_referer( 'thisgun_bus_nonce', 'nonce' );
+function nalkkul_bus_ajax_arrival() {
+    check_ajax_referer( 'nalkkul_bus_nonce', 'nonce' );
 
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
 
@@ -146,7 +146,7 @@ function thisgun_bus_ajax_arrival() {
         wp_send_json_error( array( 'message' => '필수 정보가 누락되었습니다.' ) );
     }
 
-    $city_codes = thisgun_bus_city_codes();
+    $city_codes = nalkkul_bus_city_codes();
     if ( ! isset( $city_codes[ $city_name ] ) ) {
         wp_send_json_error( array( 'message' => '유효하지 않은 도시입니다.' ) );
     }
@@ -154,7 +154,7 @@ function thisgun_bus_ajax_arrival() {
     $city_code = $city_codes[ $city_name ];
 
     $params = array(
-        'serviceKey' => THISGUN_DATA_GO_KR_KEY,
+        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
         'cityCode'   => $city_code,
         'nodeId'     => $node_id,
         'numOfRows'  => 30,
@@ -173,7 +173,7 @@ function thisgun_bus_ajax_arrival() {
     }
     $url .= implode( '&', $query_parts );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         wp_send_json_error( array( 'message' => 'API 연결에 실패했습니다: ' . $response->get_error_message() ) );
@@ -236,15 +236,15 @@ function thisgun_bus_ajax_arrival() {
         'message'  => empty( $arrivals ) ? '도착 예정 버스가 없습니다.' : '',
     ) );
 }
-add_action( 'wp_ajax_thisgun_bus_arrival', 'thisgun_bus_ajax_arrival' );
-add_action( 'wp_ajax_nopriv_thisgun_bus_arrival', 'thisgun_bus_ajax_arrival' );
+add_action( 'wp_ajax_nalkkul_bus_arrival', 'nalkkul_bus_ajax_arrival' );
+add_action( 'wp_ajax_nopriv_nalkkul_bus_arrival', 'nalkkul_bus_ajax_arrival' );
 
 /* ──────────────────────────────────────────────
- *  Shortcode: [thisgun_bus]
+ *  Shortcode: [nalkkul_bus]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_bus', function () {
-    $city_codes = thisgun_bus_city_codes();
-    $nonce = wp_create_nonce( 'thisgun_bus_nonce' );
+add_shortcode( 'nalkkul_bus', function () {
+    $city_codes = nalkkul_bus_city_codes();
+    $nonce = wp_create_nonce( 'nalkkul_bus_nonce' );
 
     ob_start();
     ?>
@@ -397,7 +397,7 @@ add_shortcode( 'thisgun_bus', function () {
             btnSearch.disabled    = true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_bus_search_stops');
+            fd.append('action','nalkkul_bus_search_stops');
             fd.append('nonce', nonce);
             fd.append('city', city);
             fd.append('stop_name', name);
@@ -463,7 +463,7 @@ add_shortcode( 'thisgun_bus', function () {
             arrArea.innerHTML = '<div class="tg-bus-loading" style="display:block"><div class="spinner"></div><p>도착정보를 불러오는 중...</p></div>';
 
             var fd = new FormData();
-            fd.append('action','thisgun_bus_arrival');
+            fd.append('action','nalkkul_bus_arrival');
             fd.append('nonce', nonce);
             fd.append('city', currentCity);
             fd.append('node_id', nodeId);

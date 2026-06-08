@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun WHOIS Lookup (도메인/IP 조회)
- * Description: 한국인터넷진흥원 WHOIS API를 이용한 도메인/IP 주소 정보 조회 (shortcode: [thisgun_whois])
- * Author: ThisGun
+ * Description: 한국인터넷진흥원 WHOIS API를 이용한 도메인/IP 주소 정보 조회 (shortcode: [nalkkul_whois])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,16 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_WHOIS_DOMAIN_API', 'https://apis.data.go.kr/B551505/whois/domain_name' );
-define( 'THISGUN_WHOIS_IP_API',     'https://apis.data.go.kr/B551505/whois/ip_address' );
-define( 'THISGUN_WHOIS_RATE_LIMIT', 20 );
+define( 'NALKKUL_WHOIS_DOMAIN_API', 'https://apis.data.go.kr/B551505/whois/domain_name' );
+define( 'NALKKUL_WHOIS_IP_API',     'https://apis.data.go.kr/B551505/whois/ip_address' );
+define( 'NALKKUL_WHOIS_RATE_LIMIT', 20 );
 
 /**
  * Rate limiting per IP (using transients).
  */
-function thisgun_whois_check_rate_limit() {
+function nalkkul_whois_check_rate_limit() {
     $ip   = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key  = 'thisgun_whois_rl_' . md5( $ip );
+    $key  = 'nalkkul_whois_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -31,7 +31,7 @@ function thisgun_whois_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_WHOIS_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_WHOIS_RATE_LIMIT ) {
         return false;
     }
 
@@ -43,7 +43,7 @@ function thisgun_whois_check_rate_limit() {
 /**
  * Check if an IP address is private/reserved.
  */
-function thisgun_whois_is_private_ip( $ip ) {
+function nalkkul_whois_is_private_ip( $ip ) {
     $private_ranges = array(
         '/^127\./',            // loopback
         '/^10\./',             // class A private
@@ -67,22 +67,22 @@ function thisgun_whois_is_private_ip( $ip ) {
 /**
  * Get cache TTL.
  */
-function thisgun_whois_cache_ttl() {
-    return defined( 'THISGUN_CACHE_WHOIS' ) ? (int) THISGUN_CACHE_WHOIS : 3600;
+function nalkkul_whois_cache_ttl() {
+    return defined( 'NALKKUL_CACHE_WHOIS' ) ? (int) NALKKUL_CACHE_WHOIS : 3600;
 }
 
 /* ──────────────────────────────────────────────
  *  2. AJAX: Domain Lookup
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_whois_domain',        'thisgun_whois_domain_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_whois_domain',  'thisgun_whois_domain_ajax' );
+add_action( 'wp_ajax_nalkkul_whois_domain',        'nalkkul_whois_domain_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_whois_domain',  'nalkkul_whois_domain_ajax' );
 
-function thisgun_whois_domain_ajax() {
-    check_ajax_referer( 'thisgun_whois_nonce', 'nonce' );
+function nalkkul_whois_domain_ajax() {
+    check_ajax_referer( 'nalkkul_whois_nonce', 'nonce' );
 
-    if ( ! thisgun_whois_check_rate_limit() ) {
-        wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. (시간당 ' . THISGUN_WHOIS_RATE_LIMIT . '회)' ) );
+    if ( ! nalkkul_whois_check_rate_limit() ) {
+        wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. (시간당 ' . NALKKUL_WHOIS_RATE_LIMIT . '회)' ) );
     }
 
     $domain = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
@@ -99,25 +99,21 @@ function thisgun_whois_domain_ajax() {
     }
 
     // Check cache
-    $cache_key = 'thisgun_whois_d_' . md5( $domain );
+    $cache_key = 'nalkkul_whois_d_' . md5( $domain );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // Call API
-    $api_key = defined( 'THISGUN_DATA_GO_KR_KEY' ) ? THISGUN_DATA_GO_KR_KEY : '';
+    $api_key = defined( 'NALKKUL_DATA_GO_KR_KEY' ) ? NALKKUL_DATA_GO_KR_KEY : '';
     if ( empty( $api_key ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
 
-    $url = add_query_arg( array(
-        'serviceKey' => $api_key,
-        'query'      => $domain,
-        'answer'     => 'json',
-    ), THISGUN_WHOIS_DOMAIN_API );
+    $url = NALKKUL_WHOIS_DOMAIN_API . '?serviceKey=' . rawurlencode( $api_key ) . '&query=' . rawurlencode( $domain ) . '&answer=json';
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         wp_send_json_error( array( 'message' => 'API 요청 중 오류가 발생했습니다: ' . $response->get_error_message() ) );
@@ -138,38 +134,54 @@ function thisgun_whois_domain_ajax() {
         wp_send_json_error( array( 'message' => 'API 응답을 처리할 수 없습니다.' ) );
     }
 
-    // Parse domain info from response
-    $d = $body['response']['result']['domain'] ?? $body['domain'] ?? $body['whois']['domain'] ?? null;
+    // Check result code
+    $result_code = $body['response']['result']['result_code'] ?? '';
+    if ( $result_code && $result_code !== '10000' ) {
+        $result_msg = $body['response']['result']['result_msg'] ?? '';
+        if ( strpos( $result_msg, '부정확' ) !== false ) {
+            wp_send_json_error( array( 'message' => '이 도메인은 조회할 수 없습니다. 한국 도메인(.kr, .co.kr, .or.kr 등)만 지원됩니다. 해외 도메인(.com, .net 등)은 조회가 불가합니다.' ) );
+        }
+        wp_send_json_error( array( 'message' => '조회 실패: ' . $result_msg ) );
+    }
+
+    // Parse domain info - Korean WHOIS returns krdomain structure
+    $d = $body['response']['whois']['krdomain']
+        ?? $body['response']['result']['domain']
+        ?? $body['whois']['krdomain']
+        ?? $body['whois']['domain']
+        ?? null;
 
     if ( empty( $d ) ) {
         // Try alternate response structures
-        if ( isset( $body['response']['result'] ) ) {
+        if ( isset( $body['response']['whois'] ) ) {
+            $d = $body['response']['whois'];
+        } elseif ( isset( $body['response']['result'] ) && isset( $body['response']['result']['name'] ) ) {
             $d = $body['response']['result'];
-        } elseif ( isset( $body['whois'] ) ) {
-            $d = $body['whois'];
         }
     }
 
     if ( empty( $d ) ) {
-        wp_send_json_error( array( 'message' => '도메인 정보를 찾을 수 없습니다.' ) );
+        wp_send_json_error( array( 'message' => '도메인 정보를 찾을 수 없습니다. 한국 도메인(.kr, .co.kr, .or.kr 등)만 조회 가능합니다.' ) );
     }
 
     $result = array(
         'type'                  => 'domain',
         'name'                  => $d['name'] ?? $d['domainName'] ?? $domain,
-        'registrant'            => $d['registrant'] ?? '',
-        'registrantAddress'     => $d['registrantAddress'] ?? '',
-        'administrativeContact' => $d['administrativeContact'] ?? '',
-        'registDate'            => $d['registDate'] ?? $d['regDate'] ?? '',
+        'registrant'            => $d['regName'] ?? $d['registrant'] ?? '',
+        'registrantAddress'     => $d['addr'] ?? $d['registrantAddress'] ?? '',
+        'administrativeContact' => $d['adminName'] ?? $d['administrativeContact'] ?? '',
+        'adminEmail'            => $d['adminEmail'] ?? '',
+        'adminPhone'            => $d['adminPhone'] ?? '',
+        'registDate'            => $d['regDate'] ?? $d['registDate'] ?? '',
         'lastUpdatedDate'       => $d['lastUpdatedDate'] ?? $d['updDate'] ?? '',
-        'expirationDate'        => $d['expirationDate'] ?? $d['expDate'] ?? '',
+        'expirationDate'        => $d['endDate'] ?? $d['expirationDate'] ?? $d['expDate'] ?? '',
         'registrar'             => $d['registrar'] ?? '',
         'dnssec'                => $d['dnssec'] ?? '',
         'nameServer'            => $d['nameServer'] ?? $d['nameServers'] ?? '',
     );
 
     // Cache result
-    $ttl = thisgun_whois_cache_ttl();
+    $ttl = nalkkul_whois_cache_ttl();
     if ( $ttl > 0 ) {
         set_transient( $cache_key, $result, $ttl );
     }
@@ -181,14 +193,14 @@ function thisgun_whois_domain_ajax() {
  *  3. AJAX: IP Lookup
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_whois_ip',        'thisgun_whois_ip_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_whois_ip',  'thisgun_whois_ip_ajax' );
+add_action( 'wp_ajax_nalkkul_whois_ip',        'nalkkul_whois_ip_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_whois_ip',  'nalkkul_whois_ip_ajax' );
 
-function thisgun_whois_ip_ajax() {
-    check_ajax_referer( 'thisgun_whois_nonce', 'nonce' );
+function nalkkul_whois_ip_ajax() {
+    check_ajax_referer( 'nalkkul_whois_nonce', 'nonce' );
 
-    if ( ! thisgun_whois_check_rate_limit() ) {
-        wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. (시간당 ' . THISGUN_WHOIS_RATE_LIMIT . '회)' ) );
+    if ( ! nalkkul_whois_check_rate_limit() ) {
+        wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. (시간당 ' . NALKKUL_WHOIS_RATE_LIMIT . '회)' ) );
     }
 
     $ip = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
@@ -200,30 +212,26 @@ function thisgun_whois_ip_ajax() {
     }
 
     // Block private/reserved IPs
-    if ( thisgun_whois_is_private_ip( $ip ) ) {
+    if ( nalkkul_whois_is_private_ip( $ip ) ) {
         wp_send_json_error( array( 'message' => '사설/예약 IP 주소는 조회할 수 없습니다.' ) );
     }
 
     // Check cache
-    $cache_key = 'thisgun_whois_ip_' . md5( $ip );
+    $cache_key = 'nalkkul_whois_ip_' . md5( $ip );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // Call API
-    $api_key = defined( 'THISGUN_DATA_GO_KR_KEY' ) ? THISGUN_DATA_GO_KR_KEY : '';
+    $api_key = defined( 'NALKKUL_DATA_GO_KR_KEY' ) ? NALKKUL_DATA_GO_KR_KEY : '';
     if ( empty( $api_key ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
 
-    $url = add_query_arg( array(
-        'serviceKey' => $api_key,
-        'query'      => $ip,
-        'answer'     => 'json',
-    ), THISGUN_WHOIS_IP_API );
+    $url = NALKKUL_WHOIS_IP_API . '?serviceKey=' . rawurlencode( $api_key ) . '&query=' . rawurlencode( $ip ) . '&answer=json';
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         wp_send_json_error( array( 'message' => 'API 요청 중 오류가 발생했습니다: ' . $response->get_error_message() ) );
@@ -244,14 +252,25 @@ function thisgun_whois_ip_ajax() {
         wp_send_json_error( array( 'message' => 'API 응답을 처리할 수 없습니다.' ) );
     }
 
+    // Check result code
+    $ip_result_code = $body['response']['result']['result_code'] ?? '';
+    if ( $ip_result_code && $ip_result_code !== '10000' ) {
+        wp_send_json_error( array( 'message' => 'IP 조회 실패: ' . ( $body['response']['result']['result_msg'] ?? '알 수 없는 오류' ) ) );
+    }
+
     // Parse IP info
-    $w = $body['whois'] ?? $body['response']['result']['whois'] ?? $body['response']['result'] ?? null;
+    $w = $body['response']['whois'] ?? $body['whois'] ?? $body['response']['result']['whois'] ?? null;
+    if ( empty( $w ) && isset( $body['response']['whois'] ) ) {
+        $w = $body['response']['whois'];
+    }
 
     if ( empty( $w ) ) {
         wp_send_json_error( array( 'message' => 'IP 정보를 찾을 수 없습니다.' ) );
     }
 
-    $isp     = $w['ISP'] ?? $w['isp'] ?? array();
+    // API returns korean.ISP or ISP directly
+    $korean  = $w['korean'] ?? $w;
+    $isp     = $korean['ISP'] ?? $w['ISP'] ?? $w['isp'] ?? array();
     $netinfo = $isp['netinfo'] ?? $isp['netInfo'] ?? array();
 
     $result = array(
@@ -266,7 +285,7 @@ function thisgun_whois_ip_ajax() {
     );
 
     // Cache result
-    $ttl = thisgun_whois_cache_ttl();
+    $ttl = nalkkul_whois_cache_ttl();
     if ( $ttl > 0 ) {
         set_transient( $cache_key, $result, $ttl );
     }
@@ -275,16 +294,16 @@ function thisgun_whois_ip_ajax() {
 }
 
 /* ──────────────────────────────────────────────
- *  4. Shortcode: [thisgun_whois]
+ *  4. Shortcode: [nalkkul_whois]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_whois', 'thisgun_whois_shortcode' );
+add_shortcode( 'nalkkul_whois', 'nalkkul_whois_shortcode' );
 
-function thisgun_whois_shortcode() {
+function nalkkul_whois_shortcode() {
     // Enqueue inline styles and scripts
-    add_action( 'wp_footer', 'thisgun_whois_inline_assets', 99 );
+    add_action( 'wp_footer', 'nalkkul_whois_inline_assets', 99 );
 
-    $nonce = wp_create_nonce( 'thisgun_whois_nonce' );
+    $nonce = wp_create_nonce( 'nalkkul_whois_nonce' );
 
     ob_start();
     ?>
@@ -334,7 +353,7 @@ function thisgun_whois_shortcode() {
  *  5. Inline CSS & JS
  * ────────────────────────────────────────────── */
 
-function thisgun_whois_inline_assets() {
+function nalkkul_whois_inline_assets() {
     ?>
     <style>
     /* ── WHOIS Lookup Styles ── */
@@ -509,7 +528,7 @@ function thisgun_whois_inline_assets() {
             domainBtn.disabled = true;
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_whois_domain');
+            fd.append('action', 'nalkkul_whois_domain');
             fd.append('nonce', NONCE);
             fd.append('query', query);
 
@@ -640,7 +659,7 @@ function thisgun_whois_inline_assets() {
             ipBtn.disabled = true;
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_whois_ip');
+            fd.append('action', 'nalkkul_whois_ip');
             fd.append('nonce', NONCE);
             fd.append('query', query);
 

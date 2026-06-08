@@ -9,17 +9,17 @@
 if (!defined('ABSPATH')) exit;
 
 // Future: Claude API integration
-// define('THISGUN_CLAUDE_API_KEY', ''); // Set in wp-config.php
+// define('NALKKUL_CLAUDE_API_KEY', ''); // Set in wp-config.php
 // If rule-based matching fails AND API key is set, call Claude API
 
 /**
  * AJAX handler for AI chat (Ollama / Claude)
  */
-add_action('wp_ajax_thisgun_chatbot_ai', 'thisgun_chatbot_ai');
-add_action('wp_ajax_nopriv_thisgun_chatbot_ai', 'thisgun_chatbot_ai');
+add_action('wp_ajax_nalkkul_chatbot_ai', 'nalkkul_chatbot_ai');
+add_action('wp_ajax_nopriv_nalkkul_chatbot_ai', 'nalkkul_chatbot_ai');
 
-function thisgun_chatbot_ai() {
-    check_ajax_referer('thisgun_chatbot_nonce', 'nonce');
+function nalkkul_chatbot_ai() {
+    check_ajax_referer('nalkkul_chatbot_nonce', 'nonce');
 
     $user_msg = sanitize_textarea_field($_POST['message'] ?? '');
     if (empty($user_msg)) {
@@ -28,7 +28,7 @@ function thisgun_chatbot_ai() {
 
     // Rate limiting: 20 AI requests per IP per hour
     $ip = sanitize_text_field($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
-    $rl_key = 'thisgun_chatai_rl_' . md5($ip);
+    $rl_key = 'nalkkul_chatai_rl_' . md5($ip);
     $rl = get_transient($rl_key);
     if ($rl && $rl >= 20) {
         wp_send_json_error(['message' => 'AI 응답 한도를 초과했습니다. 잠시 후 다시 시도해주세요.']);
@@ -53,46 +53,46 @@ function thisgun_chatbot_ai() {
     }
 
     // RAG: 사용자 질문과 관련된 콘텐츠 검색
-    $search_result = thisgun_chatbot_search_formatted($user_msg);
+    $search_result = nalkkul_chatbot_search_formatted($user_msg);
 
     if ($search_result !== null) {
         // 검색 결과가 있으면: AI 호출 없이 직접 반환 (빠르고 정확)
-        thisgun_chatbot_log($user_msg, $search_result, 'search');
+        nalkkul_chatbot_log($user_msg, $search_result, 'search');
         wp_send_json_success(['reply' => $search_result]);
         return;
     }
 
     // 검색 결과 없으면: AI에게 일반 대화 위임
-    $system_prompt = "당신은 '무엇이든알아보자' 사이트(study.thisgun.net)의 AI 도우미입니다. 한국어로 간결하게 답변. 모르는 건 '정확한 정보를 위해 검색엔진을 이용해주세요'라고 안내.";
+    $system_prompt = "당신은 '날꿀닷컴' 사이트(nalkkul.com)의 AI 도우미입니다. 사이트 정체성은 '공공데이터 기반 무료 생활 도구'입니다. 한국어로 간결하게 답변하고, 운세·게임·오락성 서비스보다 주식 분석, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 핵심 도구를 안내하세요. 모르는 건 공식 기관 자료 확인을 권하세요.";
     $system_prompt .= "\n사이트맵: /sitemap-page/ , 문의: thisgun@naver.com";
 
     $messages = [['role' => 'system', 'content' => $system_prompt]];
     $messages = array_merge($messages, $history);
     $messages[] = ['role' => 'user', 'content' => $user_msg];
 
-    $ai_engine = defined('THISGUN_CHATBOT_AI') ? THISGUN_CHATBOT_AI : '';
+    $ai_engine = defined('NALKKUL_CHATBOT_AI') ? NALKKUL_CHATBOT_AI : '';
 
     if ($ai_engine === 'ollama') {
-        $reply = thisgun_chatbot_call_ollama($messages);
+        $reply = nalkkul_chatbot_call_ollama($messages);
     } elseif ($ai_engine === 'claude') {
-        $reply = thisgun_chatbot_call_claude($messages);
+        $reply = nalkkul_chatbot_call_claude($messages);
     } else {
         wp_send_json_error(['message' => 'AI 엔진이 설정되지 않았습니다.']);
         return;
     }
 
     if (is_wp_error($reply)) {
-        thisgun_chatbot_log($user_msg, $reply->get_error_message(), 'error');
+        nalkkul_chatbot_log($user_msg, $reply->get_error_message(), 'error');
         wp_send_json_error(['message' => $reply->get_error_message()]);
     } else {
-        thisgun_chatbot_log($user_msg, $reply, 'ai');
+        nalkkul_chatbot_log($user_msg, $reply, 'ai');
         wp_send_json_success(['reply' => $reply]);
     }
 }
 
-function thisgun_chatbot_call_ollama($messages) {
-    $url = defined('THISGUN_OLLAMA_URL') ? THISGUN_OLLAMA_URL : '';
-    $model = defined('THISGUN_OLLAMA_MODEL') ? THISGUN_OLLAMA_MODEL : 'qwen2.5:14b';
+function nalkkul_chatbot_call_ollama($messages) {
+    $url = defined('NALKKUL_OLLAMA_URL') ? NALKKUL_OLLAMA_URL : '';
+    $model = defined('NALKKUL_OLLAMA_MODEL') ? NALKKUL_OLLAMA_MODEL : 'qwen2.5:14b';
 
     if (empty($url)) {
         return new WP_Error('no_url', 'Ollama URL이 설정되지 않았습니다.');
@@ -122,8 +122,8 @@ function thisgun_chatbot_call_ollama($messages) {
     return $body['message']['content'] ?? 'AI 응답을 생성하지 못했습니다.';
 }
 
-function thisgun_chatbot_call_claude($messages) {
-    $api_key = defined('THISGUN_CLAUDE_API_KEY') ? THISGUN_CLAUDE_API_KEY : '';
+function nalkkul_chatbot_call_claude($messages) {
+    $api_key = defined('NALKKUL_CLAUDE_API_KEY') ? NALKKUL_CLAUDE_API_KEY : '';
 
     if (empty($api_key)) {
         return new WP_Error('no_key', 'Claude API 키가 설정되지 않았습니다.');
@@ -163,11 +163,44 @@ function thisgun_chatbot_call_claude($messages) {
     return $body['content'][0]['text'] ?? 'AI 응답을 생성하지 못했습니다.';
 }
 
+function nalkkul_chatbot_is_public_result($post) {
+    if (!$post instanceof WP_Post) {
+        return false;
+    }
+
+    if (get_post_meta($post->ID, '_yoast_wpseo_meta-robots-noindex', true) === '1') {
+        return false;
+    }
+
+    if ($post->post_type === 'page') {
+        $allowed_pages = [
+            'home',
+            'sitemap-page',
+            'stock-analysis',
+            'real-estate',
+            'rent-price',
+            'real-estate-dashboard',
+            'air-quality',
+            'hospital',
+            'pharmacy',
+            'biz-check',
+            'company-info',
+            'safety',
+            'about',
+            'contact',
+        ];
+
+        return in_array($post->post_name, $allowed_pages, true);
+    }
+
+    return true;
+}
+
 /**
  * RAG: Search and return formatted result (no AI needed)
  * Returns null if no results found
  */
-function thisgun_chatbot_search_formatted($user_msg) {
+function nalkkul_chatbot_search_formatted($user_msg) {
     // 검색 의도 감지
     $search_triggers = ['검색', '찾아', '추천', '관련', '최근 글', '최신 글', '올라온 글', '업데이트', '볼만한', '읽을만한'];
     $is_search = false;
@@ -221,10 +254,12 @@ function thisgun_chatbot_search_formatted($user_msg) {
         ]);
     }
 
+    $posts = array_values(array_filter($posts, 'nalkkul_chatbot_is_public_result'));
+
     if (empty($posts)) return null;
 
     // 포맷팅
-    $reply = "관련 글을 찾았어요! 📚\n\n";
+    $reply = "관련 페이지를 찾았습니다.\n\n";
     $idx = 1;
     foreach ($posts as $p) {
         $title = $p->post_title;
@@ -232,7 +267,7 @@ function thisgun_chatbot_search_formatted($user_msg) {
         $reply .= "{$idx}. {$title}\n→ {$url}\n\n";
         $idx++;
     }
-    $reply .= "원하는 글을 클릭해서 확인해보세요! 😊";
+    $reply .= "원하는 페이지를 클릭해서 확인해보세요.";
 
     return $reply;
 }
@@ -240,7 +275,7 @@ function thisgun_chatbot_search_formatted($user_msg) {
 /**
  * RAG: Search site content based on user message (for AI context)
  */
-function thisgun_chatbot_search_content($user_msg) {
+function nalkkul_chatbot_search_content($user_msg) {
     // 검색 관련 키워드 감지
     $search_triggers = ['검색', '찾아', '알려', '추천', '관련', '있어', '있나', '뭐야', '뭐가', '어디', '어떤', '최근', '글', '포스트', '기사'];
     $is_search = false;
@@ -357,8 +392,8 @@ function thisgun_chatbot_search_content($user_msg) {
  * Dynamic context: recent posts, stats, etc.
  * Cached for 30 minutes to avoid DB overhead
  */
-function thisgun_chatbot_get_dynamic_context() {
-    $cached = get_transient('thisgun_chatbot_context');
+function nalkkul_chatbot_get_dynamic_context() {
+    $cached = get_transient('nalkkul_chatbot_context');
     if (false !== $cached) return $cached;
 
     $context = "현재 날짜: " . date('Y년 m월 d일') . "\n\n";
@@ -417,14 +452,14 @@ function thisgun_chatbot_get_dynamic_context() {
         }
     }
 
-    set_transient('thisgun_chatbot_context', $context, 30 * MINUTE_IN_SECONDS);
+    set_transient('nalkkul_chatbot_context', $context, 30 * MINUTE_IN_SECONDS);
     return $context;
 }
 
 /**
  * Chat log DB table creation
  */
-function thisgun_chatbot_create_log_table() {
+function nalkkul_chatbot_create_log_table() {
     global $wpdb;
     $table = $wpdb->prefix . 'chatbot_logs';
     if ($wpdb->get_var("SHOW TABLES LIKE '{$table}'") === $table) return;
@@ -441,12 +476,12 @@ function thisgun_chatbot_create_log_table() {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     ) {$charset};");
 }
-add_action('init', 'thisgun_chatbot_create_log_table');
+add_action('init', 'nalkkul_chatbot_create_log_table');
 
 /**
  * Save chat log
  */
-function thisgun_chatbot_log($question, $answer, $type = 'rule', $time = 0) {
+function nalkkul_chatbot_log($question, $answer, $type = 'rule', $time = 0) {
     global $wpdb;
     $wpdb->insert($wpdb->prefix . 'chatbot_logs', [
         'user_message'  => mb_substr($question, 0, 1000),
@@ -462,15 +497,15 @@ function thisgun_chatbot_log($question, $answer, $type = 'rule', $time = 0) {
 /**
  * AJAX: Log rule-based responses from JS
  */
-add_action('wp_ajax_thisgun_chatbot_log', 'thisgun_chatbot_log_ajax');
-add_action('wp_ajax_nopriv_thisgun_chatbot_log', 'thisgun_chatbot_log_ajax');
+add_action('wp_ajax_nalkkul_chatbot_log', 'nalkkul_chatbot_log_ajax');
+add_action('wp_ajax_nopriv_nalkkul_chatbot_log', 'nalkkul_chatbot_log_ajax');
 
-function thisgun_chatbot_log_ajax() {
-    check_ajax_referer('thisgun_chatbot_nonce', 'nonce');
+function nalkkul_chatbot_log_ajax() {
+    check_ajax_referer('nalkkul_chatbot_nonce', 'nonce');
     $q = sanitize_textarea_field($_POST['question'] ?? '');
     $a = sanitize_textarea_field($_POST['answer'] ?? '');
     if (!empty($q)) {
-        thisgun_chatbot_log($q, $a, 'rule');
+        nalkkul_chatbot_log($q, $a, 'rule');
     }
     wp_send_json_success();
 }
@@ -484,13 +519,13 @@ add_action('admin_menu', function() {
         '💬 챗봇 로그',
         'manage_options',
         'chatbot-logs',
-        'thisgun_chatbot_logs_page',
+        'nalkkul_chatbot_logs_page',
         'dashicons-format-chat',
         58
     );
 });
 
-function thisgun_chatbot_logs_page() {
+function nalkkul_chatbot_logs_page() {
     // 브라우저 캐시 방지
     header('Cache-Control: no-cache, no-store, must-revalidate');
     header('Pragma: no-cache');
@@ -620,7 +655,7 @@ function thisgun_chatbot_logs_page() {
             function loadLogs() {
                 var params = new URLSearchParams(window.location.search);
                 var fd = new FormData();
-                fd.append('action', 'thisgun_chatbot_get_logs');
+                fd.append('action', 'nalkkul_chatbot_get_logs');
                 fd.append('nonce', nonce);
                 fd.append('s', params.get('s') || '');
                 fd.append('type', params.get('type') || '');
@@ -654,9 +689,9 @@ function thisgun_chatbot_logs_page() {
 /**
  * AJAX: Load chatbot logs for admin page (no cache)
  */
-add_action('wp_ajax_thisgun_chatbot_get_logs', 'thisgun_chatbot_get_logs_ajax');
+add_action('wp_ajax_nalkkul_chatbot_get_logs', 'nalkkul_chatbot_get_logs_ajax');
 
-function thisgun_chatbot_get_logs_ajax() {
+function nalkkul_chatbot_get_logs_ajax() {
     if (!current_user_can('manage_options')) wp_send_json_error();
     check_ajax_referer('chatbot_logs_ajax', 'nonce');
 
@@ -713,11 +748,11 @@ function thisgun_chatbot_get_logs_ajax() {
 /**
  * AJAX handler for contact form submission
  */
-add_action('wp_ajax_thisgun_chatbot_contact', 'thisgun_chatbot_contact');
-add_action('wp_ajax_nopriv_thisgun_chatbot_contact', 'thisgun_chatbot_contact');
+add_action('wp_ajax_nalkkul_chatbot_contact', 'nalkkul_chatbot_contact');
+add_action('wp_ajax_nopriv_nalkkul_chatbot_contact', 'nalkkul_chatbot_contact');
 
-function thisgun_chatbot_contact() {
-    check_ajax_referer('thisgun_chatbot_nonce', 'nonce');
+function nalkkul_chatbot_contact() {
+    check_ajax_referer('nalkkul_chatbot_nonce', 'nonce');
 
     $name    = sanitize_text_field($_POST['name'] ?? '');
     $email   = sanitize_email($_POST['email'] ?? '');
@@ -728,7 +763,7 @@ function thisgun_chatbot_contact() {
     }
 
     $to      = 'thisgun@naver.com';
-    $subject = "[무엇이든알아보자] 챗봇 문의 - {$name}님";
+    $subject = "[날꿀닷컴] 챗봇 문의 - {$name}님";
     $body    = "이름: {$name}\n이메일: {$email}\n\n문의 내용:\n{$message}";
     $headers = ['Reply-To: ' . $email];
 
@@ -744,14 +779,14 @@ function thisgun_chatbot_contact() {
 /**
  * Enqueue chatbot assets on front-end only
  */
-add_action('wp_footer', 'thisgun_chatbot_render', 99);
+add_action('wp_footer', 'nalkkul_chatbot_render', 99);
 
-function thisgun_chatbot_render() {
+function nalkkul_chatbot_render() {
     if (is_admin()) return;
 
-    $nonce = wp_create_nonce('thisgun_chatbot_nonce');
+    $nonce = wp_create_nonce('nalkkul_chatbot_nonce');
     $ajax_url = admin_url('admin-ajax.php');
-    $ai_engine = defined('THISGUN_CHATBOT_AI') ? THISGUN_CHATBOT_AI : '';
+    $ai_engine = defined('NALKKUL_CHATBOT_AI') ? NALKKUL_CHATBOT_AI : '';
     ?>
 
 <!-- Chatbot CSS -->
@@ -1104,6 +1139,10 @@ body.dark-mode .tg-chat-contact-form textarea {
 
 /* ===== Mobile ===== */
 @media (max-width: 480px) {
+    #tg-chatbot-toggle {
+        display: none !important;
+    }
+
     #tg-chatbot-window {
         bottom: 0 !important;
         right: 0 !important;
@@ -1123,7 +1162,7 @@ body.dark-mode .tg-chat-contact-form textarea {
 
 <div id="tg-chatbot-window">
     <div class="tg-chat-header">
-        <span class="tg-chat-header-title">무엇이든 물어보세요! 💬</span>
+        <span class="tg-chat-header-title">날꿀닷컴 도구 안내</span>
         <button class="tg-chat-close" aria-label="닫기">&times;</button>
     </div>
     <div class="tg-chat-messages" id="tg-chat-messages"></div>
@@ -1147,101 +1186,83 @@ body.dark-mode .tg-chat-contact-form textarea {
     /* ===== Knowledge Base ===== */
     var knowledgeBase = {
         services: {
-            keywords: ["서비스", "뭐 있", "할 수 있", "기능"],
-            response: "저희 사이트에서는 다양한 서비스를 제공합니다!\n\n🔮 운세: 타로, 사주, 궁합\n🧠 심리테스트: MBTI, 연애스타일 외 5종\n🎮 게임: 이상형월드컵, 끝말잇기 외 8종\n🧮 계산기: 연봉, 대출, BMI 외 10종\n📚 학습: 맞춤법, 상식퀴즈, 사자성어\n🔧 유틸리티: QR코드, 비밀번호 생성기\n📊 정보조회: 미세먼지, 증시, 약국찾기\n\n어떤 서비스가 궁금하세요?",
+            keywords: ["서비스", "뭐 있", "할 수 있", "기능", "도구"],
+            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구를 제공합니다.\n\n- 투자·사업: 주식 분석, 사업자등록 상태, 기업정보\n- 부동산: 아파트 실거래가, 전월세 실거래가\n- 생활 데이터: 미세먼지, 병원, 약국, 지역 안전도\n\n전체 목록은 /sitemap-page/ 에서 확인할 수 있습니다.",
             buttons: [
-                {text: "🔮 운세", action: "운세"},
-                {text: "🧮 계산기", action: "계산기"},
-                {text: "🎮 게임", action: "게임"}
+                {text: "정보조회", action: "정보조회"},
+                {text: "부동산", action: "부동산"},
+                {text: "금융 도구", action: "금융"}
             ]
         },
-        fortune: {
-            keywords: ["운세", "타로", "사주", "궁합", "점", "운명"],
-            response: "운세 서비스를 이용해보세요! 🔮\n\n🃏 타로 카드 리딩 → /tarot/\n🏛️ 사주팔자 풀이 → /saju/\n💕 궁합 보기 → /gunghap/\n💑 이름 궁합 → /name-match/\n\n모두 무료입니다!",
+        finance: {
+            keywords: ["금융", "투자", "주식", "증시", "연봉", "대출", "이자", "실수령액"],
+            response: "투자·사업 확인에 가까운 핵심 도구입니다.\n\n- 주식 분석 대시보드 → /stock-analysis/\n- 사업자등록 상태조회 → /biz-check/\n- 기업정보 조회 → /company-info/\n\n투자와 거래 판단은 참고용으로만 활용하고, 중요한 결정 전에는 공식 자료와 전문가 확인을 함께 이용해 주세요.",
             links: [
-                {text: "🃏 타로 보러가기", url: "/tarot/"},
-                {text: "🏛️ 사주 보러가기", url: "/saju/"},
-                {text: "💕 궁합 보러가기", url: "/gunghap/"}
+                {text: "주식 분석", url: "/stock-analysis/"},
+                {text: "사업자 조회", url: "/biz-check/"},
+                {text: "기업정보", url: "/company-info/"}
             ]
         },
-        quiz: {
-            keywords: ["심리", "테스트", "mbti", "성격", "연애", "전생", "동물", "색깔"],
-            response: "재미있는 심리 테스트를 해보세요! 🧠\n\n🧠 MBTI 테스트 → /mbti-test/\n💝 연애 스타일 → /love-test/\n🔮 전생 테스트 → /past-life-test/\n🌈 색깔 성격 → /color-test/\n🐾 닮은 동물 → /animal-test/",
+        realestate: {
+            keywords: ["부동산", "아파트", "실거래", "실거래가", "전월세", "전세", "월세", "매매", "집값"],
+            response: "부동산 데이터 도구입니다.\n\n- 아파트 실거래가 조회 → /real-estate/\n- 전월세 실거래가 조회 → /rent-price/\n- 부동산 종합 대시보드 → /real-estate-dashboard/\n\n실거래가는 신고 자료 기준이라 최근 거래는 늦게 반영될 수 있습니다.",
             links: [
-                {text: "🧠 MBTI 테스트", url: "/mbti-test/"},
-                {text: "💝 연애 스타일", url: "/love-test/"}
-            ]
-        },
-        game: {
-            keywords: ["게임", "놀이", "월드컵", "끝말", "야구", "반응", "타이핑", "로또", "밸런스", "이모지"],
-            response: "재미있는 게임을 즐겨보세요! 🎮\n\n🏆 이상형 월드컵 → /worldcup/\n⚖️ 밸런스 게임 → /balance-game/\n⚾ 숫자 야구 → /number-baseball/\n💬 끝말잇기 → /word-chain/\n⚡ 반응속도 → /reaction-test/\n⌨️ 타이핑 → /typing-test/\n🎰 로또 생성 → /lotto-generator/",
-            links: [
-                {text: "🏆 이상형 월드컵", url: "/worldcup/"},
-                {text: "⚾ 숫자 야구", url: "/number-baseball/"}
+                {text: "아파트 실거래가", url: "/real-estate/"},
+                {text: "전월세 실거래가", url: "/rent-price/"}
             ]
         },
         calculator: {
-            keywords: ["계산기", "계산", "연봉", "대출", "퇴직금", "bmi", "학점", "글자수", "단위", "환율", "연차", "칼로리"],
-            response: "다양한 계산기를 이용하세요! 🧮\n\n💰 연봉 실수령액 → /salary-calculator/\n🏦 대출 이자 → /loan-calculator/\n💼 퇴직금 → /retirement-calculator/\n💱 환율 → /exchange-calculator/\n⚖️ BMI → /bmi-calculator/\n🍔 칼로리 → /calorie-calculator/\n📅 D-day → /dday-calculator/\n📋 연차 → /annual-leave-calculator/",
+            keywords: ["계산기", "계산", "연봉", "대출", "퇴직금", "환율", "연차"],
+            response: "현재 애드센스 심사 전에는 얇은 계산기보다 공공데이터 기반 핵심 도구를 우선 안내하고 있습니다.\n\n- 부동산 종합 대시보드 → /real-estate-dashboard/\n- 전월세 실거래가 → /rent-price/\n- 사업자등록 상태조회 → /biz-check/\n\n계산기류는 보강 후 다시 적극 노출할 예정입니다.",
             links: [
-                {text: "💰 연봉 계산기", url: "/salary-calculator/"},
-                {text: "🏦 대출 계산기", url: "/loan-calculator/"}
+                {text: "부동산", url: "/real-estate-dashboard/"},
+                {text: "전월세", url: "/rent-price/"},
+                {text: "사업자 조회", url: "/biz-check/"}
             ]
         },
         info: {
-            keywords: ["미세먼지", "날씨", "약국", "병원", "증시", "주식", "기업", "사업자", "리콜", "의약품", "공휴일", "버스", "우편번호", "주소"],
-            response: "실시간 정보 조회 서비스입니다! 📊\n\n🌫️ 미세먼지 → /air-quality/\n🏥 병원 찾기 → /hospital/\n💊 약국 찾기 → /pharmacy/\n📈 주식시세 → /stock-price/\n🏢 기업정보 → /company-info/\n📋 사업자조회 → /biz-check/\n⚠️ 리콜정보 → /car-recall/\n💊 의약품 → /medicine/\n📅 공휴일 → /holidays/\n🚌 버스도착 → /bus-arrival/\n📮 우편번호 → /zipcode/"
-        },
-        education: {
-            keywords: ["맞춤법", "상식", "퀴즈", "사자성어", "속담", "명언", "공부", "학습"],
-            response: "학습/교양 콘텐츠입니다! 📚\n\n✏️ 맞춤법 퀴즈 → /spelling-quiz/\n🧠 상식 퀴즈 → /trivia-quiz/\n📖 사자성어 사전 → /idiom-dictionary/\n💬 속담 퀴즈 → /proverb-quiz/\n✨ 오늘의 명언 → /daily-quote/"
-        },
-        utility: {
-            keywords: ["qr", "큐알", "비밀번호", "색상", "닉네임", "편지", "생일", "카드", "작명", "이름 짓"],
-            response: "유용한 도구들입니다! 🔧\n\n📱 QR코드 생성 → /qr-generator/\n🔑 비밀번호 생성 → /password-generator/\n🎨 색상 변환 → /color-converter/\n👶 작명기 → /baby-name/\n✉️ 편지 생성 → /letter-generator/\n🎂 생일 카드 → /birthday-card/\n🏷️ 닉네임 생성 → /nickname-generator/"
-        },
-        community: {
-            keywords: ["방명록", "투표", "커뮤니티", "글 남기", "의견"],
-            response: "커뮤니티에 참여해보세요! 👋\n\n📝 방명록 → /guestbook/\n🗳️ 투표 → /vote/",
+            keywords: ["정보조회", "미세먼지", "대기질", "약국", "병원", "기업", "사업자", "의약품", "안전", "공휴일", "주소"],
+            response: "생활 데이터 조회 도구입니다.\n\n- 미세먼지 실시간 조회 → /air-quality/\n- 병원 찾기 → /hospital/\n- 약국 찾기 → /pharmacy/\n- 사업자등록 상태조회 → /biz-check/\n- 기업정보 조회 → /company-info/\n- 지역 안전도 조회 → /safety/",
             links: [
-                {text: "📝 방명록 가기", url: "/guestbook/"}
+                {text: "미세먼지", url: "/air-quality/"},
+                {text: "병원 찾기", url: "/hospital/"},
+                {text: "사업자 조회", url: "/biz-check/"}
             ]
         },
         auth: {
             keywords: ["회원가입", "가입", "로그인", "비밀번호 찾기", "계정", "프로필"],
-            response: "회원 관련 안내입니다! 👤\n\n📝 회원가입 → /register/\n🔑 로그인 → /login/\n👤 내 프로필 → /my-profile/\n🔒 비밀번호 재설정 → /reset-password/\n\n회원가입하시면 이용 기록이 저장됩니다!"
+            response: "현재 날꿀닷컴의 핵심 도구는 대부분 비회원으로 사용할 수 있습니다.\n\nAdSense 심사 전에는 로그인·회원 페이지를 검색 노출 대상에서 제외하고, 공공데이터 도구 중심으로 운영하고 있습니다. 문의가 필요하면 /contact/ 를 이용해 주세요."
         },
         blog: {
             keywords: ["블로그 보기", "블로그 가기", "블로그 주소", "포스트 목록", "전체 글 목록"],
-            response: "다양한 주제의 블로그 글이 있습니다! 📝\n\n💻 IT 꿀팁\n💰 재테크/금융\n💪 건강/생활\n🚀 자기계발\n✈️ 여행/맛집\n📱 앱/서비스 리뷰\n\n👉 블로그 보러가기 → /blog/",
-            links: [{text: "📝 블로그 보기", url: "/blog/"}]
+            response: "현재는 공공데이터 도구와 실제 구축 경험을 설명하는 글을 중심으로 정리하고 있습니다.\n\n주요 도구는 /sitemap-page/ 에서 먼저 확인해 주세요.",
+            links: [{text: "도구 모음", url: "/sitemap-page/"}]
         },
         greeting: {
             keywords: ["안녕", "하이", "hello", "hi", "반가", "처음"],
-            response: "안녕하세요! 반갑습니다! 😊\n\n무엇이든알아보자에 오신 것을 환영합니다.\n운세, 심리테스트, 계산기, 게임 등 다양한 서비스를 무료로 이용하실 수 있습니다.\n\n무엇을 도와드릴까요?"
+            response: "안녕하세요. 날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n주식 분석, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 도구를 안내해드릴 수 있습니다."
         },
         thanks: {
             keywords: ["감사", "고마", "땡큐", "thank"],
-            response: "도움이 되었다니 기쁩니다! 😊\n다른 궁금한 점이 있으시면 언제든 물어보세요!"
+            response: "도움이 되었다니 다행입니다. 다른 도구나 데이터 출처가 궁금하면 언제든 물어보세요."
         },
         contact: {
             keywords: ["문의", "연락", "이메일", "메일", "상담", "담당자"],
-            response: "문의는 아래로 연락주세요! 📧\n\n✉️ 이메일: thisgun@naver.com\n\n또는 아래 양식으로 바로 문의를 보내실 수 있습니다.",
+            response: "문의는 /contact/ 페이지 또는 이메일 thisgun@naver.com 으로 보내주세요.\n\n도구 오류, 데이터 출처, 개선 제안도 함께 받고 있습니다.",
             showContactForm: true
         },
         about: {
             keywords: ["사이트", "소개", "누가 만들", "뭐하는", "어떤"],
-            response: "무엇이든알아보자는 일상에서 필요한 정보와 도구를 제공하는 종합 웹서비스입니다! 🌟\n\n🔮 운세 서비스 3종\n🧠 심리테스트 5종\n🎮 게임 8종\n🧮 계산기 13종\n📊 정보조회 15종\n📝 블로그 200+ 글\n\n👉 사이트맵 보기 → /sitemap-page/"
+            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n정부·공공기관 데이터와 실생활 계산 로직을 활용해 주식, 부동산, 대기질, 병원·약국, 사업자 확인 같은 정보를 쉽게 확인할 수 있도록 운영합니다.\n\n전체 도구: /sitemap-page/"
         },
         help: {
             keywords: ["도움", "도와", "help", "모르겠", "어떻게", "사용법"],
-            response: "이렇게 물어보시면 돼요! 💡\n\n• \"사주 보고 싶어요\" → 사주 서비스 안내\n• \"연봉 계산기\" → 연봉 계산기 안내\n• \"MBTI 하고 싶어\" → MBTI 테스트 안내\n• \"미세먼지 확인\" → 미세먼지 정보\n• \"회원가입 하려면\" → 회원가입 안내\n\n또는 아래 버튼을 눌러보세요!",
+            response: "이렇게 물어보시면 됩니다.\n\n- \"아파트 실거래가 보고 싶어요\"\n- \"미세먼지 확인\"\n- \"병원 찾기\"\n- \"사업자등록 상태조회\"\n- \"주식 분석 대시보드\"\n- \"대출 계산기\"\n\n아래 버튼으로도 바로 이동할 수 있습니다.",
             buttons: [
-                {text: "🔮 운세", action: "운세"},
-                {text: "🧮 계산기", action: "계산기"},
-                {text: "🎮 게임", action: "게임"},
-                {text: "📊 정보조회", action: "정보조회"},
-                {text: "📧 문의하기", action: "문의"}
+                {text: "정보조회", action: "정보조회"},
+                {text: "부동산", action: "부동산"},
+                {text: "금융 도구", action: "금융"},
+                {text: "문의하기", action: "문의"}
             ]
         }
     };
@@ -1260,12 +1281,12 @@ body.dark-mode .tg-chat-contact-form textarea {
     var STORAGE_KEY = 'tg_chatbot_history';
 
     /* ===== Greeting message ===== */
-    var GREETING = "안녕하세요! 무엇이든알아보자 AI 도우미입니다. 😊\n무엇을 도와드릴까요?";
+    var GREETING = "안녕하세요. 날꿀닷컴 도우미입니다.\n공공데이터 기반 무료 생활 도구를 안내해드립니다.";
     var GREETING_BUTTONS = [
-        {text: "🔮 운세 보기", action: "운세"},
-        {text: "🧮 계산기", action: "계산기"},
-        {text: "🎮 게임", action: "게임"},
-        {text: "❓ 자주 묻는 질문", action: "도움"}
+        {text: "정보조회", action: "정보조회"},
+        {text: "부동산", action: "부동산"},
+        {text: "금융 도구", action: "금융"},
+        {text: "도움말", action: "도움"}
     ];
 
     var AI_ENGINE = <?php echo json_encode($ai_engine); ?>;
@@ -1298,13 +1319,12 @@ body.dark-mode .tg-chat-contact-form textarea {
 
         // No AI engine → static fallback
         return {
-            response: "죄송합니다, 정확히 이해하지 못했어요. 😅\n\n다음 중 선택해보세요:",
+            response: "정확히 이해하지 못했습니다.\n\n다음 중 필요한 도구를 선택해 주세요.",
             buttons: [
-                {text: "🔮 운세", action: "운세"},
-                {text: "🧮 계산기", action: "계산기"},
-                {text: "🎮 게임", action: "게임"},
-                {text: "📊 정보조회", action: "정보조회"},
-                {text: "📧 문의하기", action: "문의"}
+                {text: "정보조회", action: "정보조회"},
+                {text: "부동산", action: "부동산"},
+                {text: "금융 도구", action: "금융"},
+                {text: "문의하기", action: "문의"}
             ]
         };
     }
@@ -1416,7 +1436,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         if (result !== null) {
             // Rule-based match found — log it
             var logFd = new FormData();
-            logFd.append('action', 'thisgun_chatbot_log');
+            logFd.append('action', 'nalkkul_chatbot_log');
             logFd.append('nonce', NONCE);
             logFd.append('question', text);
             logFd.append('answer', result.response.substring(0, 200));
@@ -1445,7 +1465,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         aiHistory.push({role: 'user', content: text});
 
         var fd = new FormData();
-        fd.append('action', 'thisgun_chatbot_ai');
+        fd.append('action', 'nalkkul_chatbot_ai');
         fd.append('nonce', NONCE);
         fd.append('message', text);
         fd.append('history', JSON.stringify(aiHistory.slice(-6)));
@@ -1466,7 +1486,7 @@ body.dark-mode .tg-chat-contact-form textarea {
                 var errMsg = (res.data && res.data.message) ? res.data.message : 'AI 응답을 받지 못했습니다.';
                 addMessage(errMsg + "\n\n다음 중 선택해보세요:", 'bot', {
                     buttons: [
-                        {text: "🔮 운세", action: "운세"},
+                        {text: "📊 정보조회", action: "정보조회"},
                         {text: "🧮 계산기", action: "계산기"},
                         {text: "📧 문의하기", action: "문의"}
                     ]
@@ -1499,7 +1519,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         btn.textContent = '전송 중...';
 
         var formData = new FormData();
-        formData.append('action', 'thisgun_chatbot_contact');
+        formData.append('action', 'nalkkul_chatbot_contact');
         formData.append('nonce', NONCE);
         formData.append('name', name);
         formData.append('email', email);

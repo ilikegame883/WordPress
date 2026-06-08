@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Company Info (기업정보 조회)
- * Description: 금융위원회 기업 재무정보 API를 이용한 기업개요 조회 (shortcode: [thisgun_company])
- * Author: ThisGun
+ * Description: 금융위원회 기업 재무정보 API를 이용한 기업개요 조회 (shortcode: [nalkkul_company])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,15 +14,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_COMPANY_API_URL', 'https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2' );
-define( 'THISGUN_COMPANY_RATE_LIMIT', 30 );
+define( 'NALKKUL_COMPANY_API_URL', 'https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2' );
+define( 'NALKKUL_COMPANY_RATE_LIMIT', 30 );
 
 /**
  * Rate limiting per IP (using transients).
  */
-function thisgun_company_check_rate_limit() {
+function nalkkul_company_check_rate_limit() {
     $ip   = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key  = 'thisgun_co_rl_' . md5( $ip );
+    $key  = 'nalkkul_co_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -30,7 +30,7 @@ function thisgun_company_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_COMPANY_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_COMPANY_RATE_LIMIT ) {
         return false;
     }
 
@@ -42,7 +42,7 @@ function thisgun_company_check_rate_limit() {
 /**
  * Format raw date string "20210315" to "2021년 03월 15일".
  */
-function thisgun_company_format_date( $raw ) {
+function nalkkul_company_format_date( $raw ) {
     $raw = trim( $raw );
     if ( empty( $raw ) || strlen( $raw ) < 8 ) {
         return '';
@@ -56,7 +56,7 @@ function thisgun_company_format_date( $raw ) {
 /**
  * Format number with commas: "1250" -> "1,250".
  */
-function thisgun_company_format_number( $raw ) {
+function nalkkul_company_format_number( $raw ) {
     $raw = trim( $raw );
     if ( empty( $raw ) || ! is_numeric( $raw ) || (int) $raw === 0 ) {
         return '';
@@ -67,7 +67,7 @@ function thisgun_company_format_number( $raw ) {
 /**
  * Format salary: "85000000" -> "8,500만원".
  */
-function thisgun_company_format_salary( $raw ) {
+function nalkkul_company_format_salary( $raw ) {
     $raw = trim( $raw );
     if ( empty( $raw ) || ! is_numeric( $raw ) || (int) $raw === 0 ) {
         return '';
@@ -80,7 +80,7 @@ function thisgun_company_format_salary( $raw ) {
 /**
  * Check if a field value is empty/meaningless.
  */
-function thisgun_company_is_empty( $val ) {
+function nalkkul_company_is_empty( $val ) {
     if ( is_null( $val ) ) {
         return true;
     }
@@ -92,21 +92,21 @@ function thisgun_company_is_empty( $val ) {
  *  2. API Call: 기업개요조회
  * ────────────────────────────────────────────── */
 
-function thisgun_company_fetch( $corp_nm ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_company_fetch( $corp_nm ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Check cache
-    $ttl = defined( 'THISGUN_CACHE_COMPANY' ) ? THISGUN_CACHE_COMPANY : 3600;
-    $cache_key = 'thisgun_co_' . md5( $corp_nm );
+    $ttl = defined( 'NALKKUL_CACHE_COMPANY' ) ? NALKKUL_CACHE_COMPANY : 3600;
+    $cache_key = 'nalkkul_co_' . md5( $corp_nm );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $url = THISGUN_COMPANY_API_URL . '?' . http_build_query( array(
-        'serviceKey' => rawurlencode( THISGUN_DATA_GO_KR_KEY ),
+    $url = NALKKUL_COMPANY_API_URL . '?' . http_build_query( array(
+        'serviceKey' => rawurlencode( NALKKUL_DATA_GO_KR_KEY ),
         'pageNo'     => 1,
         'numOfRows'  => 20,
         'resultType' => 'json',
@@ -114,8 +114,8 @@ function thisgun_company_fetch( $corp_nm ) {
     ) );
 
     // serviceKey must NOT be double-encoded, so we build manually
-    $url = THISGUN_COMPANY_API_URL
-        . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY )
+    $url = NALKKUL_COMPANY_API_URL
+        . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
         . '&pageNo=1'
         . '&numOfRows=20'
         . '&resultType=json'
@@ -205,17 +205,17 @@ function thisgun_company_fetch( $corp_nm ) {
  *  3. AJAX Handler
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_company_search', 'thisgun_company_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_company_search', 'thisgun_company_ajax_search' );
+add_action( 'wp_ajax_nalkkul_company_search', 'nalkkul_company_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_company_search', 'nalkkul_company_ajax_search' );
 
-function thisgun_company_ajax_search() {
+function nalkkul_company_ajax_search() {
     // Nonce check
-    if ( ! check_ajax_referer( 'thisgun_company_nonce', 'nonce', false ) ) {
+    if ( ! check_ajax_referer( 'nalkkul_company_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
     }
 
     // Rate limit
-    if ( ! thisgun_company_check_rate_limit() ) {
+    if ( ! nalkkul_company_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.' ), 429 );
     }
 
@@ -224,7 +224,7 @@ function thisgun_company_ajax_search() {
         wp_send_json_error( array( 'message' => '회사명을 2글자 이상 입력해주세요.' ) );
     }
 
-    $result = thisgun_company_fetch( $corp_nm );
+    $result = nalkkul_company_fetch( $corp_nm );
 
     if ( is_wp_error( $result ) ) {
         wp_send_json_error( array( 'message' => $result->get_error_message() ) );
@@ -234,17 +234,17 @@ function thisgun_company_ajax_search() {
 }
 
 /* ──────────────────────────────────────────────
- *  4. Shortcode: [thisgun_company]
+ *  4. Shortcode: [nalkkul_company]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_company', function () {
+add_shortcode( 'nalkkul_company', function () {
     ob_start();
 
-    $nonce = wp_create_nonce( 'thisgun_company_nonce' );
+    $nonce = wp_create_nonce( 'nalkkul_company_nonce' );
     $ajax_url = admin_url( 'admin-ajax.php' );
 
     // Check API key
-    $has_key = defined( 'THISGUN_DATA_GO_KR_KEY' ) && ! empty( THISGUN_DATA_GO_KR_KEY );
+    $has_key = defined( 'NALKKUL_DATA_GO_KR_KEY' ) && ! empty( NALKKUL_DATA_GO_KR_KEY );
     ?>
     <style>
     /* ── Company Info Widget ── */
@@ -402,7 +402,7 @@ add_shortcode( 'thisgun_company', function () {
         <?php if ( ! $has_key ) : ?>
         <div class="tg-company-nokey">
             &#9888; 공공데이터 API 키가 설정되지 않았습니다.<br>
-            <code>wp-config.php</code>에 <code>THISGUN_DATA_GO_KR_KEY</code> 상수를 정의해주세요.
+            <code>wp-config.php</code>에 <code>NALKKUL_DATA_GO_KR_KEY</code> 상수를 정의해주세요.
         </div>
         <?php endif; ?>
 
@@ -518,7 +518,7 @@ add_shortcode( 'thisgun_company', function () {
             addRecent(query);
 
             var fd=new FormData();
-            fd.append('action','thisgun_company_search');
+            fd.append('action','nalkkul_company_search');
             fd.append('nonce',NONCE);
             fd.append('corp_nm',query);
 

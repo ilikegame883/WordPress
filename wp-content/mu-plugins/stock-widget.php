@@ -11,8 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  1. Fetch stock/exchange data from Yahoo Finance
  * ────────────────────────────────────────────── */
-function thisgun_get_stock_data() {
-    $cached = get_transient( 'thisgun_stock_data' );
+function nalkkul_get_stock_data() {
+    $cached = get_transient( 'nalkkul_stock_data' );
     if ( false !== $cached ) {
         return $cached;
     }
@@ -79,26 +79,49 @@ function thisgun_get_stock_data() {
             $change        = $price - $previousClose;
             $changePct     = $previousClose > 0 ? ( $change / $previousClose ) * 100 : 0;
 
+            // Determine marketState from currentTradingPeriod if not provided
+            $market_state = $meta['marketState'] ?? '';
+            if ( empty( $market_state ) ) {
+                $now = time();
+                $trading = $meta['currentTradingPeriod'] ?? array();
+                $pre_start     = $trading['pre']['start'] ?? 0;
+                $pre_end       = $trading['pre']['end'] ?? 0;
+                $regular_start = $trading['regular']['start'] ?? 0;
+                $regular_end   = $trading['regular']['end'] ?? 0;
+                $post_start    = $trading['post']['start'] ?? 0;
+                $post_end      = $trading['post']['end'] ?? 0;
+
+                if ( $now >= $regular_start && $now < $regular_end ) {
+                    $market_state = 'REGULAR';
+                } elseif ( $now >= $pre_start && $now < $pre_end ) {
+                    $market_state = 'PRE';
+                } elseif ( $now >= $post_start && $now < $post_end ) {
+                    $market_state = 'POST';
+                } else {
+                    $market_state = 'CLOSED';
+                }
+            }
+
             $data[ $symbol ] = array(
                 'name'          => $symbol,
                 'price'         => $price,
                 'change'        => $change,
                 'changePercent' => $changePct,
                 'previousClose' => $previousClose,
-                'marketState'   => $meta['marketState'] ?? 'CLOSED',
+                'marketState'   => $market_state,
                 'time'          => $meta['regularMarketTime'] ?? time(),
             );
         }
 
         if ( ! empty( $data ) ) {
-            $cache_time = thisgun_stock_cache_duration();
-            set_transient( 'thisgun_stock_data', $data, $cache_time );
-            update_option( 'thisgun_stock_data_backup', $data, false );
+            $cache_time = nalkkul_stock_cache_duration();
+            set_transient( 'nalkkul_stock_data', $data, $cache_time );
+            update_option( 'nalkkul_stock_data_backup', $data, false );
             return $data;
         }
 
         // Complete failure: return backup or null
-        $fallback = get_option( 'thisgun_stock_data_backup' );
+        $fallback = get_option( 'nalkkul_stock_data_backup' );
         return $fallback ?: null;
     }
 
@@ -120,13 +143,13 @@ function thisgun_get_stock_data() {
     }
 
     if ( empty( $data ) ) {
-        $fallback = get_option( 'thisgun_stock_data_backup' );
+        $fallback = get_option( 'nalkkul_stock_data_backup' );
         return $fallback ?: null;
     }
 
-    $cache_time = thisgun_stock_cache_duration();
-    set_transient( 'thisgun_stock_data', $data, $cache_time );
-    update_option( 'thisgun_stock_data_backup', $data, false );
+    $cache_time = nalkkul_stock_cache_duration();
+    set_transient( 'nalkkul_stock_data', $data, $cache_time );
+    update_option( 'nalkkul_stock_data_backup', $data, false );
 
     return $data;
 }
@@ -134,7 +157,7 @@ function thisgun_get_stock_data() {
 /* ──────────────────────────────────────────────
  *  2. Determine cache duration based on market hours
  * ────────────────────────────────────────────── */
-function thisgun_stock_cache_duration() {
+function nalkkul_stock_cache_duration() {
     $kst_time = time() + ( 9 * 3600 ); // UTC+9
     $kst_hour = (int) gmdate( 'G', $kst_time );
     $kst_day  = (int) gmdate( 'N', $kst_time ); // 1=Mon, 7=Sun
@@ -147,16 +170,16 @@ function thisgun_stock_cache_duration() {
 /* ──────────────────────────────────────────────
  *  3. Number formatting helpers
  * ────────────────────────────────────────────── */
-function thisgun_stock_format_price( $price ) {
+function nalkkul_stock_format_price( $price ) {
     return number_format( (float) $price, 2, '.', ',' );
 }
 
-function thisgun_stock_format_change( $change ) {
+function nalkkul_stock_format_change( $change ) {
     $sign = $change > 0 ? '+' : '';
     return $sign . number_format( (float) $change, 2, '.', ',' );
 }
 
-function thisgun_stock_format_percent( $percent ) {
+function nalkkul_stock_format_percent( $percent ) {
     $sign = $percent > 0 ? '+' : '';
     return $sign . number_format( (float) $percent, 2 ) . '%';
 }
@@ -164,7 +187,7 @@ function thisgun_stock_format_percent( $percent ) {
 /* ──────────────────────────────────────────────
  *  4. Determine direction class and arrow
  * ────────────────────────────────────────────── */
-function thisgun_stock_direction( $change ) {
+function nalkkul_stock_direction( $change ) {
     if ( $change > 0 ) {
         return array( 'class' => 'tg-stock-up', 'arrow' => "\xE2\x96\xB2" ); // ▲
     } elseif ( $change < 0 ) {
@@ -176,7 +199,7 @@ function thisgun_stock_direction( $change ) {
 /* ──────────────────────────────────────────────
  *  5. Market status badge
  * ────────────────────────────────────────────── */
-function thisgun_stock_market_status( $state ) {
+function nalkkul_stock_market_status( $state ) {
     switch ( strtoupper( $state ) ) {
         case 'REGULAR':
             return array( 'label' => '장중', 'class' => 'open' );
@@ -193,8 +216,8 @@ function thisgun_stock_market_status( $state ) {
 /* ──────────────────────────────────────────────
  *  6. Render HTML
  * ────────────────────────────────────────────── */
-function thisgun_stock_render() {
-    $data = thisgun_get_stock_data();
+function nalkkul_stock_render() {
+    $data = nalkkul_get_stock_data();
 
     // Symbol display config
     $indices = array(
@@ -222,7 +245,7 @@ function thisgun_stock_render() {
         }
     }
 
-    $status     = thisgun_stock_market_status( $market_state );
+    $status     = nalkkul_stock_market_status( $market_state );
     $kst_update = gmdate( 'n/j H:i', $update_time + ( 9 * 3600 ) );
 
     ob_start();
@@ -277,13 +300,13 @@ function thisgun_stock_render() {
         foreach ( $indices as $symbol => $config ) :
             if ( ! isset( $data[ $symbol ] ) ) continue;
             $item = $data[ $symbol ];
-            $dir  = thisgun_stock_direction( $item['change'] );
+            $dir  = nalkkul_stock_direction( $item['change'] );
         ?>
         <div class="tg-stock-item <?php echo esc_attr( $dir['class'] ); ?>">
             <span class="tg-stock-name"><?php echo esc_html( $config['name'] ); ?></span>
             <div class="tg-stock-right">
-                <div class="tg-stock-price"><?php echo esc_html( thisgun_stock_format_price( $item['price'] ) ); ?></div>
-                <div class="tg-stock-change"><?php echo esc_html( $dir['arrow'] . ' ' . number_format( abs( $item['change'] ), 2, '.', ',' ) . ' (' . thisgun_stock_format_percent( $item['changePercent'] ) . ')' ); ?></div>
+                <div class="tg-stock-price"><?php echo esc_html( nalkkul_stock_format_price( $item['price'] ) ); ?></div>
+                <div class="tg-stock-change"><?php echo esc_html( $dir['arrow'] . ' ' . number_format( abs( $item['change'] ), 2, '.', ',' ) . ' (' . nalkkul_stock_format_percent( $item['changePercent'] ) . ')' ); ?></div>
             </div>
         </div>
         <?php endforeach; ?>
@@ -297,12 +320,12 @@ function thisgun_stock_render() {
             $multiply = $config['multiply'];
             $price    = $item['price'] * $multiply;
             $change   = $item['change'] * $multiply;
-            $dir      = thisgun_stock_direction( $change );
+            $dir      = nalkkul_stock_direction( $change );
         ?>
         <div class="tg-stock-item <?php echo esc_attr( $dir['class'] ); ?>">
             <span class="tg-stock-name"><?php echo esc_html( $config['name'] ); ?></span>
             <div class="tg-stock-right">
-                <div class="tg-stock-price"><?php echo esc_html( thisgun_stock_format_price( $price ) ); ?></div>
+                <div class="tg-stock-price"><?php echo esc_html( nalkkul_stock_format_price( $price ) ); ?></div>
                 <div class="tg-stock-change"><?php echo esc_html( $dir['arrow'] . ' ' . number_format( abs( $change ), 2, '.', ',' ) ); ?></div>
             </div>
         </div>
@@ -316,10 +339,10 @@ function thisgun_stock_render() {
 }
 
 /* ──────────────────────────────────────────────
- *  7. Shortcode: [thisgun_stock]
+ *  7. Shortcode: [nalkkul_stock]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_stock', function () {
-    return thisgun_stock_render();
+add_shortcode( 'nalkkul_stock', function () {
+    return nalkkul_stock_render();
 } );
 
 /* ──────────────────────────────────────────────
@@ -329,7 +352,7 @@ class Thisgun_Stock_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_stock',
+            'nalkkul_stock',
             '증시',
             array( 'description' => '실시간 증시/환율 위젯 (코스피, 코스닥, 환율)' )
         );
@@ -337,7 +360,7 @@ class Thisgun_Stock_Widget extends WP_Widget {
 
     public function widget( $args, $instance ) {
         echo $args['before_widget'];
-        echo thisgun_stock_render();
+        echo nalkkul_stock_render();
         echo $args['after_widget'];
     }
 
@@ -365,7 +388,7 @@ add_action( 'widgets_init', function () {
  * ────────────────────────────────────────────── */
 add_action( 'init', function () {
     // Only run once
-    if ( get_option( 'thisgun_stock_widget_installed' ) ) {
+    if ( get_option( 'nalkkul_stock_widget_installed' ) ) {
         return;
     }
 
@@ -376,14 +399,14 @@ add_action( 'init', function () {
 
     // Check if already in sidebar
     foreach ( $sidebars['sidebar-1'] as $widget_id ) {
-        if ( strpos( $widget_id, 'thisgun_stock' ) === 0 ) {
-            update_option( 'thisgun_stock_widget_installed', 1 );
+        if ( strpos( $widget_id, 'nalkkul_stock' ) === 0 ) {
+            update_option( 'nalkkul_stock_widget_installed', 1 );
             return;
         }
     }
 
     // Find next instance number
-    $widget_settings = get_option( 'widget_thisgun_stock', array() );
+    $widget_settings = get_option( 'widget_nalkkul_stock', array() );
     if ( ! is_array( $widget_settings ) ) {
         $widget_settings = array();
     }
@@ -399,15 +422,15 @@ add_action( 'init', function () {
     // Create widget instance
     $widget_settings[ $instance_num ] = array();
     $widget_settings['_multiwidget'] = 1;
-    update_option( 'widget_thisgun_stock', $widget_settings );
+    update_option( 'widget_nalkkul_stock', $widget_settings );
 
     // Insert after weather widget (find its position)
-    $widget_id     = 'thisgun_stock-' . $instance_num;
+    $widget_id     = 'nalkkul_stock-' . $instance_num;
     $insert_pos    = false;
     $sidebar_items = $sidebars['sidebar-1'];
 
     foreach ( $sidebar_items as $idx => $sid ) {
-        if ( strpos( $sid, 'thisgun_weather' ) === 0 ) {
+        if ( strpos( $sid, 'nalkkul_weather' ) === 0 ) {
             $insert_pos = $idx + 1;
             break;
         }
@@ -426,5 +449,5 @@ add_action( 'init', function () {
     }
 
     update_option( 'sidebars_widgets', $sidebars );
-    update_option( 'thisgun_stock_widget_installed', 1 );
+    update_option( 'nalkkul_stock_widget_installed', 1 );
 }, 20 );

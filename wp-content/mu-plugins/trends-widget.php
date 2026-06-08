@@ -11,8 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  1. Fetch trending data from Google Trends RSS
  * ────────────────────────────────────────────── */
-function thisgun_get_trends_data() {
-    $cached = get_transient( 'thisgun_trends_data' );
+function nalkkul_get_trends_data() {
+    $cached = get_transient( 'nalkkul_trends_data' );
     if ( false !== $cached ) {
         return $cached;
     }
@@ -26,13 +26,13 @@ function thisgun_get_trends_data() {
     ) );
 
     if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-        $fallback = get_option( 'thisgun_trends_backup' );
+        $fallback = get_option( 'nalkkul_trends_backup' );
         return $fallback ?: array();
     }
 
     $body = wp_remote_retrieve_body( $response );
     if ( empty( $body ) ) {
-        $fallback = get_option( 'thisgun_trends_backup' );
+        $fallback = get_option( 'nalkkul_trends_backup' );
         return $fallback ?: array();
     }
 
@@ -42,7 +42,7 @@ function thisgun_get_trends_data() {
     libxml_clear_errors();
 
     if ( ! $xml || ! isset( $xml->channel->item ) ) {
-        $fallback = get_option( 'thisgun_trends_backup' );
+        $fallback = get_option( 'nalkkul_trends_backup' );
         return $fallback ?: array();
     }
 
@@ -92,8 +92,8 @@ function thisgun_get_trends_data() {
     }
 
     if ( ! empty( $trends ) ) {
-        $ttl = defined('THISGUN_CACHE_TRENDS') ? THISGUN_CACHE_TRENDS : 1800; set_transient( 'thisgun_trends_data', $trends, $ttl ); // 30 min cache
-        update_option( 'thisgun_trends_backup', $trends, false );
+        $ttl = defined('NALKKUL_CACHE_TRENDS') ? NALKKUL_CACHE_TRENDS : 1800; set_transient( 'nalkkul_trends_data', $trends, $ttl ); // 30 min cache
+        update_option( 'nalkkul_trends_backup', $trends, false );
     }
 
     return $trends;
@@ -102,7 +102,7 @@ function thisgun_get_trends_data() {
 /* ──────────────────────────────────────────────
  *  2. Time-ago helper (Korean)
  * ────────────────────────────────────────────── */
-function thisgun_trends_time_ago( $pubDate ) {
+function nalkkul_trends_time_ago( $pubDate ) {
     if ( empty( $pubDate ) ) {
         return '';
     }
@@ -128,7 +128,7 @@ function thisgun_trends_time_ago( $pubDate ) {
 /* ──────────────────────────────────────────────
  *  3. Rank badge CSS class
  * ────────────────────────────────────────────── */
-function thisgun_trends_rank_class( $rank ) {
+function nalkkul_trends_rank_class( $rank ) {
     if ( $rank === 1 ) {
         return 'tg-rank-1';
     } elseif ( $rank === 2 ) {
@@ -145,11 +145,11 @@ function thisgun_trends_rank_class( $rank ) {
 /* ──────────────────────────────────────────────
  *  4. Render sidebar (compact) version — top 10
  * ────────────────────────────────────────────── */
-function thisgun_trends_render_widget() {
-    $trends = thisgun_get_trends_data();
+function nalkkul_trends_render_widget() {
+    $trends = nalkkul_get_trends_data();
 
     ob_start();
-    thisgun_trends_styles();
+    nalkkul_trends_styles();
     ?>
     <div class="tg-trends-widget">
         <div class="tg-trends-header">
@@ -164,7 +164,7 @@ function thisgun_trends_render_widget() {
                 $show = array_slice( $trends, 0, 10 );
                 foreach ( $show as $item ) :
                     $search_url = 'https://www.google.com/search?q=' . rawurlencode( $item['keyword'] );
-                    $rank_class = thisgun_trends_rank_class( $item['rank'] );
+                    $rank_class = nalkkul_trends_rank_class( $item['rank'] );
                 ?>
                 <li>
                     <a class="tg-trends-item" href="<?php echo esc_url( $search_url ); ?>" target="_blank" rel="noopener noreferrer">
@@ -187,12 +187,12 @@ function thisgun_trends_render_widget() {
 /* ──────────────────────────────────────────────
  *  5. Render full page version — all 20 with news
  * ────────────────────────────────────────────── */
-function thisgun_trends_render_full() {
-    $trends = thisgun_get_trends_data();
+function nalkkul_trends_render_full() {
+    $trends = nalkkul_get_trends_data();
     $update_time = gmdate( 'H:i', time() + 9 * 3600 );
 
     ob_start();
-    thisgun_trends_page_styles();
+    nalkkul_trends_page_styles();
     ?>
     <div class="tgtp-wrap">
         <div class="tgtp-hero">
@@ -212,11 +212,11 @@ function thisgun_trends_render_full() {
                 <?php foreach ( $trends as $item ) :
                     $search_url = 'https://www.google.com/search?q=' . rawurlencode( $item['keyword'] );
                     $rank = $item['rank'];
-                    $time_ago = thisgun_trends_time_ago( $item['pubDate'] );
+                    $time_ago = nalkkul_trends_time_ago( $item['pubDate'] );
                     $is_top3 = $rank <= 3;
                 ?>
                 <a class="tgtp-card <?php echo $is_top3 ? 'tgtp-card-top' : ''; ?>" href="<?php echo esc_url( $search_url ); ?>" target="_blank" rel="noopener noreferrer">
-                    <div class="tgtp-card-rank <?php echo esc_attr( thisgun_trends_rank_class( $rank ) ); ?>"><?php echo esc_html( $rank ); ?></div>
+                    <div class="tgtp-card-rank <?php echo esc_attr( nalkkul_trends_rank_class( $rank ) ); ?>"><?php echo esc_html( $rank ); ?></div>
                     <div class="tgtp-card-body">
                         <div class="tgtp-card-keyword"><?php echo esc_html( $item['keyword'] ); ?></div>
                         <?php if ( ! empty( $item['news'] ) ) : ?>
@@ -251,12 +251,12 @@ function thisgun_trends_render_full() {
     return ob_get_clean();
 }
 
-function thisgun_trends_page_styles() {
+function nalkkul_trends_page_styles() {
     static $page_printed = false;
     if ( $page_printed ) return;
     $page_printed = true;
     // Also print base styles for sidebar widget if on same page
-    thisgun_trends_styles();
+    nalkkul_trends_styles();
     ?>
     <style>
     .tgtp-wrap { max-width: 900px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -336,7 +336,7 @@ function thisgun_trends_page_styles() {
 /* ──────────────────────────────────────────────
  *  6. CSS styles (output once per page)
  * ────────────────────────────────────────────── */
-function thisgun_trends_styles() {
+function nalkkul_trends_styles() {
     static $printed = false;
     if ( $printed ) {
         return;
@@ -411,10 +411,10 @@ function thisgun_trends_styles() {
 }
 
 /* ──────────────────────────────────────────────
- *  7. Shortcode: [thisgun_trends]
+ *  7. Shortcode: [nalkkul_trends]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_trends', function () {
-    return thisgun_trends_render_full();
+add_shortcode( 'nalkkul_trends', function () {
+    return nalkkul_trends_render_full();
 } );
 
 /* ──────────────────────────────────────────────
@@ -424,7 +424,7 @@ class Thisgun_Trends_Widget extends WP_Widget {
 
     public function __construct() {
         parent::__construct(
-            'thisgun_trends',
+            'nalkkul_trends',
             "\xEC\x8B\xA4\xEC\x8B\x9C\xEA\xB0\x84 \xEC\x9D\xB8\xEA\xB8\xB0 \xEA\xB2\x80\xEC\x83\x89\xEC\x96\xB4",
             array( 'description' => 'Google Trends RSS \xEA\xB8\xB0\xEB\xB0\x98 \xEC\x8B\xA4\xEC\x8B\x9C\xEA\xB0\x84 \xEC\x9D\xB8\xEA\xB8\xB0 \xEA\xB2\x80\xEC\x83\x89\xEC\x96\xB4 \xEC\x9C\x84\xEC\xA0\xAF' )
         );
@@ -432,7 +432,7 @@ class Thisgun_Trends_Widget extends WP_Widget {
 
     public function widget( $args, $instance ) {
         echo $args['before_widget'];
-        echo thisgun_trends_render_widget();
+        echo nalkkul_trends_render_widget();
         echo $args['after_widget'];
     }
 
@@ -460,7 +460,7 @@ add_action( 'widgets_init', function () {
  * ────────────────────────────────────────────── */
 add_action( 'init', function () {
     // Only run once
-    if ( get_option( 'thisgun_trends_widget_installed' ) ) {
+    if ( get_option( 'nalkkul_trends_widget_installed' ) ) {
         return;
     }
 
@@ -471,14 +471,14 @@ add_action( 'init', function () {
 
     // Check if already in sidebar
     foreach ( $sidebars['sidebar-1'] as $widget_id ) {
-        if ( strpos( $widget_id, 'thisgun_trends' ) === 0 ) {
-            update_option( 'thisgun_trends_widget_installed', 1 );
+        if ( strpos( $widget_id, 'nalkkul_trends' ) === 0 ) {
+            update_option( 'nalkkul_trends_widget_installed', 1 );
             return;
         }
     }
 
     // Find next instance number
-    $widget_settings = get_option( 'widget_thisgun_trends', array() );
+    $widget_settings = get_option( 'widget_nalkkul_trends', array() );
     if ( ! is_array( $widget_settings ) ) {
         $widget_settings = array();
     }
@@ -494,14 +494,14 @@ add_action( 'init', function () {
     // Create widget instance
     $widget_settings[ $instance_num ] = array();
     $widget_settings['_multiwidget']  = 1;
-    update_option( 'widget_thisgun_trends', $widget_settings );
+    update_option( 'widget_nalkkul_trends', $widget_settings );
 
     // Insert after stock widget (find its position)
-    $widget_id  = 'thisgun_trends-' . $instance_num;
+    $widget_id  = 'nalkkul_trends-' . $instance_num;
     $insert_pos = false;
 
     foreach ( $sidebars['sidebar-1'] as $idx => $sid ) {
-        if ( strpos( $sid, 'thisgun_stock' ) === 0 ) {
+        if ( strpos( $sid, 'nalkkul_stock' ) === 0 ) {
             $insert_pos = $idx + 1;
             break;
         }
@@ -515,5 +515,5 @@ add_action( 'init', function () {
     }
 
     update_option( 'sidebars_widgets', $sidebars );
-    update_option( 'thisgun_trends_widget_installed', 1 );
+    update_option( 'nalkkul_trends_widget_installed', 1 );
 }, 20 );

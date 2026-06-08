@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Car Recall (리콜 조회)
- * Description: 소비자24 리콜정보 OpenAPI 연동 (shortcode: [thisgun_carrecall])
- * Author: ThisGun
+ * Description: 소비자24 리콜정보 OpenAPI 연동 (shortcode: [nalkkul_carrecall])
+ * Author: Nalkkul
  * Version: 2.0.0
  */
 
@@ -10,11 +10,11 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'THISGUN_CARRECALL_API', 'https://www.consumer.go.kr/openapi/recall/contents/index.do' );
-define( 'THISGUN_CARRECALL_RATE_LIMIT', 30 );
+define( 'NALKKUL_CARRECALL_API', 'https://www.consumer.go.kr/openapi/recall/contents/index.do' );
+define( 'NALKKUL_CARRECALL_RATE_LIMIT', 30 );
 
 // 메뉴ID → 메뉴명 매핑
-function thisgun_carrecall_categories() {
+function nalkkul_carrecall_categories() {
     return array(
         '0301' => '자동차',
         '0101' => '공산품',
@@ -27,19 +27,19 @@ function thisgun_carrecall_categories() {
     );
 }
 
-function thisgun_carrecall_cache_ttl() {
-    return defined( 'THISGUN_CACHE_CARRECALL' ) ? (int) THISGUN_CACHE_CARRECALL : 3600;
+function nalkkul_carrecall_cache_ttl() {
+    return defined( 'NALKKUL_CACHE_CARRECALL' ) ? (int) NALKKUL_CACHE_CARRECALL : 3600;
 }
 
-function thisgun_carrecall_check_rate_limit() {
+function nalkkul_carrecall_check_rate_limit() {
     $ip  = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key = 'thisgun_carrecall_rl_' . md5( $ip );
+    $key = 'nalkkul_carrecall_rl_' . md5( $ip );
     $data = get_transient( $key );
     if ( false === $data ) {
         set_transient( $key, array( 'count' => 1 ), HOUR_IN_SECONDS );
         return true;
     }
-    if ( $data['count'] >= THISGUN_CARRECALL_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_CARRECALL_RATE_LIMIT ) {
         return false;
     }
     $data['count']++;
@@ -48,19 +48,19 @@ function thisgun_carrecall_check_rate_limit() {
 }
 
 /* ── AJAX Handler ── */
-add_action( 'wp_ajax_thisgun_carrecall_search', 'thisgun_carrecall_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_carrecall_search', 'thisgun_carrecall_ajax' );
+add_action( 'wp_ajax_nalkkul_carrecall_search', 'nalkkul_carrecall_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_carrecall_search', 'nalkkul_carrecall_ajax' );
 
-function thisgun_carrecall_ajax() {
-    check_ajax_referer( 'thisgun_carrecall_nonce', 'nonce' );
+function nalkkul_carrecall_ajax() {
+    check_ajax_referer( 'nalkkul_carrecall_nonce', 'nonce' );
 
-    if ( ! thisgun_carrecall_check_rate_limit() ) {
+    if ( ! nalkkul_carrecall_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' ) );
     }
 
-    $api_key = defined( 'THISGUN_CONSUMER_RECALL_KEY' ) ? THISGUN_CONSUMER_RECALL_KEY : '';
+    $api_key = defined( 'NALKKUL_CONSUMER_RECALL_KEY' ) ? NALKKUL_CONSUMER_RECALL_KEY : '';
     if ( empty( $api_key ) ) {
-        wp_send_json_error( array( 'message' => '리콜 API 키가 설정되지 않았습니다. wp-config.php에 THISGUN_CONSUMER_RECALL_KEY를 설정해주세요.' ) );
+        wp_send_json_error( array( 'message' => '리콜 API 키가 설정되지 않았습니다. wp-config.php에 NALKKUL_CONSUMER_RECALL_KEY를 설정해주세요.' ) );
     }
 
     $keyword  = isset( $_POST['keyword'] ) ? sanitize_text_field( wp_unslash( $_POST['keyword'] ) ) : '';
@@ -68,20 +68,20 @@ function thisgun_carrecall_ajax() {
     $category = isset( $_POST['category'] ) ? sanitize_text_field( $_POST['category'] ) : '0301';
 
     // Validate category
-    $cats = thisgun_carrecall_categories();
+    $cats = nalkkul_carrecall_categories();
     if ( ! isset( $cats[ $category ] ) ) {
         $category = '0301';
     }
 
     // Cache
-    $cache_key = 'thisgun_recall_' . md5( $category . '_' . $keyword . '_' . $page );
+    $cache_key = 'nalkkul_recall_' . md5( $category . '_' . $keyword . '_' . $page );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // Build URL
-    $url = THISGUN_CARRECALL_API . '?serviceKey=' . rawurlencode( $api_key )
+    $url = NALKKUL_CARRECALL_API . '?serviceKey=' . rawurlencode( $api_key )
         . '&pageNo=' . $page
         . '&cntPerPage=10'
         . '&cntntsId=' . $category;
@@ -159,7 +159,7 @@ function thisgun_carrecall_ajax() {
         'items'      => $items,
     );
 
-    $ttl = thisgun_carrecall_cache_ttl();
+    $ttl = nalkkul_carrecall_cache_ttl();
     if ( $ttl > 0 ) {
         set_transient( $cache_key, $result, $ttl );
     }
@@ -168,12 +168,12 @@ function thisgun_carrecall_ajax() {
 }
 
 /* ── Shortcode ── */
-add_shortcode( 'thisgun_carrecall', 'thisgun_carrecall_shortcode' );
+add_shortcode( 'nalkkul_carrecall', 'nalkkul_carrecall_shortcode' );
 
-function thisgun_carrecall_shortcode() {
-    add_action( 'wp_footer', 'thisgun_carrecall_inline_assets', 99 );
-    $nonce = wp_create_nonce( 'thisgun_carrecall_nonce' );
-    $cats = thisgun_carrecall_categories();
+function nalkkul_carrecall_shortcode() {
+    add_action( 'wp_footer', 'nalkkul_carrecall_inline_assets', 99 );
+    $nonce = wp_create_nonce( 'nalkkul_carrecall_nonce' );
+    $cats = nalkkul_carrecall_categories();
 
     ob_start();
     ?>
@@ -219,7 +219,7 @@ function thisgun_carrecall_shortcode() {
 }
 
 /* ── CSS & JS ── */
-function thisgun_carrecall_inline_assets() {
+function nalkkul_carrecall_inline_assets() {
     ?>
     <style>
     .tg-carrecall-wrap{max-width:860px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -317,7 +317,7 @@ function thisgun_carrecall_inline_assets() {
             resultDiv.innerHTML='<div class="tg-carrecall-loading"><div class="tg-carrecall-loading-spinner"></div><div>리콜 정보 조회 중...</div></div>';
 
             var fd=new FormData();
-            fd.append('action','thisgun_carrecall_search');
+            fd.append('action','nalkkul_carrecall_search');
             fd.append('nonce',NONCE);
             fd.append('keyword',kw);
             fd.append('category',cat);

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Travel Safety (해외여행 안전정보)
- * Description: 외교부 해외안전여행 API를 이용한 국가별 여행경보 조회 (shortcode: [thisgun_travelsafety])
- * Author: ThisGun
+ * Description: 외교부 해외안전여행 API를 이용한 국가별 여행경보 조회 (shortcode: [nalkkul_travelsafety])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,16 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Rate Limiting
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_TRAVELSAFETY_API', 'http://apis.data.go.kr/1262000/TravelAlarmService2/getTravelAlarmList2' );
-define( 'THISGUN_TRAVELSAFETY_RATE_LIMIT', 30 );
+define( 'NALKKUL_TRAVELSAFETY_API', 'http://apis.data.go.kr/1262000/TravelAlarmService2/getTravelAlarmList2' );
+define( 'NALKKUL_TRAVELSAFETY_RATE_LIMIT', 30 );
 
-function thisgun_travelsafety_cache_ttl() {
-    return defined( 'THISGUN_CACHE_TRAVELSAFETY' ) ? (int) THISGUN_CACHE_TRAVELSAFETY : 3600;
+function nalkkul_travelsafety_cache_ttl() {
+    return defined( 'NALKKUL_CACHE_TRAVELSAFETY' ) ? (int) NALKKUL_CACHE_TRAVELSAFETY : 3600;
 }
 
-function thisgun_travelsafety_check_rate_limit() {
+function nalkkul_travelsafety_check_rate_limit() {
     $ip  = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key = 'thisgun_travelsafety_rl_' . md5( $ip );
+    $key = 'nalkkul_travelsafety_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -31,7 +31,7 @@ function thisgun_travelsafety_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_TRAVELSAFETY_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_TRAVELSAFETY_RATE_LIMIT ) {
         return false;
     }
 
@@ -44,13 +44,13 @@ function thisgun_travelsafety_check_rate_limit() {
  *  2. AJAX Handler
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_travelsafety_search',        'thisgun_travelsafety_ajax' );
-add_action( 'wp_ajax_nopriv_thisgun_travelsafety_search',  'thisgun_travelsafety_ajax' );
+add_action( 'wp_ajax_nalkkul_travelsafety_search',        'nalkkul_travelsafety_ajax' );
+add_action( 'wp_ajax_nopriv_nalkkul_travelsafety_search',  'nalkkul_travelsafety_ajax' );
 
-function thisgun_travelsafety_ajax() {
-    check_ajax_referer( 'thisgun_travelsafety_nonce', 'nonce' );
+function nalkkul_travelsafety_ajax() {
+    check_ajax_referer( 'nalkkul_travelsafety_nonce', 'nonce' );
 
-    if ( ! thisgun_travelsafety_check_rate_limit() ) {
+    if ( ! nalkkul_travelsafety_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '조회 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' ) );
     }
 
@@ -65,19 +65,19 @@ function thisgun_travelsafety_ajax() {
     }
 
     // Check cache
-    $cache_key = 'thisgun_travel_' . md5( $country );
+    $cache_key = 'nalkkul_travel_' . md5( $country );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         wp_send_json_success( $cached );
     }
 
     // API key check
-    $api_key = defined( 'THISGUN_DATA_GO_KR_KEY' ) ? THISGUN_DATA_GO_KR_KEY : '';
+    $api_key = defined( 'NALKKUL_DATA_GO_KR_KEY' ) ? NALKKUL_DATA_GO_KR_KEY : '';
     if ( empty( $api_key ) ) {
         wp_send_json_error( array( 'message' => 'API 키가 설정되지 않았습니다.' ) );
     }
 
-    $url = THISGUN_TRAVELSAFETY_API . '?' . http_build_query( array(
+    $url = NALKKUL_TRAVELSAFETY_API . '?' . http_build_query( array(
         'serviceKey'          => $api_key,
         'numOfRows'           => 10,
         'pageNo'              => 1,
@@ -85,11 +85,11 @@ function thisgun_travelsafety_ajax() {
         'cond[country_nm::EQ]'=> $country,
     ) );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         // Fallback to built-in data
-        $fallback = thisgun_travelsafety_builtin( $country );
+        $fallback = nalkkul_travelsafety_builtin( $country );
         if ( $fallback ) {
             wp_send_json_success( $fallback );
         }
@@ -99,7 +99,7 @@ function thisgun_travelsafety_ajax() {
     $code = wp_remote_retrieve_response_code( $response );
     if ( $code === 403 ) {
         // Fallback to built-in data
-        $fallback = thisgun_travelsafety_builtin( $country );
+        $fallback = nalkkul_travelsafety_builtin( $country );
         if ( $fallback ) {
             $fallback['source'] = 'builtin';
             wp_send_json_success( $fallback );
@@ -108,7 +108,7 @@ function thisgun_travelsafety_ajax() {
     }
 
     if ( $code !== 200 ) {
-        $fallback = thisgun_travelsafety_builtin( $country );
+        $fallback = nalkkul_travelsafety_builtin( $country );
         if ( $fallback ) {
             wp_send_json_success( $fallback );
         }
@@ -126,7 +126,7 @@ function thisgun_travelsafety_ajax() {
     }
 
     if ( empty( $items ) ) {
-        $fallback = thisgun_travelsafety_builtin( $country );
+        $fallback = nalkkul_travelsafety_builtin( $country );
         if ( $fallback ) {
             $fallback['source'] = 'builtin';
             wp_send_json_success( $fallback );
@@ -154,7 +154,7 @@ function thisgun_travelsafety_ajax() {
     );
 
     // Cache
-    $ttl = thisgun_travelsafety_cache_ttl();
+    $ttl = nalkkul_travelsafety_cache_ttl();
     if ( $ttl > 0 ) {
         set_transient( $cache_key, $result, $ttl );
     }
@@ -166,7 +166,7 @@ function thisgun_travelsafety_ajax() {
  *  3. Built-in fallback data
  * ────────────────────────────────────────────── */
 
-function thisgun_travelsafety_builtin( $country ) {
+function nalkkul_travelsafety_builtin( $country ) {
     $builtin = array(
         '일본'   => array( 'country'=>'일본','country_eng'=>'Japan','continent'=>'아시아','alarmLvl'=>'','remark'=>'전 지역 경보 없음. 일반적인 여행 주의 필요.','flag'=>'JP' ),
         '미국'   => array( 'country'=>'미국','country_eng'=>'United States of America','continent'=>'북아메리카','alarmLvl'=>'1','remark'=>'일부 도시 치안 주의. 총기 관련 사건 주의 필요. 대도시 야간 외출 주의.','flag'=>'US' ),
@@ -217,15 +217,15 @@ function thisgun_travelsafety_builtin( $country ) {
 }
 
 /* ──────────────────────────────────────────────
- *  4. Shortcode: [thisgun_travelsafety]
+ *  4. Shortcode: [nalkkul_travelsafety]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_travelsafety', 'thisgun_travelsafety_shortcode' );
+add_shortcode( 'nalkkul_travelsafety', 'nalkkul_travelsafety_shortcode' );
 
-function thisgun_travelsafety_shortcode() {
-    add_action( 'wp_footer', 'thisgun_travelsafety_inline_assets', 99 );
+function nalkkul_travelsafety_shortcode() {
+    add_action( 'wp_footer', 'nalkkul_travelsafety_inline_assets', 99 );
 
-    $nonce = wp_create_nonce( 'thisgun_travelsafety_nonce' );
+    $nonce = wp_create_nonce( 'nalkkul_travelsafety_nonce' );
 
     ob_start();
     ?>
@@ -277,7 +277,7 @@ function thisgun_travelsafety_shortcode() {
  *  5. Inline CSS & JS
  * ────────────────────────────────────────────── */
 
-function thisgun_travelsafety_inline_assets() {
+function nalkkul_travelsafety_inline_assets() {
     ?>
     <style>
     /* ── Travel Safety Styles ── */
@@ -446,7 +446,7 @@ function thisgun_travelsafety_inline_assets() {
             btn.disabled=true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_travelsafety_search');
+            fd.append('action','nalkkul_travelsafety_search');
             fd.append('nonce',NONCE);
             fd.append('country',kw);
 

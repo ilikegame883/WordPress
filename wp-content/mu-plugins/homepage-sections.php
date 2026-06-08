@@ -6,9 +6,9 @@
 
 if (!defined('ABSPATH')) exit;
 
-add_shortcode('thisgun_homepage', 'thisgun_homepage_render');
+add_shortcode('nalkkul_homepage', 'nalkkul_homepage_render');
 
-function thisgun_homepage_render($atts) {
+function nalkkul_homepage_render($atts) {
     ob_start();
     ?>
 <style>
@@ -121,7 +121,7 @@ function thisgun_homepage_render($atts) {
 <section class="tg-hero">
     <div class="tg-inner">
         <h1>무엇이든 알아보자!</h1>
-        <p>운세, 심리 테스트, 계산기, IT 정보까지 — 당신이 궁금한 모든 것</p>
+        <p>실용 계산기, IT 정보, 공공데이터 도구까지 — 당신이 궁금한 모든 것</p>
         <form class="tg-search-wrap" action="<?php echo esc_url(home_url('/')); ?>" method="get">
             <input type="text" name="s" placeholder="궁금한 것을 검색해 보세요..." aria-label="검색">
             <button type="submit" aria-label="검색">🔍</button>
@@ -129,7 +129,8 @@ function thisgun_homepage_render($atts) {
     </div>
 </section>
 
-<!-- ===== 오늘의 인기 서비스 ===== -->
+<!-- ===== [애드센스 심사용] 운세/게임/바이럴 섹션 임시 숨김 (승인 후 복원) ===== -->
+<?php if ( defined('NALKKUL_SHOW_ENTERTAINMENT') && NALKKUL_SHOW_ENTERTAINMENT ) : ?>
 <section class="tg-section tg-popular">
     <div class="tg-inner">
         <h2 class="tg-section-title">오늘의 인기 서비스</h2>
@@ -153,7 +154,6 @@ function thisgun_homepage_render($atts) {
     </div>
 </section>
 
-<!-- ===== 게임 ===== -->
 <section class="tg-section tg-popular">
     <div class="tg-inner">
         <h2 class="tg-section-title">🎮 게임</h2>
@@ -168,7 +168,6 @@ function thisgun_homepage_render($atts) {
     </div>
 </section>
 
-<!-- ===== 바이럴 콘텐츠 ===== -->
 <section class="tg-section tg-popular" style="background:#f5f7fa;">
     <div class="tg-inner">
         <h2 class="tg-section-title">🔥 바이럴 콘텐츠</h2>
@@ -180,6 +179,7 @@ function thisgun_homepage_render($atts) {
         </div>
     </div>
 </section>
+<?php endif; // NALKKUL_SHOW_ENTERTAINMENT ?>
 
 <!-- ===== 실용 도구 모음 ===== -->
 <section class="tg-section tg-tools">
@@ -189,19 +189,14 @@ function thisgun_homepage_render($atts) {
         <div class="tg-tool-grid">
             <?php
             $tools = [
-                ['💰', '연봉 계산기', '실수령액을 바로 확인', '/salary-calculator/'],
-                ['🏦', '대출 이자 계산기', '월 상환액 간편 계산', '/loan-calculator/'],
-                ['💼', '퇴직금 계산기', '예상 퇴직금 확인', '/retirement-calculator/'],
-                ['⚖️', 'BMI 계산기', '나의 체질량지수 확인', '/bmi-calculator/'],
-                ['📅', 'D-day 계산기', '중요한 날까지 며칠?', '/dday-calculator/'],
-                ['📊', '학점 계산기', '평균 학점 계산', '/gpa-calculator/'],
-                ['✏️', '글자수 세기', '글자수·바이트 확인', '/char-counter/'],
-                ['📐', '단위 변환기', '길이·무게·온도 변환', '/unit-converter/'],
-                ['📱', 'QR코드 생성기', 'QR코드 즉시 생성', '/qr-generator/'],
-                ['🔑', '비밀번호 생성기', '안전한 비밀번호 생성', '/password-generator/'],
-                ['🎨', '색상 변환기', 'HEX·RGB·HSL 변환', '/color-converter/'],
-                ['💱', '환율 계산기', '실시간 환율 변환', '/exchange-calculator/'],
-                ['📋', '연차 계산기', '남은 연차 일수 확인', '/annual-leave-calculator/'],
+                ['📈', '주식 분석', '기술적 지표와 시장 요약', '/stock-analysis/'],
+                ['🏠', '부동산 대시보드', '실거래가와 전월세 데이터', '/real-estate-dashboard/'],
+                ['🏢', '아파트 실거래가', '국토부 공식 거래 데이터', '/real-estate/'],
+                ['🔑', '전월세 실거래가', '전세·월세 거래 내역', '/rent-price/'],
+                ['🌫️', '미세먼지', '실시간 대기질 정보', '/air-quality/'],
+                ['🏥', '병원 찾기', '진료과목별 주변 병원', '/hospital/'],
+                ['💊', '약국 찾기', '영업시간과 위치 확인', '/pharmacy/'],
+                ['✅', '사업자 조회', '휴·폐업 상태 확인', '/biz-check/'],
             ];
             foreach ($tools as $t) {
                 printf(
@@ -303,7 +298,7 @@ function thisgun_homepage_render($atts) {
 <!-- ===== Footer CTA ===== -->
 <section class="tg-footer-cta">
     <h2>매일 새로운 정보를 만나보세요!</h2>
-    <p>무엇이든알아보자는 운세, 심리 테스트, 실용 계산기, IT 정보 등 일상에서 필요한 모든 정보를 제공합니다.</p>
+    <p>무엇이든알아보자는 실용 계산기, IT 개발 정보, 공공데이터 도구 등 일상에서 필요한 모든 정보를 제공합니다.</p>
     <div class="tg-footer-links">
         <a href="/about/">소개</a>
         <a href="/%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4%EC%B2%98%EB%A6%AC%EB%B0%A9%EC%B9%A8/">개인정보처리방침</a>

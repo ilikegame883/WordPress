@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Thisgun Hospital Finder
  * Description: 병원 찾기 (건강보험심사평가원 API)
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  City / District data (same structure as pharmacy)
  * ────────────────────────────────────────────── */
-function thisgun_hosp_cities() {
+function nalkkul_hosp_cities() {
     return array(
         '서울특별시' => array('강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'),
         '부산광역시' => array('강서구','금정구','기장군','남구','동구','동래구','부산진구','북구','사상구','사하구','서구','수영구','연제구','영도구','중구','해운대구'),
@@ -38,7 +38,7 @@ function thisgun_hosp_cities() {
 /* ──────────────────────────────────────────────
  *  시도코드 매핑
  * ────────────────────────────────────────────── */
-function thisgun_hosp_sido_codes() {
+function nalkkul_hosp_sido_codes() {
     return array(
         '서울특별시'     => '110000',
         '부산광역시'     => '210000',
@@ -63,7 +63,7 @@ function thisgun_hosp_sido_codes() {
 /* ──────────────────────────────────────────────
  *  Hospital type codes
  * ────────────────────────────────────────────── */
-function thisgun_hosp_types() {
+function nalkkul_hosp_types() {
     return array(
         ''    => '전체',
         '01'  => '상급종합병원',
@@ -85,12 +85,12 @@ function thisgun_hosp_types() {
 /* ──────────────────────────────────────────────
  *  Fetch hospital data from API
  * ────────────────────────────────────────────── */
-function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', 'API 키가 설정되지 않았습니다.' );
     }
 
-    $cities = thisgun_hosp_cities();
+    $cities = nalkkul_hosp_cities();
     if ( ! isset( $cities[ $city ] ) ) {
         return new WP_Error( 'bad_city', '유효하지 않은 시/도입니다.' );
     }
@@ -100,14 +100,14 @@ function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
 
     // Cache key
     $cache_parts = array( $city, $district, $type, $name );
-    $cache_key = 'thisgun_hosp_' . md5( implode( '_', $cache_parts ) );
+    $cache_key = 'nalkkul_hosp_' . md5( implode( '_', $cache_parts ) );
 
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $sido_codes = thisgun_hosp_sido_codes();
+    $sido_codes = nalkkul_hosp_sido_codes();
     $sido_cd = $sido_codes[ $city ] ?? '';
 
     if ( empty( $sido_cd ) ) {
@@ -115,7 +115,7 @@ function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
     }
 
     $params = array(
-        'serviceKey' => THISGUN_DATA_GO_KR_KEY,
+        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
         'sidoCd'     => $sido_cd,
         'pageNo'     => '1',
         'numOfRows'  => '30',
@@ -148,7 +148,7 @@ function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
     }
     $url .= implode( '&', $query_parts );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
         return new WP_Error( 'api_fail', 'API 연결에 실패했습니다: ' . $response->get_error_message() );
@@ -191,7 +191,7 @@ function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
     }
 
     if ( ! empty( $items ) ) {
-        $ttl = defined( 'THISGUN_CACHE_HOSPITAL' ) ? THISGUN_CACHE_HOSPITAL : 3600;
+        $ttl = defined( 'NALKKUL_CACHE_HOSPITAL' ) ? NALKKUL_CACHE_HOSPITAL : 3600;
         set_transient( $cache_key, $items, $ttl );
     }
 
@@ -201,11 +201,11 @@ function thisgun_hosp_fetch( $city, $district = '', $type = '', $name = '' ) {
 /* ──────────────────────────────────────────────
  *  AJAX: get districts for selected city
  * ────────────────────────────────────────────── */
-function thisgun_hosp_ajax_districts() {
-    check_ajax_referer( 'thisgun_hosp_nonce', 'nonce' );
+function nalkkul_hosp_ajax_districts() {
+    check_ajax_referer( 'nalkkul_hosp_nonce', 'nonce' );
 
     $city   = sanitize_text_field( $_POST['city'] ?? '' );
-    $cities = thisgun_hosp_cities();
+    $cities = nalkkul_hosp_cities();
 
     if ( ! isset( $cities[ $city ] ) ) {
         wp_send_json_error( array( 'message' => '유효하지 않은 시/도입니다.' ) );
@@ -213,21 +213,21 @@ function thisgun_hosp_ajax_districts() {
 
     wp_send_json_success( array( 'districts' => $cities[ $city ] ) );
 }
-add_action( 'wp_ajax_thisgun_hosp_districts', 'thisgun_hosp_ajax_districts' );
-add_action( 'wp_ajax_nopriv_thisgun_hosp_districts', 'thisgun_hosp_ajax_districts' );
+add_action( 'wp_ajax_nalkkul_hosp_districts', 'nalkkul_hosp_ajax_districts' );
+add_action( 'wp_ajax_nopriv_nalkkul_hosp_districts', 'nalkkul_hosp_ajax_districts' );
 
 /* ──────────────────────────────────────────────
  *  AJAX: search hospitals
  * ────────────────────────────────────────────── */
-function thisgun_hosp_ajax_search() {
-    check_ajax_referer( 'thisgun_hosp_nonce', 'nonce' );
+function nalkkul_hosp_ajax_search() {
+    check_ajax_referer( 'nalkkul_hosp_nonce', 'nonce' );
 
     $city     = sanitize_text_field( $_POST['city'] ?? '' );
     $district = sanitize_text_field( $_POST['district'] ?? '' );
     $type     = sanitize_text_field( $_POST['hosp_type'] ?? '' );
     $name     = sanitize_text_field( $_POST['hosp_name'] ?? '' );
 
-    $data = thisgun_hosp_fetch( $city, $district, $type, $name );
+    $data = nalkkul_hosp_fetch( $city, $district, $type, $name );
 
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( array( 'message' => $data->get_error_message() ) );
@@ -242,16 +242,16 @@ function thisgun_hosp_ajax_search() {
 
     wp_send_json_success( array( 'items' => $data ) );
 }
-add_action( 'wp_ajax_thisgun_hosp_search', 'thisgun_hosp_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_hosp_search', 'thisgun_hosp_ajax_search' );
+add_action( 'wp_ajax_nalkkul_hosp_search', 'nalkkul_hosp_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_hosp_search', 'nalkkul_hosp_ajax_search' );
 
 /* ──────────────────────────────────────────────
- *  Shortcode: [thisgun_hospital]
+ *  Shortcode: [nalkkul_hospital]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_hospital', function () {
-    $cities = thisgun_hosp_cities();
-    $types  = thisgun_hosp_types();
-    $nonce  = wp_create_nonce( 'thisgun_hosp_nonce' );
+add_shortcode( 'nalkkul_hospital', function () {
+    $cities = nalkkul_hosp_cities();
+    $types  = nalkkul_hosp_types();
+    $nonce  = wp_create_nonce( 'nalkkul_hosp_nonce' );
 
     ob_start();
     ?>
@@ -426,7 +426,7 @@ add_shortcode( 'thisgun_hospital', function () {
             btnSearch.disabled    = true;
 
             var fd = new FormData();
-            fd.append('action','thisgun_hosp_search');
+            fd.append('action','nalkkul_hosp_search');
             fd.append('nonce', nonce);
             fd.append('city', city);
             fd.append('district', district);

@@ -2,13 +2,13 @@
 /**
  * Plugin Name: Custom Auth System
  * Description: 커스텀 로그인/회원가입/프로필 시스템
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
 if (!defined('ABSPATH')) exit;
 
-class ThisGun_Custom_Auth {
+class Nalkkul_Custom_Auth {
 
     private static $instance = null;
 
@@ -21,18 +21,18 @@ class ThisGun_Custom_Auth {
 
     private function __construct() {
         // Shortcodes
-        add_shortcode('thisgun_login', [$this, 'render_login']);
-        add_shortcode('thisgun_register', [$this, 'render_register']);
-        add_shortcode('thisgun_reset_password', [$this, 'render_reset_password']);
-        add_shortcode('thisgun_profile', [$this, 'render_profile']);
+        add_shortcode('nalkkul_login', [$this, 'render_login']);
+        add_shortcode('nalkkul_register', [$this, 'render_register']);
+        add_shortcode('nalkkul_reset_password', [$this, 'render_reset_password']);
+        add_shortcode('nalkkul_profile', [$this, 'render_profile']);
 
         // AJAX handlers
-        add_action('wp_ajax_nopriv_thisgun_login', [$this, 'ajax_login']);
-        add_action('wp_ajax_nopriv_thisgun_register', [$this, 'ajax_register']);
-        add_action('wp_ajax_nopriv_thisgun_reset_password', [$this, 'ajax_reset_password']);
-        add_action('wp_ajax_nopriv_thisgun_reset_password_confirm', [$this, 'ajax_reset_password_confirm']);
-        add_action('wp_ajax_thisgun_update_profile', [$this, 'ajax_update_profile']);
-        add_action('wp_ajax_thisgun_change_password', [$this, 'ajax_change_password']);
+        add_action('wp_ajax_nopriv_nalkkul_login', [$this, 'ajax_login']);
+        add_action('wp_ajax_nopriv_nalkkul_register', [$this, 'ajax_register']);
+        add_action('wp_ajax_nopriv_nalkkul_reset_password', [$this, 'ajax_reset_password']);
+        add_action('wp_ajax_nopriv_nalkkul_reset_password_confirm', [$this, 'ajax_reset_password_confirm']);
+        add_action('wp_ajax_nalkkul_update_profile', [$this, 'ajax_update_profile']);
+        add_action('wp_ajax_nalkkul_change_password', [$this, 'ajax_change_password']);
 
         // Redirects
         add_action('init', [$this, 'handle_redirects']);
@@ -641,7 +641,7 @@ function tgCheckPwStrength(val) {
     }
 
     // ─────────────────────────────────────────────────
-    // [thisgun_login] Shortcode
+    // [nalkkul_login] Shortcode
     // ─────────────────────────────────────────────────
 
     public function render_login() {
@@ -655,7 +655,7 @@ function tgCheckPwStrength(val) {
             </div></div>';
         }
 
-        $nonce = wp_create_nonce('thisgun_login_nonce');
+        $nonce = wp_create_nonce('nalkkul_login_nonce');
         $register_url = home_url('/register/');
         $reset_url = home_url('/reset-password/');
 
@@ -721,7 +721,7 @@ function tgCheckPwStrength(val) {
         btn.innerHTML = '<span class="tg-spinner"></span> 로그인 중...';
 
         var fd = new FormData();
-        fd.append("action", "thisgun_login");
+        fd.append("action", "nalkkul_login");
         fd.append("nonce", "<?php echo $nonce; ?>");
         fd.append("user_login", document.getElementById("tg-login-user").value.trim());
         fd.append("user_pass", document.getElementById("tg-login-pass").value);
@@ -756,7 +756,7 @@ function tgCheckPwStrength(val) {
     }
 
     // ─────────────────────────────────────────────────
-    // [thisgun_register] Shortcode
+    // [nalkkul_register] Shortcode
     // ─────────────────────────────────────────────────
 
     public function render_register() {
@@ -769,11 +769,11 @@ function tgCheckPwStrength(val) {
             </div></div>';
         }
 
-        $nonce = wp_create_nonce('thisgun_register_nonce');
+        $nonce = wp_create_nonce('nalkkul_register_nonce');
         $login_url = home_url('/login/');
         $terms_url = home_url('/이용약관/');
         $privacy_url = home_url('/개인정보처리방침/');
-        $captcha_enabled = defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY;
+        $captcha_enabled = defined('NALKKUL_RECAPTCHA_SITE_KEY') && NALKKUL_RECAPTCHA_SITE_KEY;
 
         ob_start();
         if ($captcha_enabled) {
@@ -845,10 +845,10 @@ function tgCheckPwStrength(val) {
             <label for="tg-reg-privacy"><a href="<?php echo esc_url($privacy_url); ?>" target="_blank">개인정보처리방침</a>에 동의합니다 (필수)</label>
         </div>
 
-        <?php if ( defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY ) : ?>
+        <?php if ( defined('NALKKUL_RECAPTCHA_SITE_KEY') && NALKKUL_RECAPTCHA_SITE_KEY ) : ?>
         <div class="tg-form-group tg-captcha-group">
             <label>보안 인증</label>
-            <div class="g-recaptcha" id="tg-recaptcha" data-sitekey="<?php echo esc_attr(THISGUN_RECAPTCHA_SITE_KEY); ?>"></div>
+            <div class="g-recaptcha" id="tg-recaptcha" data-sitekey="<?php echo esc_attr(NALKKUL_RECAPTCHA_SITE_KEY); ?>"></div>
             <div class="tg-field-msg" id="tg-captcha-msg"></div>
         </div>
         <?php endif; ?>
@@ -1011,7 +1011,7 @@ function tgCheckPwStrength(val) {
         btn.innerHTML = '<span class="tg-spinner"></span> 가입 중...';
 
         var fd = new FormData();
-        fd.append("action", "thisgun_register");
+        fd.append("action", "nalkkul_register");
         fd.append("nonce", "<?php echo $nonce; ?>");
         fd.append("username", username);
         fd.append("email", email);
@@ -1049,7 +1049,7 @@ function tgCheckPwStrength(val) {
     }
 
     // ─────────────────────────────────────────────────
-    // [thisgun_reset_password] Shortcode
+    // [nalkkul_reset_password] Shortcode
     // ─────────────────────────────────────────────────
 
     public function render_reset_password() {
@@ -1062,7 +1062,7 @@ function tgCheckPwStrength(val) {
             </div></div>';
         }
 
-        $nonce = wp_create_nonce('thisgun_reset_nonce');
+        $nonce = wp_create_nonce('nalkkul_reset_nonce');
         $login_url = home_url('/login/');
 
         // Check if this is step 2 (reset link from email)
@@ -1177,7 +1177,7 @@ function tgCheckPwStrength(val) {
             btn.innerHTML = '<span class="tg-spinner"></span> 전송 중...';
 
             var fd = new FormData();
-            fd.append("action", "thisgun_reset_password");
+            fd.append("action", "nalkkul_reset_password");
             fd.append("nonce", "<?php echo $nonce; ?>");
             fd.append("email", document.getElementById("tg-reset-email").value.trim());
 
@@ -1227,7 +1227,7 @@ function tgCheckPwStrength(val) {
             btn.innerHTML = '<span class="tg-spinner"></span> 변경 중...';
 
             var fd = new FormData();
-            fd.append("action", "thisgun_reset_password_confirm");
+            fd.append("action", "nalkkul_reset_password_confirm");
             fd.append("nonce", "<?php echo $nonce; ?>");
             fd.append("key", document.getElementById("tg-reset-key").value);
             fd.append("login", document.getElementById("tg-reset-login").value);
@@ -1262,7 +1262,7 @@ function tgCheckPwStrength(val) {
     }
 
     // ─────────────────────────────────────────────────
-    // [thisgun_profile] Shortcode
+    // [nalkkul_profile] Shortcode
     // ─────────────────────────────────────────────────
 
     public function render_profile() {
@@ -1280,7 +1280,7 @@ function tgCheckPwStrength(val) {
         }
 
         $user = wp_get_current_user();
-        $nonce = wp_create_nonce('thisgun_profile_nonce');
+        $nonce = wp_create_nonce('nalkkul_profile_nonce');
         $avatar_url = get_avatar_url($user->ID, ['size' => 192]);
         $registered = date_i18n('Y년 n월 j일', strtotime($user->user_registered));
 
@@ -1482,7 +1482,7 @@ function tgCheckPwStrength(val) {
             btn.textContent = "저장 중...";
 
             var fd = new FormData();
-            fd.append("action", "thisgun_update_profile");
+            fd.append("action", "nalkkul_update_profile");
             fd.append("nonce", "<?php echo $nonce; ?>");
             fd.append("nickname", document.getElementById("tg-prof-nickname").value.trim());
             fd.append("email", document.getElementById("tg-prof-email").value.trim());
@@ -1532,7 +1532,7 @@ function tgCheckPwStrength(val) {
             btn.textContent = "변경 중...";
 
             var fd = new FormData();
-            fd.append("action", "thisgun_change_password");
+            fd.append("action", "nalkkul_change_password");
             fd.append("nonce", "<?php echo $nonce; ?>");
             fd.append("current_password", curPw);
             fd.append("new_password", newPw);
@@ -1570,7 +1570,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_login() {
-        if (!check_ajax_referer('thisgun_login_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_login_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다. 페이지를 새로고침 후 다시 시도해주세요.']);
         }
 
@@ -1609,7 +1609,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_register() {
-        if (!check_ajax_referer('thisgun_register_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_register_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다. 페이지를 새로고침 후 다시 시도해주세요.']);
         }
 
@@ -1622,15 +1622,15 @@ function tgCheckPwStrength(val) {
         }
 
         // reCAPTCHA 서버 검증
-        if ( defined('THISGUN_RECAPTCHA_SITE_KEY') && THISGUN_RECAPTCHA_SITE_KEY
-          && defined('THISGUN_RECAPTCHA_SECRET_KEY') && THISGUN_RECAPTCHA_SECRET_KEY ) {
+        if ( defined('NALKKUL_RECAPTCHA_SITE_KEY') && NALKKUL_RECAPTCHA_SITE_KEY
+          && defined('NALKKUL_RECAPTCHA_SECRET_KEY') && NALKKUL_RECAPTCHA_SECRET_KEY ) {
             $recaptcha_response = $_POST['g-recaptcha-response'] ?? '';
             if (empty($recaptcha_response)) {
                 wp_send_json_error(['message' => '보안 인증(reCAPTCHA)을 완료해주세요.']);
             }
             $verify = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
                 'body' => [
-                    'secret'   => THISGUN_RECAPTCHA_SECRET_KEY,
+                    'secret'   => NALKKUL_RECAPTCHA_SECRET_KEY,
                     'response' => $recaptcha_response,
                     'remoteip' => $ip,
                 ],
@@ -1708,7 +1708,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_reset_password() {
-        if (!check_ajax_referer('thisgun_reset_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_reset_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다.']);
         }
 
@@ -1754,7 +1754,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_reset_password_confirm() {
-        if (!check_ajax_referer('thisgun_reset_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_reset_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다.']);
         }
 
@@ -1792,7 +1792,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_update_profile() {
-        if (!check_ajax_referer('thisgun_profile_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_profile_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다.']);
         }
 
@@ -1837,7 +1837,7 @@ function tgCheckPwStrength(val) {
     // ─────────────────────────────────────────────────
 
     public function ajax_change_password() {
-        if (!check_ajax_referer('thisgun_profile_nonce', 'nonce', false)) {
+        if (!check_ajax_referer('nalkkul_profile_nonce', 'nonce', false)) {
             wp_send_json_error(['message' => '보안 검증에 실패했습니다.']);
         }
 
@@ -2143,4 +2143,4 @@ document.addEventListener("click", function(e){
 }
 
 // Initialize
-ThisGun_Custom_Auth::instance();
+Nalkkul_Custom_Auth::instance();

@@ -50,14 +50,26 @@ function nalkkul_re_fetch( $lawd_cd, $deal_ymd ) {
         return $cached;
     }
 
-    $url = 'http://openapi.molit.go.kr/OpenAPI_ToolInstall498/service/rest/RTMSOBJSvc/getRTMSDataSvcAptTradeDev'
-         . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
-         . '&LAWD_CD=' . $lawd_cd
-         . '&DEAL_YMD=' . $deal_ymd
-         . '&pageNo=1'
-         . '&numOfRows=100';
+    $urls = array(
+        'http://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev',
+        'http://openapi.molit.go.kr/OpenAPI_ToolInstall498/service/rest/RTMSOBJSvc/getRTMSDataSvcAptTradeDev',
+    );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
+    $response = null;
+    foreach ( $urls as $base_url ) {
+        $url = $base_url
+             . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
+             . '&LAWD_CD=' . $lawd_cd
+             . '&DEAL_YMD=' . $deal_ymd
+             . '&pageNo=1'
+             . '&numOfRows=100';
+
+        $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
+
+        if ( ! is_wp_error( $response ) && wp_remote_retrieve_response_code( $response ) === 200 ) {
+            break;
+        }
+    }
 
     if ( is_wp_error( $response ) ) {
         return new WP_Error( 'api_fail', 'API 연결에 실패했습니다: ' . $response->get_error_message() );

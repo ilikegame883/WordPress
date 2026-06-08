@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Thisgun Address Search
  * Description: 우편번호/주소 검색 (다음 우편번호 API)
- * Author: ThisGun
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -11,9 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* ──────────────────────────────────────────────
- *  Shortcode: [thisgun_address]
+ *  Shortcode: [nalkkul_address]
  * ────────────────────────────────────────────── */
-add_shortcode( 'thisgun_address', function () {
+add_shortcode( 'nalkkul_address', function () {
     ob_start();
     ?>
     <style>

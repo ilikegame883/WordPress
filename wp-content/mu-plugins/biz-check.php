@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Biz Check (사업자등록 상태조회)
- * Description: 국세청 사업자등록정보 상태조회 및 진위확인 (shortcode: [thisgun_bizcheck])
- * Author: ThisGun
+ * Description: 국세청 사업자등록정보 상태조회 및 진위확인 (shortcode: [nalkkul_bizcheck])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,12 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_BIZ_API_STATUS_URL', 'https://api.odcloud.kr/api/nts-businessman/v1/status' );
-define( 'THISGUN_BIZ_API_VALIDATE_URL', 'https://api.odcloud.kr/api/nts-businessman/v1/validate' );
-if ( ! defined( 'THISGUN_CACHE_BIZ' ) ) { define( 'THISGUN_CACHE_BIZ', 600 ); }
-define( 'THISGUN_BIZ_RATE_LIMIT', 30 );
+define( 'NALKKUL_BIZ_API_STATUS_URL', 'https://api.odcloud.kr/api/nts-businessman/v1/status' );
+define( 'NALKKUL_BIZ_API_VALIDATE_URL', 'https://api.odcloud.kr/api/nts-businessman/v1/validate' );
+if ( ! defined( 'NALKKUL_CACHE_BIZ' ) ) { define( 'NALKKUL_CACHE_BIZ', 600 ); }
+define( 'NALKKUL_BIZ_RATE_LIMIT', 30 );
 
-function thisgun_biz_stt_map() {
+function nalkkul_biz_stt_map() {
     return array(
         '01' => array( 'label' => '계속사업자', 'desc' => '정상 영업 중', 'color' => '#16a34a', 'bg' => '#dcfce7', 'icon' => '&#10003;' ),
         '02' => array( 'label' => '휴업자',     'desc' => '휴업 상태',    'color' => '#ea580c', 'bg' => '#fff7ed', 'icon' => '&#9888;' ),
@@ -27,7 +27,7 @@ function thisgun_biz_stt_map() {
     );
 }
 
-function thisgun_biz_tax_type_map() {
+function nalkkul_biz_tax_type_map() {
     return array(
         '01' => '부가가치세 일반과세자',
         '02' => '부가가치세 간이과세자',
@@ -42,14 +42,14 @@ function thisgun_biz_tax_type_map() {
 /**
  * Sanitize business number to 10 digits only.
  */
-function thisgun_biz_sanitize_bno( $input ) {
+function nalkkul_biz_sanitize_bno( $input ) {
     return preg_replace( '/[^0-9]/', '', $input );
 }
 
 /**
  * Format business number as XXX-XX-XXXXX.
  */
-function thisgun_biz_format_bno( $digits ) {
+function nalkkul_biz_format_bno( $digits ) {
     if ( strlen( $digits ) !== 10 ) {
         return $digits;
     }
@@ -59,9 +59,9 @@ function thisgun_biz_format_bno( $digits ) {
 /**
  * Rate limiting per IP (using transients).
  */
-function thisgun_biz_check_rate_limit() {
+function nalkkul_biz_check_rate_limit() {
     $ip   = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key  = 'thisgun_biz_rl_' . md5( $ip );
+    $key  = 'nalkkul_biz_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -69,7 +69,7 @@ function thisgun_biz_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_BIZ_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_BIZ_RATE_LIMIT ) {
         return false;
     }
 
@@ -82,21 +82,21 @@ function thisgun_biz_check_rate_limit() {
  *  2. API Call: Status Check (상태조회)
  * ────────────────────────────────────────────── */
 
-function thisgun_biz_fetch_status( $b_nos ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_biz_fetch_status( $b_nos ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Check cache for single queries
     if ( count( $b_nos ) === 1 ) {
-        $cache_key = 'thisgun_biz_st_' . $b_nos[0];
+        $cache_key = 'nalkkul_biz_st_' . $b_nos[0];
         $cached = get_transient( $cache_key );
         if ( false !== $cached ) {
             return $cached;
         }
     }
 
-    $url = THISGUN_BIZ_API_STATUS_URL . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY );
+    $url = NALKKUL_BIZ_API_STATUS_URL . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY );
 
     $resp = wp_remote_post( $url, array(
         'timeout' => 15,
@@ -126,7 +126,7 @@ function thisgun_biz_fetch_status( $b_nos ) {
     foreach ( $data as $item ) {
         $bno = $item['b_no'] ?? '';
         if ( strlen( $bno ) === 10 ) {
-            $ttl = defined('THISGUN_CACHE_BIZ') ? THISGUN_CACHE_BIZ : 600; set_transient( 'thisgun_biz_st_' . $bno, array( $item ), $ttl );
+            $ttl = defined('NALKKUL_CACHE_BIZ') ? NALKKUL_CACHE_BIZ : 600; set_transient( 'nalkkul_biz_st_' . $bno, array( $item ), $ttl );
         }
     }
 
@@ -137,12 +137,12 @@ function thisgun_biz_fetch_status( $b_nos ) {
  *  3. API Call: Authenticity Verification (진위확인)
  * ────────────────────────────────────────────── */
 
-function thisgun_biz_fetch_validate( $businesses ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_biz_fetch_validate( $businesses ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
-    $url = THISGUN_BIZ_API_VALIDATE_URL . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY );
+    $url = NALKKUL_BIZ_API_VALIDATE_URL . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY );
 
     $resp = wp_remote_post( $url, array(
         'timeout' => 15,
@@ -172,14 +172,14 @@ function thisgun_biz_fetch_validate( $businesses ) {
  *  4. AJAX Handlers
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_biz_status',        'thisgun_biz_ajax_status' );
-add_action( 'wp_ajax_nopriv_thisgun_biz_status',  'thisgun_biz_ajax_status' );
+add_action( 'wp_ajax_nalkkul_biz_status',        'nalkkul_biz_ajax_status' );
+add_action( 'wp_ajax_nopriv_nalkkul_biz_status',  'nalkkul_biz_ajax_status' );
 
-function thisgun_biz_ajax_status() {
-    check_ajax_referer( 'thisgun_biz_nonce', 'nonce' );
+function nalkkul_biz_ajax_status() {
+    check_ajax_referer( 'nalkkul_biz_nonce', 'nonce' );
 
-    if ( ! thisgun_biz_check_rate_limit() ) {
-        wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . THISGUN_BIZ_RATE_LIMIT . '회)' );
+    if ( ! nalkkul_biz_check_rate_limit() ) {
+        wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . NALKKUL_BIZ_RATE_LIMIT . '회)' );
     }
 
     $raw = isset( $_POST['b_nos'] ) ? sanitize_text_field( wp_unslash( $_POST['b_nos'] ) ) : '';
@@ -191,7 +191,7 @@ function thisgun_biz_ajax_status() {
     $parts = preg_split( '/[\s,]+/', $raw );
     $b_nos = array();
     foreach ( $parts as $part ) {
-        $digits = thisgun_biz_sanitize_bno( $part );
+        $digits = nalkkul_biz_sanitize_bno( $part );
         if ( strlen( $digits ) === 10 ) {
             $b_nos[] = $digits;
         }
@@ -205,30 +205,30 @@ function thisgun_biz_ajax_status() {
         wp_send_json_error( '한 번에 최대 5개까지 조회할 수 있습니다.' );
     }
 
-    $data = thisgun_biz_fetch_status( $b_nos );
+    $data = nalkkul_biz_fetch_status( $b_nos );
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( $data->get_error_message() );
     }
 
     // Build result HTML
     ob_start();
-    thisgun_biz_render_status_results( $data );
+    nalkkul_biz_render_status_results( $data );
     $html = ob_get_clean();
 
     wp_send_json_success( array( 'html' => $html, 'data' => $data ) );
 }
 
-add_action( 'wp_ajax_thisgun_biz_validate',        'thisgun_biz_ajax_validate' );
-add_action( 'wp_ajax_nopriv_thisgun_biz_validate',  'thisgun_biz_ajax_validate' );
+add_action( 'wp_ajax_nalkkul_biz_validate',        'nalkkul_biz_ajax_validate' );
+add_action( 'wp_ajax_nopriv_nalkkul_biz_validate',  'nalkkul_biz_ajax_validate' );
 
-function thisgun_biz_ajax_validate() {
-    check_ajax_referer( 'thisgun_biz_nonce', 'nonce' );
+function nalkkul_biz_ajax_validate() {
+    check_ajax_referer( 'nalkkul_biz_nonce', 'nonce' );
 
-    if ( ! thisgun_biz_check_rate_limit() ) {
-        wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . THISGUN_BIZ_RATE_LIMIT . '회)' );
+    if ( ! nalkkul_biz_check_rate_limit() ) {
+        wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . NALKKUL_BIZ_RATE_LIMIT . '회)' );
     }
 
-    $b_no     = thisgun_biz_sanitize_bno( isset( $_POST['b_no'] ) ? sanitize_text_field( wp_unslash( $_POST['b_no'] ) ) : '' );
+    $b_no     = nalkkul_biz_sanitize_bno( isset( $_POST['b_no'] ) ? sanitize_text_field( wp_unslash( $_POST['b_no'] ) ) : '' );
     $start_dt = preg_replace( '/[^0-9]/', '', isset( $_POST['start_dt'] ) ? sanitize_text_field( wp_unslash( $_POST['start_dt'] ) ) : '' );
     $p_nm     = isset( $_POST['p_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['p_nm'] ) ) : '';
 
@@ -255,13 +255,13 @@ function thisgun_biz_ajax_validate() {
         ),
     );
 
-    $data = thisgun_biz_fetch_validate( $businesses );
+    $data = nalkkul_biz_fetch_validate( $businesses );
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( $data->get_error_message() );
     }
 
     ob_start();
-    thisgun_biz_render_validate_results( $data, $b_no, $p_nm );
+    nalkkul_biz_render_validate_results( $data, $b_no, $p_nm );
     $html = ob_get_clean();
 
     wp_send_json_success( array( 'html' => $html, 'data' => $data ) );
@@ -271,9 +271,9 @@ function thisgun_biz_ajax_validate() {
  *  5. Render Helpers
  * ────────────────────────────────────────────── */
 
-function thisgun_biz_render_status_results( $items ) {
-    $stt_map = thisgun_biz_stt_map();
-    $tax_map = thisgun_biz_tax_type_map();
+function nalkkul_biz_render_status_results( $items ) {
+    $stt_map = nalkkul_biz_stt_map();
+    $tax_map = nalkkul_biz_tax_type_map();
 
     if ( empty( $items ) ) {
         echo '<div class="tgbiz-no-result">조회 결과가 없습니다.</div>';
@@ -293,7 +293,7 @@ function thisgun_biz_render_status_results( $items ) {
 
         $stt_info = $stt_map[ $b_stt_cd ] ?? array( 'label' => $b_stt, 'desc' => '', 'color' => '#6b7280', 'bg' => '#f3f4f6', 'icon' => '?' );
 
-        $formatted_bno = thisgun_biz_format_bno( $b_no );
+        $formatted_bno = nalkkul_biz_format_bno( $b_no );
         $formatted_end = '';
         if ( ! empty( $end_dt ) && strlen( $end_dt ) === 8 ) {
             $formatted_end = substr( $end_dt, 0, 4 ) . '-' . substr( $end_dt, 4, 2 ) . '-' . substr( $end_dt, 6, 2 );
@@ -328,7 +328,7 @@ function thisgun_biz_render_status_results( $items ) {
     }
 }
 
-function thisgun_biz_render_validate_results( $items, $b_no, $p_nm ) {
+function nalkkul_biz_render_validate_results( $items, $b_no, $p_nm ) {
     if ( empty( $items ) ) {
         echo '<div class="tgbiz-no-result">조회 결과가 없습니다.</div>';
         return;
@@ -337,7 +337,7 @@ function thisgun_biz_render_validate_results( $items, $b_no, $p_nm ) {
     $item   = $items[0];
     $valid  = $item['valid'] ?? '';
     $msg    = $item['valid_msg'] ?? '';
-    $formatted_bno = thisgun_biz_format_bno( $b_no );
+    $formatted_bno = nalkkul_biz_format_bno( $b_no );
 
     $is_match = ( $valid === '01' );
 
@@ -368,16 +368,16 @@ function thisgun_biz_render_validate_results( $items, $b_no, $p_nm ) {
  *  6. Shortcode
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_bizcheck', 'thisgun_biz_shortcode' );
+add_shortcode( 'nalkkul_bizcheck', 'nalkkul_biz_shortcode' );
 
-function thisgun_biz_shortcode() {
+function nalkkul_biz_shortcode() {
     ob_start();
-    thisgun_biz_render_page();
+    nalkkul_biz_render_page();
     return ob_get_clean();
 }
 
-function thisgun_biz_render_page() {
-    $nonce = wp_create_nonce( 'thisgun_biz_nonce' );
+function nalkkul_biz_render_page() {
+    $nonce = wp_create_nonce( 'nalkkul_biz_nonce' );
     ?>
     <div id="tgbiz-app" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
 
@@ -749,7 +749,7 @@ function thisgun_biz_render_page() {
             var btn = this;
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_biz_status');
+            fd.append('action', 'nalkkul_biz_status');
             fd.append('nonce', nonce);
             fd.append('b_nos', nums.join(','));
 
@@ -799,7 +799,7 @@ function thisgun_biz_render_page() {
             var btn = this;
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_biz_validate');
+            fd.append('action', 'nalkkul_biz_validate');
             fd.append('nonce', nonce);
             fd.append('b_no', bno);
             fd.append('start_dt', startDt);

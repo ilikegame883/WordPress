@@ -10,35 +10,38 @@ if (!defined('ABSPATH')) exit;
 add_filter('404_template', 'custom_404_template');
 
 function custom_404_template($template) {
-    // Get recent posts
-    $recent_posts = wp_get_recent_posts([
-        'numberposts' => 4,
-        'post_status' => 'publish',
-    ]);
-
     $home_url = esc_url(home_url('/'));
     $search_action = esc_url(home_url('/'));
 
-    // Build recent posts HTML
+    // Build recommended public-data pages HTML.
+    $recommended_pages = [
+        ['url' => home_url('/stock-analysis/'), 'label' => '주식 분석 대시보드'],
+        ['url' => home_url('/real-estate/'), 'label' => '아파트 실거래가 조회'],
+        ['url' => home_url('/air-quality/'), 'label' => '미세먼지 실시간 조회'],
+        ['url' => home_url('/hospital/'), 'label' => '병원 찾기'],
+        ['url' => home_url('/biz-check/'), 'label' => '사업자등록 상태조회'],
+    ];
+
     $recent_html = '';
-    foreach ($recent_posts as $post) {
-        $link = esc_url(get_permalink($post['ID']));
-        $title = esc_html($post['post_title']);
+    foreach ($recommended_pages as $page) {
+        $link = esc_url($page['url']);
+        $title = esc_html($page['label']);
         $recent_html .= "<li><a href=\"{$link}\">{$title}</a></li>";
     }
 
-    // Popular tool pages (adjust URLs as needed)
+    // Popular tool pages.
     $tools = [
-        ['url' => $home_url . '?s=연봉+계산기', 'label' => '연봉 계산기', 'icon' => '💰'],
-        ['url' => $home_url . '?s=MBTI', 'label' => 'MBTI 테스트', 'icon' => '🧠'],
-        ['url' => $home_url . '?s=타로', 'label' => '타로', 'icon' => '🔮'],
-        ['url' => $home_url . '?s=환율', 'label' => '환율 계산', 'icon' => '💱'],
+        ['url' => home_url('/sitemap-page/'), 'label' => '도구 모음', 'icon' => ''],
+        ['url' => home_url('/real-estate-dashboard/'), 'label' => '부동산 대시보드', 'icon' => ''],
+        ['url' => home_url('/pharmacy/'), 'label' => '약국 찾기', 'icon' => ''],
+        ['url' => home_url('/loan-calculator/'), 'label' => '대출 이자 계산기', 'icon' => ''],
     ];
 
     $tools_html = '';
     foreach ($tools as $tool) {
         $url = esc_url($tool['url']);
-        $tools_html .= "<a href=\"{$url}\" class=\"c404-tool\">{$tool['icon']} {$tool['label']}</a>";
+        $label = esc_html(trim($tool['icon'] . ' ' . $tool['label']));
+        $tools_html .= "<a href=\"{$url}\" class=\"c404-tool\">{$label}</a>";
     }
 
     header('HTTP/1.1 404 Not Found');
@@ -81,25 +84,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans
 <body>
 <div class="c404-wrap">
     <div class="c404-code">404</div>
-    <p class="c404-msg">앗! 페이지를 찾을 수 없습니다 😅</p>
-    <p class="c404-sub">요청하신 페이지가 이동되었거나 삭제되었을 수 있습니다.<br>아래에서 검색하거나 인기 콘텐츠를 확인해보세요!</p>
+    <p class="c404-msg">페이지를 찾을 수 없습니다</p>
+    <p class="c404-sub">요청하신 페이지가 이동되었거나 삭제되었을 수 있습니다.<br>아래 검색창이나 핵심 도구 링크를 이용해 주세요.</p>
 
     <form class="c404-search" action="{$search_action}" method="get">
         <input type="text" name="s" placeholder="검색어를 입력하세요..." aria-label="검색">
-        <button type="submit">🔍</button>
+        <button type="submit">검색</button>
     </form>
 
     <div class="c404-section">
-        <h3>🛠 인기 도구</h3>
+        <h3>핵심 도구</h3>
         <div class="c404-tools">{$tools_html}</div>
     </div>
 
     <div class="c404-section c404-recent">
-        <h3>📝 이런 페이지는 어떠세요?</h3>
+        <h3>추천 공공데이터 도구</h3>
         <ul>{$recent_html}</ul>
     </div>
 
-    <a href="{$home_url}" class="c404-home">🏠 홈으로 돌아가기</a>
+    <a href="{$home_url}" class="c404-home">홈으로 돌아가기</a>
 </div>
 </body>
 </html>

@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  1. Daily recommended values (Korean standards)
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_daily_values() {
+function nalkkul_nutrition_daily_values() {
     return array(
         'calories'    => 2000,
         'carbs'       => 324,
@@ -26,29 +26,29 @@ function thisgun_nutrition_daily_values() {
 /* ──────────────────────────────────────────────
  *  2. API fetch with transient cache
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_fetch( $keyword, $page = 1 ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_nutrition_fetch( $keyword, $page = 1 ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_api_key', 'API 키가 설정되지 않았습니다.' );
     }
 
-    $cache_key = 'thisgun_nutrition_' . md5( $keyword . '_' . $page );
+    $cache_key = 'nalkkul_nutrition_' . md5( $keyword . '_' . $page );
     $cached    = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
     $url = add_query_arg( array(
-        'serviceKey' => rawurlencode( THISGUN_DATA_GO_KR_KEY ),
+        'serviceKey' => rawurlencode( NALKKUL_DATA_GO_KR_KEY ),
         'desc_kor'   => rawurlencode( $keyword ),
         'numOfRows'  => 20,
         'pageNo'     => intval( $page ),
         'type'       => 'json',
     ), 'http://apis.data.go.kr/1471000/FoodNtrIrdntInfoService1/getFoodNtrItdntList1' );
 
-    $response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $response ) ) {
-        $fallback = get_option( 'thisgun_nutrition_fallback_' . md5( $keyword ) );
+        $fallback = get_option( 'nalkkul_nutrition_fallback_' . md5( $keyword ) );
         if ( $fallback ) {
             return $fallback;
         }
@@ -57,12 +57,12 @@ function thisgun_nutrition_fetch( $keyword, $page = 1 ) {
 
     $code = wp_remote_retrieve_response_code( $response );
     if ( $code !== 200 ) {
-        $fallback = get_option( 'thisgun_nutrition_fallback_' . md5( $keyword ) );
+        $fallback = get_option( 'nalkkul_nutrition_fallback_' . md5( $keyword ) );
         if ( $fallback ) {
             return $fallback;
         }
         // API 실패 시 내장 데이터에서 검색
-        $builtin = thisgun_nutrition_builtin_search( $keyword );
+        $builtin = nalkkul_nutrition_builtin_search( $keyword );
         if ( $builtin ) {
             return $builtin;
         }
@@ -97,8 +97,8 @@ function thisgun_nutrition_fetch( $keyword, $page = 1 ) {
         }
     }
 
-    $ttl = defined('THISGUN_CACHE_NUTRITION') ? THISGUN_CACHE_NUTRITION : 3600; set_transient( $cache_key, $result, $ttl );
-    update_option( 'thisgun_nutrition_fallback_' . md5( $keyword ), $result, false );
+    $ttl = defined('NALKKUL_CACHE_NUTRITION') ? NALKKUL_CACHE_NUTRITION : 3600; set_transient( $cache_key, $result, $ttl );
+    update_option( 'nalkkul_nutrition_fallback_' . md5( $keyword ), $result, false );
 
     return $result;
 }
@@ -106,7 +106,7 @@ function thisgun_nutrition_fetch( $keyword, $page = 1 ) {
 /* ──────────────────────────────────────────────
  *  2-b. Built-in nutrition database (fallback)
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_builtin_db() {
+function nalkkul_nutrition_builtin_db() {
     return array(
         array('name'=>'흰쌀밥','serving'=>'210g (1공기)','calories'=>300,'carbs'=>68.3,'protein'=>5.3,'fat'=>0.4,'sugar'=>0,'sodium'=>5,'cholesterol'=>0,'saturated_fat'=>0.1,'trans_fat'=>0),
         array('name'=>'현미밥','serving'=>'210g','calories'=>280,'carbs'=>62.4,'protein'=>6.1,'fat'=>1.8,'sugar'=>0,'sodium'=>3,'cholesterol'=>0,'saturated_fat'=>0.4,'trans_fat'=>0),
@@ -161,8 +161,8 @@ function thisgun_nutrition_builtin_db() {
     );
 }
 
-function thisgun_nutrition_builtin_search( $keyword ) {
-    $db = thisgun_nutrition_builtin_db();
+function nalkkul_nutrition_builtin_search( $keyword ) {
+    $db = nalkkul_nutrition_builtin_db();
     $results = array();
     $kw = mb_strtolower( $keyword );
     foreach ( $db as $item ) {
@@ -184,8 +184,8 @@ function thisgun_nutrition_builtin_search( $keyword ) {
 /* ──────────────────────────────────────────────
  *  3. AJAX handler
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_ajax_search() {
-    check_ajax_referer( 'thisgun_nutrition_nonce', 'nonce' );
+function nalkkul_nutrition_ajax_search() {
+    check_ajax_referer( 'nalkkul_nutrition_nonce', 'nonce' );
 
     $keyword = sanitize_text_field( wp_unslash( $_GET['keyword'] ?? '' ) );
     $page    = intval( $_GET['page'] ?? 1 );
@@ -194,24 +194,24 @@ function thisgun_nutrition_ajax_search() {
         wp_send_json_error( array( 'message' => '검색어를 입력해주세요.' ) );
     }
 
-    $data = thisgun_nutrition_fetch( $keyword, $page );
+    $data = nalkkul_nutrition_fetch( $keyword, $page );
 
     if ( is_wp_error( $data ) ) {
         wp_send_json_error( array( 'message' => $data->get_error_message() ) );
     }
 
-    $daily = thisgun_nutrition_daily_values();
+    $daily = nalkkul_nutrition_daily_values();
     $data['daily'] = $daily;
 
     wp_send_json_success( $data );
 }
-add_action( 'wp_ajax_thisgun_nutrition_search', 'thisgun_nutrition_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_nutrition_search', 'thisgun_nutrition_ajax_search' );
+add_action( 'wp_ajax_nalkkul_nutrition_search', 'nalkkul_nutrition_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_nutrition_search', 'nalkkul_nutrition_ajax_search' );
 
 /* ──────────────────────────────────────────────
  *  4. Shortcode
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_shortcode() {
+function nalkkul_nutrition_shortcode() {
     ob_start();
     ?>
     <div id="tg-nutrition-app" class="tg-nutrition-wrap">
@@ -286,39 +286,39 @@ function thisgun_nutrition_shortcode() {
     <?php
     return ob_get_clean();
 }
-add_shortcode( 'thisgun_nutrition', 'thisgun_nutrition_shortcode' );
+add_shortcode( 'nalkkul_nutrition', 'nalkkul_nutrition_shortcode' );
 
 /* ──────────────────────────────────────────────
  *  5. Enqueue scripts & styles
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_enqueue() {
+function nalkkul_nutrition_enqueue() {
     global $post;
-    if ( ! is_a( $post, 'WP_Post' ) || ! has_shortcode( $post->post_content, 'thisgun_nutrition' ) ) {
+    if ( ! is_a( $post, 'WP_Post' ) || ! has_shortcode( $post->post_content, 'nalkkul_nutrition' ) ) {
         return;
     }
 
     // Inline CSS
-    wp_register_style( 'thisgun-nutrition-style', false );
-    wp_enqueue_style( 'thisgun-nutrition-style' );
-    wp_add_inline_style( 'thisgun-nutrition-style', thisgun_nutrition_css() );
+    wp_register_style( 'nalkkul-nutrition-style', false );
+    wp_enqueue_style( 'nalkkul-nutrition-style' );
+    wp_add_inline_style( 'nalkkul-nutrition-style', nalkkul_nutrition_css() );
 
     // Inline JS
-    wp_register_script( 'thisgun-nutrition-script', false, array(), false, true );
-    wp_enqueue_script( 'thisgun-nutrition-script' );
-    wp_add_inline_script( 'thisgun-nutrition-script', thisgun_nutrition_js() );
+    wp_register_script( 'nalkkul-nutrition-script', false, array(), false, true );
+    wp_enqueue_script( 'nalkkul-nutrition-script' );
+    wp_add_inline_script( 'nalkkul-nutrition-script', nalkkul_nutrition_js() );
 
-    wp_localize_script( 'thisgun-nutrition-script', 'tgNutrition', array(
+    wp_localize_script( 'nalkkul-nutrition-script', 'tgNutrition', array(
         'ajaxurl' => admin_url( 'admin-ajax.php' ),
-        'nonce'   => wp_create_nonce( 'thisgun_nutrition_nonce' ),
-        'daily'   => thisgun_nutrition_daily_values(),
+        'nonce'   => wp_create_nonce( 'nalkkul_nutrition_nonce' ),
+        'daily'   => nalkkul_nutrition_daily_values(),
     ) );
 }
-add_action( 'wp_enqueue_scripts', 'thisgun_nutrition_enqueue' );
+add_action( 'wp_enqueue_scripts', 'nalkkul_nutrition_enqueue' );
 
 /* ──────────────────────────────────────────────
  *  6. CSS
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_css() {
+function nalkkul_nutrition_css() {
     return '
 /* ── Variables ── */
 :root {
@@ -1008,7 +1008,7 @@ body.dark-mode .tg-nut-tracker-reset:hover {
 /* ──────────────────────────────────────────────
  *  7. JavaScript
  * ────────────────────────────────────────────── */
-function thisgun_nutrition_js() {
+function nalkkul_nutrition_js() {
     return "
 (function(){
 'use strict';
@@ -1049,7 +1049,7 @@ function doSearch(keyword, page) {
     show($('#tg-nut-loading'));
 
     var xhr = new XMLHttpRequest();
-    var params = 'action=thisgun_nutrition_search&nonce=' + encodeURIComponent(tgNutrition.nonce) +
+    var params = 'action=nalkkul_nutrition_search&nonce=' + encodeURIComponent(tgNutrition.nonce) +
                  '&keyword=' + encodeURIComponent(keyword) +
                  '&page=' + currentPage;
     xhr.open('GET', tgNutrition.ajaxurl + '?' + params, true);

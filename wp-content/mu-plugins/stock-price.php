@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Stock Price (주식시세 조회)
- * Description: 금융위원회 주식시세정보 API를 이용한 개별 종목 시세 조회 (shortcode: [thisgun_stockprice])
- * Author: ThisGun
+ * Description: 금융위원회 주식시세정보 API를 이용한 개별 종목 시세 조회 (shortcode: [nalkkul_stockprice])
+ * Author: Nalkkul
  * Version: 1.0.0
  */
 
@@ -14,15 +14,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
 
-define( 'THISGUN_STOCKPRICE_API_URL', 'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo' );
-define( 'THISGUN_STOCKPRICE_RATE_LIMIT', 30 );
+define( 'NALKKUL_STOCKPRICE_API_URL', 'https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo' );
+define( 'NALKKUL_STOCKPRICE_RATE_LIMIT', 30 );
 
 /**
  * Rate limiting per IP (using transients).
  */
-function thisgun_stockprice_check_rate_limit() {
+function nalkkul_stockprice_check_rate_limit() {
     $ip   = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
-    $key  = 'thisgun_sp_rl_' . md5( $ip );
+    $key  = 'nalkkul_sp_rl_' . md5( $ip );
     $data = get_transient( $key );
 
     if ( false === $data ) {
@@ -30,7 +30,7 @@ function thisgun_stockprice_check_rate_limit() {
         return true;
     }
 
-    if ( $data['count'] >= THISGUN_STOCKPRICE_RATE_LIMIT ) {
+    if ( $data['count'] >= NALKKUL_STOCKPRICE_RATE_LIMIT ) {
         return false;
     }
 
@@ -42,7 +42,7 @@ function thisgun_stockprice_check_rate_limit() {
 /**
  * Format price with commas: 85400 -> "85,400"
  */
-function thisgun_stockprice_format_price( $val ) {
+function nalkkul_stockprice_format_price( $val ) {
     $val = trim( (string) $val );
     if ( ! is_numeric( $val ) ) {
         return $val;
@@ -53,7 +53,7 @@ function thisgun_stockprice_format_price( $val ) {
 /**
  * Format change with sign and arrow: 500 -> "▲ 500", -300 -> "▼ 300"
  */
-function thisgun_stockprice_format_change( $val ) {
+function nalkkul_stockprice_format_change( $val ) {
     $num = (int) $val;
     if ( $num > 0 ) {
         return "\xE2\x96\xB2 " . number_format( $num );
@@ -66,7 +66,7 @@ function thisgun_stockprice_format_change( $val ) {
 /**
  * Format percentage: 1.42 -> "+1.42%", -0.94 -> "-0.94%"
  */
-function thisgun_stockprice_format_percent( $val ) {
+function nalkkul_stockprice_format_percent( $val ) {
     $num = (float) $val;
     $sign = $num > 0 ? '+' : '';
     return $sign . number_format( $num, 2 ) . '%';
@@ -77,7 +77,7 @@ function thisgun_stockprice_format_percent( $val ) {
  * e.g. 510000000000000 -> "510조"
  * e.g. 1234567890000 -> "1조 2,345억"
  */
-function thisgun_stockprice_format_large_number( $val ) {
+function nalkkul_stockprice_format_large_number( $val ) {
     $num = (float) $val;
     if ( $num <= 0 ) {
         return '0';
@@ -100,14 +100,14 @@ function thisgun_stockprice_format_large_number( $val ) {
  * Format trade amount to 억 단위.
  * e.g. 1234567890000 -> "1조 2,345억"
  */
-function thisgun_stockprice_format_trade_amount( $val ) {
-    return thisgun_stockprice_format_large_number( $val );
+function nalkkul_stockprice_format_trade_amount( $val ) {
+    return nalkkul_stockprice_format_large_number( $val );
 }
 
 /**
  * Format date: "20260325" -> "2026.03.25"
  */
-function thisgun_stockprice_format_date( $raw ) {
+function nalkkul_stockprice_format_date( $raw ) {
     $raw = trim( (string) $raw );
     if ( strlen( $raw ) < 8 ) {
         return $raw;
@@ -119,22 +119,22 @@ function thisgun_stockprice_format_date( $raw ) {
  *  2. API Call: 주식시세정보
  * ────────────────────────────────────────────── */
 
-function thisgun_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
-    if ( ! defined( 'THISGUN_DATA_GO_KR_KEY' ) || empty( THISGUN_DATA_GO_KR_KEY ) ) {
+function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Build cache key
-    $ttl = defined( 'THISGUN_CACHE_STOCKPRICE' ) ? THISGUN_CACHE_STOCKPRICE : 1800;
-    $cache_key = 'thisgun_sp_' . md5( $itms_nm . '_' . $bas_dt . '_' . $mrkt_cls );
+    $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
+    $cache_key = 'nalkkul_sp_' . md5( $itms_nm . '_' . $bas_dt . '_' . $mrkt_cls );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
     // Build URL - serviceKey must NOT be double-encoded
-    $url = THISGUN_STOCKPRICE_API_URL
-        . '?serviceKey=' . rawurlencode( THISGUN_DATA_GO_KR_KEY )
+    $url = NALKKUL_STOCKPRICE_API_URL
+        . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
         . '&numOfRows=20'
         . '&pageNo=1'
         . '&resultType=json'
@@ -203,17 +203,17 @@ function thisgun_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
  *  3. AJAX Handler
  * ────────────────────────────────────────────── */
 
-add_action( 'wp_ajax_thisgun_stockprice_search', 'thisgun_stockprice_ajax_search' );
-add_action( 'wp_ajax_nopriv_thisgun_stockprice_search', 'thisgun_stockprice_ajax_search' );
+add_action( 'wp_ajax_nalkkul_stockprice_search', 'nalkkul_stockprice_ajax_search' );
+add_action( 'wp_ajax_nopriv_nalkkul_stockprice_search', 'nalkkul_stockprice_ajax_search' );
 
-function thisgun_stockprice_ajax_search() {
+function nalkkul_stockprice_ajax_search() {
     // Nonce check
-    if ( ! check_ajax_referer( 'thisgun_stockprice_nonce', 'nonce', false ) ) {
+    if ( ! check_ajax_referer( 'nalkkul_stockprice_nonce', 'nonce', false ) ) {
         wp_send_json_error( array( 'message' => '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.' ), 403 );
     }
 
     // Rate limit
-    if ( ! thisgun_stockprice_check_rate_limit() ) {
+    if ( ! nalkkul_stockprice_check_rate_limit() ) {
         wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.' ), 429 );
     }
 
@@ -235,7 +235,7 @@ function thisgun_stockprice_ajax_search() {
         $mrkt_cls = '';
     }
 
-    $result = thisgun_stockprice_fetch( $itms_nm, $bas_dt, $mrkt_cls );
+    $result = nalkkul_stockprice_fetch( $itms_nm, $bas_dt, $mrkt_cls );
 
     if ( is_wp_error( $result ) ) {
         wp_send_json_error( array( 'message' => $result->get_error_message() ) );
@@ -245,15 +245,15 @@ function thisgun_stockprice_ajax_search() {
 }
 
 /* ──────────────────────────────────────────────
- *  4. Shortcode: [thisgun_stockprice]
+ *  4. Shortcode: [nalkkul_stockprice]
  * ────────────────────────────────────────────── */
 
-add_shortcode( 'thisgun_stockprice', function () {
+add_shortcode( 'nalkkul_stockprice', function () {
     ob_start();
 
-    $nonce    = wp_create_nonce( 'thisgun_stockprice_nonce' );
+    $nonce    = wp_create_nonce( 'nalkkul_stockprice_nonce' );
     $ajax_url = admin_url( 'admin-ajax.php' );
-    $has_key  = defined( 'THISGUN_DATA_GO_KR_KEY' ) && ! empty( THISGUN_DATA_GO_KR_KEY );
+    $has_key  = defined( 'NALKKUL_DATA_GO_KR_KEY' ) && ! empty( NALKKUL_DATA_GO_KR_KEY );
     ?>
     <style>
     /* ── Stock Price Widget ── */
@@ -615,7 +615,7 @@ add_shortcode( 'thisgun_stockprice', function () {
             if (btn) btn.disabled = true;
 
             var fd = new FormData();
-            fd.append('action', 'thisgun_stockprice_search');
+            fd.append('action', 'nalkkul_stockprice_search');
             fd.append('nonce', nonce);
             fd.append('itms_nm', val);
 

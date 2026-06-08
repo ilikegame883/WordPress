@@ -101,6 +101,11 @@ body.dark-mode #dark-mode-toggle {
     background-color: #f0f0f0;
     color: #1a1a2e;
 }
+@media (max-width: 480px) {
+    #dark-mode-toggle {
+        display: none !important;
+    }
+}
 </style>
 <?php
 }, 999);
