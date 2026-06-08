@@ -624,3 +624,18 @@ Next recommended step: stop repeating broad indexing requests. Strengthen `/rent
   - All three pages remain in `page-sitemap.xml`.
 
 Next recommended step: wait for Google to recrawl the strengthened real-estate pages, then recheck whether `/rent-price/` moves out of `URL is unknown to Google`. Do not repeat indexing requests immediately.
+
+### 2026-06-08 - `/air-quality/` practical examples strengthened
+
+- User asked to proceed with the next improvement after `/rent-price/`.
+- Updated WordPress page ID `654` (`/air-quality/`) with a new upper-page `상황별 빠른 판단 예시` section.
+  - Added examples for 출근·등교 전 1분 확인, 아이 등원·하원과 야외활동 결정, 환기와 실내 공기 관리, and 증상이 있거나 약이 필요할 때.
+  - Added contextual links to `/bad-air-quality-ventilation-mask-guide/`, `/hospital/`, and `/pharmacy/`.
+- Official reference basis used for wording: AirKorea 미세먼지 행동요령 and Google Search Central internal-link/helpful-content guidance.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Live checks confirmed:
+  - `/air-quality/` exposes the new examples.
+  - `/air-quality/` still has a self canonical.
+  - `/air-quality/` remains in `page-sitemap.xml`.
+
+Next recommended step: strengthen `/pharmacy/` and `/hospital/` with practical visit-before-calling examples and cross-links to the weekend/holiday guide, then wait for recrawl instead of repeating broad indexing requests.
