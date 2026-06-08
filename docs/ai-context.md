@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 19:33 KST
+Last updated: 2026-06-08 23:23 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -775,3 +775,19 @@ Next recommended step: wait for Search Console to show a new crawl of the 2026-0
 - No Search Console indexing request was made; this follows the updated strategy to avoid repeated unchanged requests.
 
 Next recommended step: wait for GSC to crawl the 2026-06-08 19:31 KST real-estate cluster versions. If there are still zero impressions after that crawl, inspect discovered queries and add concrete local examples to existing pages before considering any new content.
+
+### 2026-06-08 - Site Kit Korean language pack cleanup
+
+- User asked to commit and proceed.
+- Current safe Git work had already been committed; remaining dirty worktree items were the Site Kit Korean language-pack files and protected `wp-content/mu-plugins/stock-analysis.php`.
+- Left `wp-content/mu-plugins/stock-analysis.php` untouched because `/stock-analysis/` is a protected area and the diff is large.
+- Checked Site Kit state:
+  - `google-site-kit` plugin is active at version `1.177.0`.
+  - WP-CLI reported `ko_KR` language as active with no language update pending.
+- Reinstalled the official Korean language pack with `wp language plugin install google-site-kit ko_KR`.
+- Committed the refreshed translation files:
+  - `49c1aa9e45` (`Refresh Site Kit Korean language pack`)
+  - `08e9e1df26` (`Prune obsolete Site Kit Korean language files`)
+- Checks run: `git diff --check -- wp-content/languages/plugins`, `scripts/pre-commit-secrets-check.sh`, and `wp language plugin list google-site-kit`.
+
+Next recommended step: do not commit or edit `wp-content/mu-plugins/stock-analysis.php` unless the user explicitly approves work on the protected stock dashboard. For SEO/content work, wait for GSC to crawl the 2026-06-08 19:31 KST real-estate cluster versions before making another indexing-related change.
