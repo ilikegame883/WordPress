@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 17:31 KST
+Last updated: 2026-06-08 19:22 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -737,3 +737,20 @@ Next recommended step: build a current status table for the core URLs from Searc
 - Yoast indexable data has the fresh `/rent-price/` modified time `2026-06-08 08:27:09 GMT`. No-cache `page-sitemap.xml` shows that fresh lastmod, while the normal sitemap URL temporarily still serves the older lastmod through `x-fastcgi-cache: HIT`.
 
 Next recommended step: do not request indexing again by default. Wait for Google to crawl the updated `/rent-price/` tool-first version, then compare GSC status and impressions. If there are still zero impressions after a fresh crawl, improve `/rent-price/` and `/real-estate/` as one cluster rather than editing pages in isolation.
+
+### 2026-06-08 - Real-estate cluster tool-first and anchor cleanup
+
+- User asked to proceed with the next recommended real-estate cluster step.
+- Updated WordPress page ID `659` (`/real-estate/`) so `[nalkkul_realestate]` appears near the top after the intro, before the explanatory sections.
+- Updated internal link anchor text across page IDs `506`, `559`, `659`, `774`, and `841` so links to the two core real-estate tools consistently use `아파트 실거래가 조회` and `전월세 실거래가 조회`.
+- Verified live cache-busted `/real-estate/`:
+  - HTTP 200 implied by successful HTML fetch.
+  - `robots=index, follow`.
+  - canonical `https://nalkkul.com/real-estate/`.
+  - `아파트 실거래가 조회 도구` appears before the long guidance section.
+  - the rendered search UI appears near the top.
+- Verified live home, tool hub, real-estate dashboard, `/real-estate/`, and `/rent-price/` expose crawlable `<a href>` links with the intended anchor text.
+- Ran `wp yoast index --reindex --skip-confirmation`, `wp cache flush`, and `wp_cache_clear_cache()`.
+- Updated `docs/gsc-core-url-status.md` with the changed WordPress objects and next read.
+
+Next recommended step: wait for Search Console to show a new crawl of the 2026-06-08 19:18 KST real-estate cluster versions. If `/real-estate/` and `/rent-price/` still have zero impressions after that crawl, build a stronger dedicated guide/comparison page around apartment sale price vs. jeonse/monthly-rent decision-making rather than requesting indexing again.
