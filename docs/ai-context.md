@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 16:45 KST
+Last updated: 2026-06-08 17:31 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -43,6 +43,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Stop treating Search Console indexing requests as the main lever; unchanged URLs have already been requested many times and have not produced results.
 - Do not recommend live inspection/request indexing as the automatic next step after every site edit. Use Search Console mainly to collect diagnostics, crawl dates, discovered queries, and page-status evidence.
 - Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
+- Current GSC evidence is tracked in `docs/gsc-core-url-status.md`.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
 - In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
@@ -721,3 +722,18 @@ Next recommended step: do not make another indexing request the default follow-u
 - Official Google documentation also says requesting a crawl/indexing does not guarantee inclusion in Search results, so future recommendations should not imply that pressing the button will solve indexing.
 
 Next recommended step: build a current status table for the core URLs from Search Console or manual diagnostics, then improve the page or internal-link structure only where the evidence points.
+
+### 2026-06-08 - Core URL GSC status table and `/rent-price/` tool-first layout
+
+- User asked to proceed after agreeing that repeated Search Console indexing requests have not produced results.
+- Called `gsc-mcp-server` directly through JSON-RPC because the native MCP tool is not loaded in this chat session.
+- Created `docs/gsc-core-url-status.md` with a current evidence table for `/air-quality/`, `/rent-price/`, `/pharmacy/`, `/hospital/`, `/real-estate/`, and `/sitemap-page/`.
+- GSC URL Inspection shows all six as `Crawled - currently not indexed`, with successful fetch, robots allowed, indexing allowed, mobile crawl, and self canonicals.
+- Search Analytics for `2026-05-11` to `2026-06-07` returned only the homepage: 8 clicks and 8 impressions. The core tool URLs had no page/query rows.
+- Interpretation: this is not a robots/canonical/fetch technical block. It is crawl timing plus indexing priority/quality.
+- Updated WordPress page ID `774` (`/rent-price/`) so `[nalkkul_rentprice]` appears immediately after the intro, before the long guidance sections.
+- Verified live cache-busted `/rent-price/` still returns HTTP 200, `index, follow`, self canonical, and renders the select/button search UI near the top.
+- Ran `wp yoast index --reindex --skip-confirmation`, `wp cache flush`, and `wp_cache_clear_cache()`.
+- Yoast indexable data has the fresh `/rent-price/` modified time `2026-06-08 08:27:09 GMT`. No-cache `page-sitemap.xml` shows that fresh lastmod, while the normal sitemap URL temporarily still serves the older lastmod through `x-fastcgi-cache: HIT`.
+
+Next recommended step: do not request indexing again by default. Wait for Google to crawl the updated `/rent-price/` tool-first version, then compare GSC status and impressions. If there are still zero impressions after a fresh crawl, improve `/rent-price/` and `/real-estate/` as one cluster rather than editing pages in isolation.
