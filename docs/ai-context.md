@@ -639,3 +639,21 @@ Next recommended step: wait for Google to recrawl the strengthened real-estate p
   - `/air-quality/` remains in `page-sitemap.xml`.
 
 Next recommended step: strengthen `/pharmacy/` and `/hospital/` with practical visit-before-calling examples and cross-links to the weekend/holiday guide, then wait for recrawl instead of repeating broad indexing requests.
+
+### 2026-06-08 - `/pharmacy/` and `/hospital/` visit examples strengthened
+
+- User asked to proceed and commit after completion.
+- Updated WordPress page ID `660` (`/pharmacy/`) with a new `방문 전 이렇게 확인하세요` section.
+  - Added examples for prescription pickup, specific medicine stock checks, and weekend/holiday/night pharmacy searches.
+  - Added contextual links to `/weekend-holiday-hospital-pharmacy-guide/` and the official E-Gen 문 여는 병의원·약국 search page.
+- Updated WordPress page ID `675` (`/hospital/`) with a new `방문 전 이렇게 확인하세요` section.
+  - Added examples for narrowing candidates by department, weekend/holiday open hospital checks, and checking pharmacy routes after care.
+  - Added contextual links to `/weekend-holiday-hospital-pharmacy-guide/`, `/pharmacy/`, and the official E-Gen page.
+- Official reference basis used: HIRA hospital/pharmacy finding information and E-Gen guidance that operating hours may change and phone confirmation is needed before visiting.
+- Ran `wp cache flush` and `wp_cache_clear_cache()`.
+- Live checks confirmed:
+  - `/pharmacy/` and `/hospital/` expose the new sections.
+  - Both pages still have self canonicals.
+  - Both pages remain in `page-sitemap.xml`.
+
+Next recommended step: wait for recrawl on `/rent-price/`, `/air-quality/`, `/pharmacy/`, and `/hospital/`. Do not repeat broad indexing requests immediately; next active work should be reviewing the 92 unrelated dirty worktree entries or deciding whether to reduce development/stock posts in `post-sitemap.xml`.
