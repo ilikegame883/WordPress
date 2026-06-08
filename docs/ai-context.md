@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 23:23 KST
+Last updated: 2026-06-09 05:23 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -791,3 +791,31 @@ Next recommended step: wait for GSC to crawl the 2026-06-08 19:31 KST real-estat
 - Checks run: `git diff --check -- wp-content/languages/plugins`, `scripts/pre-commit-secrets-check.sh`, and `wp language plugin list google-site-kit`.
 
 Next recommended step: do not commit or edit `wp-content/mu-plugins/stock-analysis.php` unless the user explicitly approves work on the protected stock dashboard. For SEO/content work, wait for GSC to crawl the 2026-06-08 19:31 KST real-estate cluster versions before making another indexing-related change.
+
+### 2026-06-09 - Stock dashboard history commit and GSC recheck
+
+- User asked to commit and proceed after being told the only remaining dirty file was protected `wp-content/mu-plugins/stock-analysis.php`; treated this as approval to commit that protected-area change.
+- Reviewed the large stock-analysis diff enough to classify it:
+  - Adds stock screening history storage and AJAX retrieval.
+  - Adds a `wp_nalkkul_screening_history` table and daily screening/cleanup cron hooks.
+  - Adds History and Watchlist UI to `/stock-analysis/`.
+  - Adds admin-only auto-post controls and daily screening summary generation.
+- Added one safety line before committing: generated auto-posts now receive Yoast `_yoast_wpseo_meta-robots-noindex = 1` so automated daily stock posts stay out of the index surface by default.
+- Verified:
+  - `php -l wp-content/mu-plugins/stock-analysis.php`.
+  - `git diff --check -- wp-content/mu-plugins/stock-analysis.php`.
+  - `scripts/pre-commit-secrets-check.sh`.
+  - Live `/stock-analysis/?nocache=...` returned HTTP 200, self canonical, and showed History/Watchlist tabs.
+  - `wp_nalkkul_screening_history` exists with about 77,998 rows.
+  - `nalkkul_sa_auto_post_enabled` is currently `1`; future generated posts should be noindexed by the new safety line.
+- Committed stock dashboard work as `bb575290a8` (`Enhance stock analysis dashboard history`).
+- Rechecked GSC through direct JSON-RPC MCP for `/real-estate/`, `/rent-price/`, `/sitemap-page/`, and `/jeonse-monthly-rent-real-price-guide/`.
+  - `/real-estate/`: still `Crawled - currently not indexed`, last crawl `2026-05-26 18:53 KST`.
+  - `/rent-price/`: still `Crawled - currently not indexed`, last crawl `2026-06-08 14:03 KST`.
+  - `/sitemap-page/`: still `Crawled - currently not indexed`, last crawl `2026-06-08 16:47 KST`.
+  - `/jeonse-monthly-rent-real-price-guide/`: still `URL is unknown to Google`.
+  - Search Analytics for `2026-05-12` to `2026-06-08` returned only the homepage with 7 clicks and 7 impressions.
+- Updated `docs/gsc-core-url-status.md` with the 2026-06-09 GSC recheck.
+- No Search Console indexing request was made.
+
+Next recommended step: wait for Google to crawl the 2026-06-08 19:31 KST real-estate cluster versions. Do not make another real-estate SEO/content change until GSC shows a fresh crawl or query evidence. If doing cleanup meanwhile, review whether auto stock summary posts are noindexed in practice after the next cron-generated post.

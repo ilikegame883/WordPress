@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-06-08 19:33 KST
+Last updated: 2026-06-09 05:23 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -14,23 +14,25 @@ Official references:
 
 - GSC OAuth MCP access works through `npx -y gsc-mcp-server`.
 - Property checked: `https://nalkkul.com/`; domain property `sc-domain:nalkkul.com` was also checked for performance data.
-- 2026-05-11 to 2026-06-07 Search Analytics returned only the homepage:
-  - `https://nalkkul.com/`: 8 clicks, 8 impressions, average position 1.
+- 2026-05-12 to 2026-06-08 Search Analytics returned only the homepage:
+  - `https://nalkkul.com/`: 7 clicks, 7 impressions, average position 1.
 - No query/page rows appeared for the core tool URLs in that date range.
 - The six checked core URLs are technically crawlable and indexable on live checks: HTTP 200, `index, follow`, self canonical, and included in `page-sitemap.xml`.
 - GSC URL Inspection shows all six as `Crawled - currently not indexed`, with successful fetch, robots allowed, indexing allowed, and mobile crawl.
 - 2026-06-08 19:31 KST: refreshed the real-estate support guide into a stronger comparison flow around apartment sale price, jeonse/monthly rent, and jeonse ratio. No new indexing request was made.
+- 2026-06-09 05:23 KST GSC recheck: Google still has not crawled the 2026-06-08 19:31 KST real-estate cluster versions. No indexing request was made.
 
 ## Core URL Table
 
 | URL | GSC coverage | Last GSC crawl (KST) | Latest WP modified (KST) | GSC has latest? | Performance rows | Current action |
 |---|---|---:|---:|---|---:|---|
 | `/air-quality/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-08 14:14 | No | 0 | Wait for recrawl of latest version; avoid another indexing-request loop. |
-| `/rent-price/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-08 19:31 | No, after this session | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Monitor next crawl. |
+| `/rent-price/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-08 19:31 | No | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Wait for recrawl. |
 | `/pharmacy/` | Crawled - currently not indexed | 2026-06-08 14:15 | 2026-06-08 14:46 | No | 0 | Wait for recrawl of strengthened version; next improvement should be evidence-led. |
 | `/hospital/` | Crawled - currently not indexed | 2026-05-26 19:29 | 2026-06-08 14:46 | No | 0 | Google has not seen the latest version; strengthen discovery/internal links only if crawl remains stale. |
-| `/real-estate/` | Crawled - currently not indexed | 2026-05-26 18:53 | 2026-06-08 19:31 | No | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Monitor next crawl. |
-| `/sitemap-page/` | Crawled - currently not indexed | 2026-06-08 16:47 | 2026-06-08 19:31 | No, after this session | 0 | Hub links now use the expanded comparison-guide title and the visible `n<ul>` typo was fixed. Treat as hub-quality/discovery issue, not technical block. |
+| `/real-estate/` | Crawled - currently not indexed | 2026-05-26 18:53 | 2026-06-08 19:31 | No | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Wait for recrawl. |
+| `/sitemap-page/` | Crawled - currently not indexed | 2026-06-08 16:47 | 2026-06-08 19:31 | No | 0 | Hub links now use the expanded comparison-guide title and the visible `n<ul>` typo was fixed. Wait for recrawl. |
+| `/jeonse-monthly-rent-real-price-guide/` | URL is unknown to Google | Unknown | 2026-06-08 19:31 | No | 0 | Present in post sitemap and linked from homepage/tool pages; wait for discovery before making another change. |
 
 ## Sitemap Notes
 
