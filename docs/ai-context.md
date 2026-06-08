@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-04 19:25:34 KST
+Last updated: 2026-06-08 13:20 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -657,3 +657,23 @@ Next recommended step: strengthen `/pharmacy/` and `/hospital/` with practical v
   - Both pages remain in `page-sitemap.xml`.
 
 Next recommended step: wait for recrawl on `/rent-price/`, `/air-quality/`, `/pharmacy/`, and `/hospital/`. Do not repeat broad indexing requests immediately; next active work should be reviewing the 92 unrelated dirty worktree entries or deciding whether to reduce development/stock posts in `post-sitemap.xml`.
+
+### 2026-06-08 - Dirty worktree cleanup and utility plugin commits
+
+- User asked to proceed with the next cleanup/worktree step.
+- Committed `e74f10067e` (`Update site icons and verification assets`).
+  - Included root favicon/app icons, updated `manifest.json` and `sw.js`, PWA support cleanup, Bing/Naver/IndexNow verification files, and removal of the older Naver verification file.
+  - Verified root icon/verification assets were live earlier; homepage outputs favicon/apple icon tags while PWA manifest/service worker remain disabled unless `NALKKUL_PWA_ENABLED` is defined.
+- Committed `1a777bbf3d` (`Align utility plugins with nalkkul site strategy`).
+  - Included public-data navigation/schema/chatbot/sidebar alignment and new MU plugins for gas prices, EV chargers, highway traffic, land price, parking, rent price, IndexNow trigger, footer policy links, and view counting.
+  - Explicitly excluded protected `wp-content/mu-plugins/stock-analysis.php`.
+- Found live shortcode leaks on `/rent-price/`, `/gas-price/`, `/ev-charger/`, and `/land-price/`.
+  - Fixed WordPress page content to use registered shortcodes: `[nalkkul_rentprice]`, `[nalkkul_gasstation]`, `[nalkkul_evcharger]`, and `[nalkkul_landprice]`.
+  - Live smoke checks confirmed `/rent-price/`, `/gas-price/`, `/ev-charger/`, `/land-price/`, `/parking/`, and `/highway/` return HTTP 200 with no raw `nalkkul_*` or `thisgun_*` shortcode leak.
+- Checks run: full MU plugin `php -l`, DB search for old `thisgun_` shortcodes, `scripts/pre-commit-secrets-check.sh`, `git diff --check`, live `curl` smoke tests, `wp cache flush`, and `wp_cache_clear_cache()`.
+- Note: an attempted WP Super Cache helper call to `wpsc_delete_files()` failed because that function requires an argument; this happened after the successful DB changes and normal cache flush. A safer `wp_cache_clear_cache()` call succeeded afterward.
+- Remaining uncommitted changes are deliberate:
+  - 40 deleted Google Site Kit Korean language-pack files under `wp-content/languages/plugins/`.
+  - Modified `wp-content/mu-plugins/stock-analysis.php`; this is protected and requires explicit user approval before commit or structural review.
+
+Next recommended step: leave `stock-analysis.php` alone unless the user explicitly approves it. Decide separately whether to restore/reinstall or commit the deleted Google Site Kit Korean language files; they are admin/plugin translation assets, not public content improvements.
