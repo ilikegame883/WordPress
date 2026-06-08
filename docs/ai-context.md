@@ -578,3 +578,18 @@ Next recommended step: stop rechecking every few minutes. The next useful action
 - Current local time when recorded: `2026-06-05 09:09 KST`.
 
 Next recommended step: wait at least 12-24 hours before rechecking URL Inspection. Rechecking immediately is unlikely to show a meaningful crawl/indexing change.
+
+### 2026-06-08 - Post-indexing-request GSC recheck
+
+- User asked what to do next after the 2026-06-05 manual indexing request.
+- Current local time during the check: `2026-06-08 11:58 KST`, so enough time had passed for a meaningful recheck.
+- GSC sitemap list still contains only `https://nalkkul.com/sitemap_index.xml`; last downloaded `2026-06-04T14:12:47Z`, zero warnings, zero errors.
+- GSC performance for `2026-05-11` through `2026-06-07` shows only the homepage, now with 8 clicks and 8 impressions.
+- GSC URL Inspection results:
+  - Homepage remains `Submitted and indexed`; last crawl advanced to `2026-06-06T10:42:54Z`, so the manual request did lead to a new crawl.
+  - Tool hub `/sitemap-page/` was recrawled on `2026-06-05T00:10:19Z` but remains `Crawled - currently not indexed`.
+  - `/rent-price/`, `/jeonse-monthly-rent-real-price-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` remain `URL is unknown to Google`.
+  - `/air-quality/`, the two air-quality support posts, `/pharmacy/`, and `/hospital/` remain `Crawled - currently not indexed`, with robots allowed, indexing allowed, successful fetch, and self canonicals.
+- Interpretation: the homepage and tool hub recrawl worked, but Google still has not assigned enough discovery/indexing priority to deeper tool/support URLs. This is not currently presenting as a robots, canonical, fetch, or sitemap technical block.
+
+Next recommended step: request indexing once for a small set of core URLs that have not yet been manually requested: `/rent-price/`, `/air-quality/`, and `/pharmacy/` first. Do not request the homepage or tool hub again right now.
