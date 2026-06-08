@@ -593,3 +593,18 @@ Next recommended step: wait at least 12-24 hours before rechecking URL Inspectio
 - Interpretation: the homepage and tool hub recrawl worked, but Google still has not assigned enough discovery/indexing priority to deeper tool/support URLs. This is not currently presenting as a robots, canonical, fetch, or sitemap technical block.
 
 Next recommended step: request indexing once for a small set of core URLs that have not yet been manually requested: `/rent-price/`, `/air-quality/`, and `/pharmacy/` first. Do not request the homepage or tool hub again right now.
+
+### 2026-06-08 - Site improvement priority check
+
+- User asked whether there are still site improvements to make.
+- Checked live Yoast sitemaps:
+  - `sitemap_index.xml` contains only `post-sitemap.xml` and `page-sitemap.xml`.
+  - `page-sitemap.xml` has 16 URLs.
+  - `post-sitemap.xml` has 16 URLs.
+- Checked core page Yoast metadata/noindex state for homepage, tool hub, air quality, pharmacy, hospital, rent price, real estate pages, trust pages, business/company pages, and protected stock dashboard:
+  - All checked core pages are indexable (`noindex` meta empty).
+  - All checked core pages have Yoast meta descriptions.
+- Current worktree still has 92 unrelated/unreviewed changes, which remains an operational risk.
+- Improvement diagnosis: no obvious robots/canonical/sitemap metadata block was found. The remaining issue is likely discovery/indexing priority and perceived page value.
+
+Next recommended step: stop repeating broad indexing requests. Strengthen `/rent-price/` discovery and value first by adding stronger contextual internal links from `/real-estate/` and `/real-estate-dashboard/`, then add richer real examples to `/rent-price/`, `/air-quality/`, `/pharmacy/`, and `/hospital/`.
