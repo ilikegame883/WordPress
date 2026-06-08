@@ -1,20 +1,20 @@
 {
-    "name": "무엇이든알아보자",
-    "short_name": "알아보자",
-    "description": "운세, 심리 테스트, 계산기, IT 정보까지",
+    "name": "날꿀 - 실용 도구 모음",
+    "short_name": "날꿀",
+    "description": "실용 계산기, IT 정보, 공공데이터 도구",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#ffffff",
-    "theme_color": "#3498db",
+    "theme_color": "#1e73be",
     "orientation": "portrait-primary",
     "icons": [
         {
-            "src": "/wp-content/pwa-icons/icon-192.png",
+            "src": "/icon-192.png",
             "sizes": "192x192",
             "type": "image/png"
         },
         {
-            "src": "/wp-content/pwa-icons/icon-512.png",
+            "src": "/icon-512.png",
             "sizes": "512x512",
             "type": "image/png"
         }
