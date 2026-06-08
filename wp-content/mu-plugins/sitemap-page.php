@@ -34,7 +34,7 @@ function nalkkul_sitemap_render($atts) {
                 array( '🌫️', '오늘 미세먼지 확인 방법', '서울·인천·경기 PM10·PM2.5 조회 예시', '/today-air-quality-pm10-pm25-check/' ),
                 array( '😷', '미세먼지 나쁨 행동요령', '환기·마스크·외출 판단 기준', '/bad-air-quality-ventilation-mask-guide/' ),
                 array( '🏥', '주말 병원·약국 찾는 방법', '공휴일·야간 방문 전 체크리스트', '/weekend-holiday-hospital-pharmacy-guide/' ),
-                array( '🏠', '전월세 실거래가 확인 방법', '전세 보증금·월세 비교 순서', '/jeonse-monthly-rent-real-price-guide/' ),
+                array( '🏠', '아파트 매매가와 전월세 실거래가 같이 보는 방법', '매매가·전월세·전세가율 비교 순서', '/jeonse-monthly-rent-real-price-guide/' ),
             ),
         ),
         array(

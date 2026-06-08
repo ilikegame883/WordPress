@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-08 19:22 KST
+Last updated: 2026-06-08 19:33 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -754,3 +754,24 @@ Next recommended step: do not request indexing again by default. Wait for Google
 - Updated `docs/gsc-core-url-status.md` with the changed WordPress objects and next read.
 
 Next recommended step: wait for Search Console to show a new crawl of the 2026-06-08 19:18 KST real-estate cluster versions. If `/real-estate/` and `/rent-price/` still have zero impressions after that crawl, build a stronger dedicated guide/comparison page around apartment sale price vs. jeonse/monthly-rent decision-making rather than requesting indexing again.
+
+### 2026-06-08 - Real-estate comparison guide refreshed
+
+- User asked to proceed with the next improvement.
+- Created DB backup before WordPress content changes: `wp-content/ai-backups/nalkkul-before-real-estate-guide-refresh-20260608-192831.sql`.
+- Updated WordPress post ID `1199` (`/jeonse-monthly-rent-real-price-guide/`):
+  - New title: `아파트 매매가와 전월세 실거래가 같이 보는 방법 — 전세가율 체크리스트`.
+  - Reworked the post from a narrower rent-price checklist into a stronger comparison flow using `/real-estate/` and `/rent-price/` together.
+  - Added sections for why sale price and rent data should be compared together, tool-selection table, jeonse-ratio formula, an 84㎡ example scenario, risk signals, official sources, and FAQ.
+- Updated WordPress page IDs `506`, `559`, `659`, `774`, and `841` so their support-guide links use the new comparison-guide title/description.
+- Fixed a visible `n<ul>`/`n</ul>` typo in page ID `559` around the `도구 제작 기록` section.
+- Updated `wp-content/mu-plugins/sitemap-page.php` fallback text for the same guide link.
+- Ran `php -l wp-content/mu-plugins/sitemap-page.php`, `wp yoast index --reindex --skip-confirmation`, `wp cache flush`, and `wp_cache_clear_cache()`.
+- Live cache-busted checks confirmed:
+  - `/jeonse-monthly-rent-real-price-guide/` is `index, follow`, self canonical, and links to `/real-estate/` plus `/rent-price/`.
+  - `/real-estate/` and `/rent-price/` link to the refreshed comparison guide and remain self canonical.
+  - `/sitemap-page/` shows the refreshed title and no longer exposes the `n<ul>` typo.
+  - `post-sitemap.xml` contains the guide with lastmod `2026-06-08T10:31:22+00:00`.
+- No Search Console indexing request was made; this follows the updated strategy to avoid repeated unchanged requests.
+
+Next recommended step: wait for GSC to crawl the 2026-06-08 19:31 KST real-estate cluster versions. If there are still zero impressions after that crawl, inspect discovered queries and add concrete local examples to existing pages before considering any new content.
