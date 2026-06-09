@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 15:21 KST
+Last updated: 2026-06-09 15:38 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -53,7 +53,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
 - Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
-- Public blog/archive/search listings now exclude Yoast-noindexed posts, and public post/archive metadata no longer emits broad author/category/tag/comment links during AdSense review.
+- Public blog/archive/search listings now exclude Yoast-noindexed posts, public post/archive metadata no longer emits broad author/category/tag/comment links, and Yoast Article schema topics are normalized toward public-data/tool clusters during AdSense review.
 
 ## Session Notes
 
@@ -949,3 +949,25 @@ Next recommended step: audit remaining visible navigation/sidebar/category/tag l
 - Live result: tested public body links no longer show broad author/category/tag/comment/archive entry points, and the representative single post no longer renders a comment form or `CommentAction` schema.
 
 Next recommended step: review Yoast schema taxonomy labels (`keywords` and `articleSection`) and the remaining indexable post set. If schema still over-emphasizes generic build-note categories/tags, either clean the post taxonomy assignments or filter those schema fields during review.
+
+### 2026-06-09 - Yoast Article schema topic cleanup
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Audited the live `post-sitemap.xml`; it currently exposes 15 indexable posts.
+- Found that Yoast Article schema still emitted broad legacy taxonomy fields such as `웹개발`, `워드프레스`, `API`, `PHP`, and `data.go.kr` on several indexable support posts, even after visible category/tag links were hidden.
+- Updated `wp-content/mu-plugins/post-index-surface-hygiene.php` so `wpseo_schema_article` normalizes `articleSection` and `keywords` by post ID for the current indexable post set:
+  - Stock dashboard build notes now use stock-analysis/tool keywords.
+  - Public-data API build notes now use the relevant public-data tool topic.
+  - Air-quality, hospital/pharmacy, and real-estate support posts now use matching public-data 생활 도구 topics.
+  - Unmapped singular posts have generic taxonomy-derived `keywords` and `articleSection` removed during review.
+- Updated `docs/adsense-checklist.md` with the schema topic cleanup.
+- Checks run:
+  - `php -l wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `git diff --check -- wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Live cache-busted JSON-LD parsing for representative air-quality API, hospital/pharmacy API, stock dashboard, and real-estate guide posts.
+  - Full live scan of current `post-sitemap.xml` URLs for old broad schema labels.
+- Live result: representative posts output the intended section/keyword sets and no `CommentAction`; the full sitemap scan did not find the old broad schema label patterns.
+
+Next recommended step: run a final compact review-surface audit across homepage, tool hub, trust pages, page sitemap, post sitemap, ads.txt, robots.txt, ad placement exclusions, and a few noindex/account URLs before deciding whether the site is stable enough for the next AdSense review attempt.

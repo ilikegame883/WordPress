@@ -28,6 +28,73 @@ function nalkkul_post_index_surface_cluster_ids_for_post( $post_id ) {
 	return array();
 }
 
+function nalkkul_post_index_surface_schema_topic_for_post( $post_id ) {
+	$topics = array(
+		60   => array(
+			'section'  => '공공데이터 API 기초',
+			'keywords' => array( '공공데이터 API', '생활 정보 API', '무료 생활 도구', '데이터 조회 도구' ),
+		),
+		716  => array(
+			'section'  => '주식 분석 도구 제작기',
+			'keywords' => array( '주식 분석 대시보드', '기술적 분석', '공공데이터 기반 금융 도구', '무료 생활 도구' ),
+		),
+		717  => array(
+			'section'  => '주식 분석 도구 제작기',
+			'keywords' => array( '주식 분석 대시보드', '기술적 지표', 'RSI', '볼린저 밴드', '무료 금융 도구' ),
+		),
+		718  => array(
+			'section'  => '주식 분석 도구 제작기',
+			'keywords' => array( '주식 스크리닝', '주식 분석 대시보드', '공공데이터 기반 금융 도구', '무료 금융 도구' ),
+		),
+		719  => array(
+			'section'  => '주식 분석 도구 제작기',
+			'keywords' => array( '캔들스틱 차트', '주식 차트', '주식 분석 대시보드', '무료 금융 도구' ),
+		),
+		720  => array(
+			'section'  => '주식 분석 도구 제작기',
+			'keywords' => array( '주식 분석 대시보드', '실시간 주식 조회', '무료 금융 도구', '공공데이터 기반 금융 도구' ),
+		),
+		737  => array(
+			'section'  => '대기질 공공데이터 도구 제작기',
+			'keywords' => array( '미세먼지 조회', '대기질 데이터', '에어코리아', '공공데이터 API', '무료 생활 도구' ),
+		),
+		738  => array(
+			'section'  => '병원·약국 공공데이터 도구 제작기',
+			'keywords' => array( '병원 찾기', '약국 찾기', '보건의료 데이터', '공공데이터 API', '무료 생활 도구' ),
+		),
+		739  => array(
+			'section'  => '사업자·기업 공공데이터 도구 제작기',
+			'keywords' => array( '사업자등록 상태조회', '기업정보 조회', '공공데이터 API', '무료 생활 도구' ),
+		),
+		839  => array(
+			'section'  => '주식 분석 도구 운영 노트',
+			'keywords' => array( '주식 분석 대시보드', 'MACD', '종목 비교', 'AI 분석', '무료 금융 도구' ),
+		),
+		1069 => array(
+			'section'  => '대기질 생활 데이터',
+			'keywords' => array( '미세먼지', '초미세먼지', '대기질', '에어코리아', '공공데이터 생활 도구' ),
+		),
+		1186 => array(
+			'section'  => '대기질 생활 데이터',
+			'keywords' => array( '미세먼지 조회', 'PM10', 'PM2.5', '대기질', '공공데이터 생활 도구' ),
+		),
+		1188 => array(
+			'section'  => '대기질 생활 데이터',
+			'keywords' => array( '미세먼지 나쁨', '환기 기준', '마스크 기준', 'PM2.5', '공공데이터 생활 도구' ),
+		),
+		1193 => array(
+			'section'  => '병원·약국 생활 데이터',
+			'keywords' => array( '주말 병원 찾기', '공휴일 약국 찾기', '응급의료 정보', '보건의료 공공데이터', '무료 생활 도구' ),
+		),
+		1199 => array(
+			'section'  => '부동산 실거래가 데이터',
+			'keywords' => array( '아파트 실거래가', '전월세 실거래가', '전세가율', '국토교통부 실거래가', '부동산 공공데이터' ),
+		),
+	);
+
+	return $topics[ (int) $post_id ] ?? array();
+}
+
 function nalkkul_post_index_surface_noindex_meta_query() {
 	return array(
 		'relation' => 'OR',
@@ -139,6 +206,26 @@ function nalkkul_post_index_surface_remove_comment_schema( $data ) {
 }
 
 add_filter( 'wpseo_schema_article', 'nalkkul_post_index_surface_remove_comment_schema', 20 );
+
+function nalkkul_post_index_surface_normalize_article_schema_topics( $data ) {
+	if ( is_admin() || ! is_singular( 'post' ) ) {
+		return $data;
+	}
+
+	$topic = nalkkul_post_index_surface_schema_topic_for_post( get_queried_object_id() );
+
+	if ( empty( $topic ) ) {
+		unset( $data['keywords'], $data['articleSection'] );
+		return $data;
+	}
+
+	$data['articleSection'] = array( $topic['section'] );
+	$data['keywords']       = $topic['keywords'];
+
+	return $data;
+}
+
+add_filter( 'wpseo_schema_article', 'nalkkul_post_index_surface_normalize_article_schema_topics', 30 );
 
 function nalkkul_post_index_surface_exclude_noindex_where( $where ) {
 	global $wpdb;

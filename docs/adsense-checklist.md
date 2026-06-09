@@ -72,6 +72,7 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Keep noindexed posts out of public blog, archive, category, author, date, and search-result listings.
 - [x] Hide broad author/category/tag/comment links from public post/archive metadata during AdSense review.
 - [x] Close public comments/pings and remove comment-form schema during AdSense review without changing stored post comment settings.
+- [x] Normalize Yoast Article schema `keywords` and `articleSection` for indexable posts toward public-data/tool topics instead of broad legacy blog categories.
 - [x] Hide public links to the noindexed public-data monetization article during AdSense review.
 - [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
 - [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
