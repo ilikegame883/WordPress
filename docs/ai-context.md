@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 05:38 KST
+Last updated: 2026-06-09 14:03 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -837,3 +837,22 @@ Next recommended step: wait for Google to crawl the 2026-06-08 19:31 KST real-es
 - No DB or code changes were made in this audit.
 
 Next recommended step: after the next daily stock cron creates a new summary post, verify that the new post also has Yoast noindex and stays out of `post-sitemap.xml`. For real-estate SEO, continue waiting for GSC to crawl the 2026-06-08 19:31 KST versions before changing those pages again.
+
+### 2026-06-09 - Monetization placement safety audit
+
+- User asked to proceed with the next practical task while waiting for GSC recrawl.
+- Audited current ad/revenue implementation:
+  - `wp-content/mu-plugins/kakao-adfit-monetization.php` serves Kakao AdFit unit `DAN-aUe4sAAypKItenvD` only on the homepage, posts, and selected indexable core tool pages.
+  - `wp-content/mu-plugins/coupang-partners-placement.php` serves the three Coupang widgets only on `/air-quality/`; the real-estate slot currently has no banners configured.
+  - `wp-content/mu-plugins/adsense-verification-meta.php` keeps the AdSense ownership meta tag, but the AdSense JS is suppressed by the Kakao AdFit monetization filter while AdFit is active.
+  - Site Kit AdSense `useSnippet` is false, and Ad Inserter has no enabled blocks.
+- Tightened `wp-content/mu-plugins/affiliate-disclosure.php` so affiliate disclosure CSS only prints on pages with affiliate content or a Coupang widget, instead of every public page.
+- Updated `docs/adsense-checklist.md` to reflect the current AdSense/Kakao/Coupang placement state.
+- Checks run:
+  - `php -l wp-content/mu-plugins/affiliate-disclosure.php`.
+  - `git diff --check`.
+  - `wp cache flush`.
+  - Cache-busted live checks for `/air-quality/`, `/real-estate/`, `/login/`, `/register/`, `/contact/`, `/about/`, `/sitemap-page/`, `/pharmacy/`, `/loan-calculator/`, `/개인정보처리방침/`, and `/이용약관/`.
+- Live result: `/air-quality/` shows the expected Coupang disclosure/widgets plus Kakao AdFit; `/sitemap-page/` and `/pharmacy/` show Kakao AdFit only; login/register/trust/noindex calculator pages show no ad widget output. AdSense account meta remains present for ownership verification.
+
+Next recommended step: do not add more ad units yet. Keep monetization density stable, wait for GSC recrawl evidence, and use the next working block for content quality/internal-link improvements outside the frozen real-estate cluster.

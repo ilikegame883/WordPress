@@ -99,6 +99,28 @@ function nalkkul_affiliate_process_html( $html ) {
 	return $output;
 }
 
+function nalkkul_affiliate_should_print_styles() {
+	if ( is_admin() || is_feed() || is_search() || is_404() || is_preview() ) {
+		return false;
+	}
+
+	if ( function_exists( 'nalkkul_coupang_current_slot' ) && ! empty( nalkkul_coupang_current_slot() ) ) {
+		return true;
+	}
+
+	if ( ! is_singular( array( 'page', 'post' ) ) ) {
+		return false;
+	}
+
+	$post = get_queried_object();
+
+	if ( ! $post instanceof WP_Post ) {
+		return false;
+	}
+
+	return false !== stripos( $post->post_content, 'coupang' ) || false !== stripos( $post->post_content, 'coupa.ng' );
+}
+
 add_filter(
 	'the_content',
 	static function ( $content ) {
@@ -110,7 +132,7 @@ add_filter(
 add_action(
 	'wp_head',
 	static function () {
-		if ( is_admin() ) {
+		if ( ! nalkkul_affiliate_should_print_styles() ) {
 			return;
 		}
 		?>

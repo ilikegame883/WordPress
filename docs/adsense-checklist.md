@@ -61,10 +61,12 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 
 - [x] Current AdSense notice from 2026-06-01: site ownership verification + `가치가 별로 없는 콘텐츠`; review-mode cleanup is complete, but wait for public post-sitemap cache expiry before the next request.
 - [x] Homepage has the AdSense account verification meta tag in the `<head>`.
-- [x] Site Kit global AdSense snippet is disabled; indexable pages use the controlled AdSense review-mode snippet.
+- [x] Site Kit global AdSense snippet is disabled; AdSense ownership meta remains sitewide, and AdSense JS is currently suppressed while Kakao AdFit monetization is active.
 - [x] Root `ads.txt` is publicly reachable and matches the local file.
 - [ ] AdSense site status changes from `needs-attention` after the next review.
 - [x] Suppress AdSense/Site Kit ad code on noindex, login/register/profile, search, and 404/non-content pages where possible. Origin checks pass; public FastCGI cache may lag briefly.
+- [x] Scope Kakao AdFit and Coupang placements to selected indexable content/tool pages; cache-busted checks show no ad widget output on login, register, trust, or noindex calculator pages.
+- [x] Keep visible Coupang disclosure on Coupang widgets and limit affiliate-disclosure CSS to pages that actually have affiliate content or a Coupang widget.
 - [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
 - [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
 - [x] Noindex or consolidate automated daily stock-screening posts until the core tool pages have stronger indexing and trust.
