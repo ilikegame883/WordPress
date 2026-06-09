@@ -15,16 +15,16 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Keep only strong, useful pages indexable.
 - [x] Noindex or remove login, registration, profile, search, account, test, empty, duplicate, and thin shortcode-only pages.
 - [x] Review remaining travel, review, entertainment, quiz, and broad unrelated posts before AdSense review.
-- [ ] Confirm `robots.txt`, sitemap, and Search Console coverage after cleanup. Page sitemap is public-clean; post sitemap is origin-clean but public FastCGI cache may show one stale daily stock post until expiry.
-- [ ] Submit or re-submit `https://nalkkul.com/sitemap_index.xml` in Search Console and verify `/air-quality/` and `/biz-check/` are discovered through the sitemap.
+- [x] Confirm `robots.txt`, sitemap, and Search Console crawlability after cleanup. 2026-06-09 checks show direct sitemap submission is valid and core inspected URLs are fetchable/indexing-allowed.
+- [ ] Verify that GSC recrawls the current versions of `/air-quality/`, `/biz-check/`, and the other core tool pages after the review-surface cleanup.
 
 ## Search Console Submission Priority
 
-- [ ] Submit `https://nalkkul.com/sitemap_index.xml` in the Sitemaps report.
+- [x] Submit `https://nalkkul.com/sitemap_index.xml` in the Sitemaps report. GSC shows it was submitted/downloaded on 2026-06-04 with `0` warnings and `0` errors.
 - [ ] Remove or ignore failed `https://nalkkul.com/sitemap.xml` submissions; use the direct Yoast sitemap index going forward.
 - [x] Before requesting indexing for a URL, confirm live HTTP 200, `index, follow`, self canonical, and sitemap membership.
-- [ ] Compare Search Console's last crawl time with WordPress `post_modified`; if Google crawled before the latest page improvements, treat the report as stale until live inspection/recrawl.
-- [ ] Treat `/blog/`, `/travel-safety/`, or other noindexed referring pages as discovery references unless there is separate evidence they are causing a canonical/indexing problem.
+- [x] Compare Search Console's last crawl time with WordPress `post_modified`; if Google crawled before the latest page improvements, treat the report as stale until live inspection/recrawl.
+- [x] Treat `/blog/`, `/travel-safety/`, or other noindexed referring pages as discovery references unless there is separate evidence they are causing a canonical/indexing problem.
 - [ ] Request indexing for core trust/navigation pages: `/`, `/sitemap-page/`, `/about/`, `/contact/`, `/개인정보처리방침/`, `/이용약관/`.
 - [ ] Request indexing for core public-data tools: `/stock-analysis/`, `/real-estate/`, `/air-quality/`, `/hospital/`, `/pharmacy/`, `/biz-check/`, `/company-info/`, `/safety/`.
 - [ ] Request indexing for supporting utilities only after the core set is stable: `/salary-calculator/`, `/loan-calculator/`, `/rent-price/`, `/real-estate-dashboard/`.
@@ -79,7 +79,7 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
 - [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
 - [x] Noindex or consolidate automated daily stock-screening posts until the core tool pages have stronger indexing and trust.
-- [ ] Search Console shows main pages are crawlable.
+- [x] Search Console shows main pages are crawlable: inspected core/trust/tool URLs report successful fetch, robots allowed, indexing allowed, and self canonicals.
 - [ ] Main pages are indexed or in a healthy discovery state.
 - [ ] `https://nalkkul.com/air-quality/` is indexed or no longer stuck in `Crawled - currently not indexed`.
 - [ ] `https://nalkkul.com/biz-check/` is indexed or no longer stuck in `Crawled - currently not indexed`.

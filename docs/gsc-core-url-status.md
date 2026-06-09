@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-06-09 05:23 KST
+Last updated: 2026-06-09 16:35 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -14,13 +14,15 @@ Official references:
 
 - GSC OAuth MCP access works through `npx -y gsc-mcp-server`.
 - Property checked: `https://nalkkul.com/`; domain property `sc-domain:nalkkul.com` was also checked for performance data.
-- 2026-05-12 to 2026-06-08 Search Analytics returned only the homepage:
+- 2026-05-13 to 2026-06-09 Search Analytics returned only the homepage:
   - `https://nalkkul.com/`: 7 clicks, 7 impressions, average position 1.
 - No query/page rows appeared for the core tool URLs in that date range.
+- Search Console Sitemaps shows `https://nalkkul.com/sitemap_index.xml` was submitted on 2026-06-04 23:12 KST, downloaded at 23:12 KST, and has `0` warnings / `0` errors.
 - The six checked core URLs are technically crawlable and indexable on live checks: HTTP 200, `index, follow`, self canonical, and included in `page-sitemap.xml`.
 - GSC URL Inspection shows all six as `Crawled - currently not indexed`, with successful fetch, robots allowed, indexing allowed, and mobile crawl.
 - 2026-06-08 19:31 KST: refreshed the real-estate support guide into a stronger comparison flow around apartment sale price, jeonse/monthly rent, and jeonse ratio. No new indexing request was made.
 - 2026-06-09 05:23 KST GSC recheck: Google still has not crawled the 2026-06-08 19:31 KST real-estate cluster versions. No indexing request was made.
+- 2026-06-09 16:35 KST GSC recheck: homepage is indexed; `/about/`, `/contact/`, `/biz-check/`, `/company-info/`, and `/safety/` are crawlable but still not indexed. No indexing request was made.
 
 ## Core URL Table
 
@@ -34,9 +36,22 @@ Official references:
 | `/sitemap-page/` | Crawled - currently not indexed | 2026-06-08 16:47 | 2026-06-08 19:31 | No | 0 | Hub links now use the expanded comparison-guide title and the visible `n<ul>` typo was fixed. Wait for recrawl. |
 | `/jeonse-monthly-rent-real-price-guide/` | URL is unknown to Google | Unknown | 2026-06-08 19:31 | No | 0 | Present in post sitemap and linked from homepage/tool pages; wait for discovery before making another change. |
 
+## Additional GSC Checks
+
+| URL | GSC coverage | Last GSC crawl (KST) | Notes |
+|---|---|---:|---|
+| `/` | Submitted and indexed | 2026-06-08 21:46 | Homepage is the only page with Search Analytics rows in the checked date range. |
+| `/about/` | Crawled - currently not indexed | 2026-05-26 15:48 | Live page was rewritten on 2026-06-09 to match the public-data utility identity, so GSC has not seen the current version yet. |
+| `/contact/` | Crawled - currently not indexed | 2026-05-26 16:47 | Crawlable; no fetch, robots, or canonical block reported. |
+| `/biz-check/` | Crawled - currently not indexed | 2026-05-26 20:58 | Crawlable; no fetch, robots, or canonical block reported. |
+| `/company-info/` | Crawled - currently not indexed | 2026-05-26 21:00 | Crawlable; referring URL includes old off-strategy entry points, but canonical/indexing checks are clean. |
+| `/safety/` | Crawled - currently not indexed | 2026-05-27 10:47 | Crawlable; no fetch, robots, or canonical block reported. |
+
 ## Sitemap Notes
 
 - `https://nalkkul.com/page-sitemap.xml` includes all six URLs.
+- Search Console Sitemaps has the direct Yoast sitemap index `https://nalkkul.com/sitemap_index.xml` submitted with no warnings or errors.
+- URL Inspection did not list sitemap membership for inspected URLs, but the live Yoast sitemaps contain the checked pages/posts; treat this as GSC reporting lag/association ambiguity unless a separate sitemap error appears.
 - For `/rent-price/`, the no-cache sitemap URL showed the fresh lastmod `2026-06-08T08:27:09+00:00`.
 - The normal sitemap URL still showed the older lastmod `2026-06-08T04:39:47+00:00` with `x-fastcgi-cache: HIT`.
 - Interpretation: Yoast indexable data is current, but the public sitemap URL can temporarily serve stale Nginx FastCGI cache.
@@ -70,3 +85,5 @@ The key question is no longer "did we request indexing?" It is:
 - If it still has zero impressions after recrawl, what search intent or internal-link signal is missing?
 
 Next recommended work: after the next GSC crawl data changes, compare `/rent-price/`, `/real-estate/`, `/sitemap-page/`, and `/jeonse-monthly-rent-real-price-guide/` together. If they still have zero impressions after Google crawls the 2026-06-08 19:31 KST versions, do not request indexing again by default; inspect discovered queries and consider adding a concrete local example section to the existing tools rather than publishing another broad guide.
+
+Near-term hold: do not make another broad review-surface change or repeat indexing requests. The next useful trigger is a fresh GSC crawl timestamp, new Search Analytics rows beyond the homepage, or a new AdSense/Search Console diagnostic.

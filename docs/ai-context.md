@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 16:20 KST
+Last updated: 2026-06-09 16:35 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -44,6 +44,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Do not recommend live inspection/request indexing as the automatic next step after every site edit. Use Search Console mainly to collect diagnostics, crawl dates, discovered queries, and page-status evidence.
 - Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
 - Current GSC evidence is tracked in `docs/gsc-core-url-status.md`.
+- 2026-06-09 16:35 KST GSC evidence: direct `sitemap_index.xml` is submitted with `0` warnings/errors, the homepage is indexed, and inspected core/trust/tool URLs are crawlable but mostly still `Crawled - currently not indexed`.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
 - In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
@@ -996,3 +997,20 @@ Next recommended step: run a final compact review-surface audit across homepage,
   - Live `/about/` check confirmed HTTP 200, `index, follow`, self canonical, no Kakao, and no AdSense JS.
 
 Next recommended step: do not make more review-surface changes unless new evidence appears. The remaining blocker is Search Console evidence/indexing state, not an obvious live technical or presentation problem.
+
+### 2026-06-09 - GSC coverage evidence refresh
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass, so there was nothing to commit before proceeding.
+- Called `gsc-mcp-server` directly through JSON-RPC because the native MCP tool is not loaded in this chat session.
+- GSC properties available include `https://nalkkul.com/` and `sc-domain:nalkkul.com`.
+- Search Console Sitemaps shows `https://nalkkul.com/sitemap_index.xml` submitted and downloaded on 2026-06-04 23:12 KST with `0` warnings and `0` errors.
+- URL Inspection recheck at 2026-06-09 16:35 KST:
+  - Homepage is `Submitted and indexed`, last crawled 2026-06-08 21:46 KST.
+  - `/sitemap-page/`, `/about/`, `/contact/`, `/air-quality/`, `/rent-price/`, `/pharmacy/`, `/hospital/`, `/real-estate/`, `/biz-check/`, `/company-info/`, and `/safety/` are crawlable with successful fetch, robots allowed, indexing allowed, and self canonicals, but remain `Crawled - currently not indexed`.
+  - `/jeonse-monthly-rent-real-price-guide/` remains `URL is unknown to Google`.
+- Search Analytics for 2026-05-13 through 2026-06-09 still returned only the homepage: 7 clicks, 7 impressions, average position 1.
+- Updated `docs/gsc-core-url-status.md` and `docs/adsense-checklist.md` with the GSC evidence.
+- No indexing request was made.
+
+Next recommended step: do not make another broad site-surface change or repeat indexing requests. Wait for a fresh GSC crawl timestamp, new Search Analytics rows beyond the homepage, or a new AdSense/Search Console diagnostic before changing the core pages again.
