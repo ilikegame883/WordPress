@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 16:35 KST
+Last updated: 2026-06-09 17:25 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -45,6 +45,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
 - Current GSC evidence is tracked in `docs/gsc-core-url-status.md`.
 - 2026-06-09 16:35 KST GSC evidence: direct `sitemap_index.xml` is submitted with `0` warnings/errors, the homepage is indexed, and inspected core/trust/tool URLs are crawlable but mostly still `Crawled - currently not indexed`.
+- Non-Google discovery status is tracked in `docs/search-engine-discovery.md`; user confirmed Naver Search Advisor and Bing Webmaster Tools already have `sitemap_index.xml` submitted successfully.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
 - In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
@@ -1014,3 +1015,19 @@ Next recommended step: do not make more review-surface changes unless new eviden
 - No indexing request was made.
 
 Next recommended step: do not make another broad site-surface change or repeat indexing requests. Wait for a fresh GSC crawl timestamp, new Search Analytics rows beyond the homepage, or a new AdSense/Search Console diagnostic before changing the core pages again.
+
+### 2026-06-09 - Naver Bing IndexNow discovery pass
+
+- User asked to check Naver, Bing, and IndexNow discovery readiness and fix what was needed.
+- Verified live discovery surfaces:
+  - `robots.txt` returns HTTP 200, allows crawling, and declares `Sitemap: https://nalkkul.com/sitemap_index.xml`.
+  - `sitemap_index.xml` returns HTTP 200 and lists `post-sitemap.xml` plus `page-sitemap.xml`.
+  - Bing verification file and Naver Search Advisor verification file both return HTTP 200.
+  - The public IndexNow key file is reachable and matches the local `.indexnow-key`; the key value was not recorded in docs.
+- Updated `wp-content/mu-plugins/indexnow-trigger.php` so the IndexNow key is read from `.indexnow-key`, noindexed posts/pages are not auto-submitted on publish/update, submitted URLs are limited to `nalkkul.com`, duplicate submissions are throttled briefly, and the official lowercase global endpoint path is used.
+- Added `scripts/submit-indexnow-urls.sh` for reviewed manual IndexNow submissions without printing the key.
+- Submitted 18 recently cleaned core/trust/tool URLs to the IndexNow global endpoint; it returned HTTP 200.
+- Added `docs/search-engine-discovery.md` to track this status.
+- Checks run: `php -l wp-content/mu-plugins/indexnow-trigger.php`, `bash -n scripts/submit-indexnow-urls.sh`, `wp eval` MU plugin load check, live `curl` checks for robots, sitemap, Bing/Naver verification files, and public IndexNow key file.
+
+Next recommended step: in Naver Search Advisor and Bing Webmaster Tools, confirm the properties are verified and `https://nalkkul.com/sitemap_index.xml` is submitted. In Bing Webmaster Tools, check the IndexNow report after several hours. Do not resubmit unchanged URLs repeatedly.
