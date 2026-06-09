@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 14:48 KST
+Last updated: 2026-06-09 15:02 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -53,6 +53,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
 - Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
+- Public blog/archive/search listings now exclude Yoast-noindexed posts; next cleanup can focus on whether visible sidebar, category, tag, or template links point users toward broad noindex archives.
 
 ## Session Notes
 
@@ -907,3 +908,19 @@ Next recommended step: keep the real-estate cluster frozen until fresh GSC crawl
 - No database content changes were made.
 
 Next recommended step: keep waiting for fresh GSC crawl evidence on the real-estate cluster. If doing another cleanup block meanwhile, audit sitemap/category/archive pages so broad archives do not expose noindex or off-strategy content.
+
+### 2026-06-09 - Public archive listing cleanup
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Audited public list surfaces. Category archives are noindexed by Yoast and excluded from the sitemap, but live category/archive/blog/search pages could still list noindexed or off-strategy posts such as automated stock summaries, medicine review content, and old experimental posts.
+- Updated `wp-content/mu-plugins/post-index-surface-hygiene.php` so the main public blog, archive, category, author, date, and search queries exclude posts with Yoast `_yoast_wpseo_meta-robots-noindex = 1`.
+- Updated `docs/adsense-checklist.md` to record the archive/list/search cleanup.
+- Checks run:
+  - `php -l wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `git diff --check -- wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Cache-busted live checks for `/category/web-development/`, `/category/uncategorized/`, `/category/health-life/`, `/blog/`, `/author/wpadmin/`, `/2026/03/`, and representative search URLs.
+- Live result: the tested public list surfaces no longer expose representative noindex/noise titles. `/category/uncategorized/` now shows no posts rather than automated stock summaries.
+
+Next recommended step: audit remaining visible navigation/sidebar/category/tag links and decide whether broad noindex archive entry points should be hidden or softened during AdSense review.

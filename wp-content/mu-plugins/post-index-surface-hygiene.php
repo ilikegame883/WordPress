@@ -28,6 +28,49 @@ function nalkkul_post_index_surface_cluster_ids_for_post( $post_id ) {
 	return array();
 }
 
+function nalkkul_post_index_surface_noindex_meta_query() {
+	return array(
+		'relation' => 'OR',
+		array(
+			'key'     => '_yoast_wpseo_meta-robots-noindex',
+			'compare' => 'NOT EXISTS',
+		),
+		array(
+			'key'     => '_yoast_wpseo_meta-robots-noindex',
+			'value'   => '1',
+			'compare' => '!=',
+		),
+	);
+}
+
+function nalkkul_post_index_surface_limit_public_lists( $query ) {
+	if ( is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() ) {
+		return;
+	}
+
+	if ( ! ( $query->is_home() || $query->is_archive() || $query->is_search() ) ) {
+		return;
+	}
+
+	$existing_meta_query = $query->get( 'meta_query' );
+
+	if ( ! is_array( $existing_meta_query ) ) {
+		$query->set( 'meta_query', nalkkul_post_index_surface_noindex_meta_query() );
+		return;
+	}
+
+	$query->set(
+		'meta_query',
+		array(
+			'relation' => 'AND',
+			$existing_meta_query,
+			nalkkul_post_index_surface_noindex_meta_query(),
+		)
+	);
+}
+
+add_action( 'pre_get_posts', 'nalkkul_post_index_surface_limit_public_lists' );
+
 function nalkkul_post_index_surface_exclude_noindex_where( $where ) {
 	global $wpdb;
 
