@@ -23,6 +23,56 @@ function nalkkul_related_posts_indexable_meta_query() {
     );
 }
 
+function nalkkul_related_posts_topic_clusters() {
+    if ( function_exists( 'nalkkul_post_index_surface_topic_clusters' ) ) {
+        return nalkkul_post_index_surface_topic_clusters();
+    }
+
+    return array(
+        'stock_dashboard' => array( 716, 717, 718, 719, 720, 839 ),
+        'public_data_api' => array( 60, 737, 738, 739 ),
+        'air_quality'     => array( 1186, 1188, 1069, 737 ),
+        'health_tools'    => array( 1193, 738 ),
+        'real_estate'     => array( 1199 ),
+    );
+}
+
+function nalkkul_related_posts_cluster_ids_for_post( $post_id ) {
+    $clusters = nalkkul_related_posts_topic_clusters();
+
+    foreach ( $clusters as $ids ) {
+        if ( in_array( (int) $post_id, $ids, true ) ) {
+            return $ids;
+        }
+    }
+
+    return array();
+}
+
+function nalkkul_related_posts_by_ids( $ids, $exclude_id, $limit = 3 ) {
+    $ids = array_values(
+        array_filter(
+            array_map( 'intval', $ids ),
+            static function ( $id ) use ( $exclude_id ) {
+                return $id && (int) $exclude_id !== $id;
+            }
+        )
+    );
+
+    if ( empty( $ids ) ) {
+        return array();
+    }
+
+    return get_posts( array(
+        'posts_per_page' => $limit,
+        'post_status'    => 'publish',
+        'post_type'      => 'post',
+        'post__in'       => $ids,
+        'meta_query'     => nalkkul_related_posts_indexable_meta_query(),
+        'orderby'        => 'post__in',
+    ) );
+}
+
 function nalkkul_related_posts_content( $content ) {
     if ( ! is_single() || ! is_singular( 'post' ) || ! is_main_query() ) {
         return $content;
@@ -43,16 +93,16 @@ function nalkkul_related_posts_content( $content ) {
         return $content;
     }
 
+    $related = nalkkul_related_posts_by_ids( nalkkul_related_posts_cluster_ids_for_post( $post_id ), $post_id );
+
     $categories = get_the_category( $post_id );
     $cat_ids    = array();
     foreach ( $categories as $cat ) {
         $cat_ids[] = $cat->term_id;
     }
 
-    $related = array();
-
-    // Try same category posts first
-    if ( ! empty( $cat_ids ) ) {
+    // For unmapped posts only, fall back to same-category posts.
+    if ( empty( $related ) && empty( nalkkul_related_posts_cluster_ids_for_post( $post_id ) ) && ! empty( $cat_ids ) ) {
         $related = get_posts( array(
             'posts_per_page' => 3,
             'post_status'    => 'publish',
@@ -63,24 +113,6 @@ function nalkkul_related_posts_content( $content ) {
             'orderby'        => 'date',
             'order'          => 'DESC',
         ) );
-    }
-
-    // Fall back to recent posts
-    if ( count( $related ) < 3 ) {
-        $exclude = array( $post_id );
-        foreach ( $related as $r ) {
-            $exclude[] = $r->ID;
-        }
-        $more = get_posts( array(
-            'posts_per_page' => 3 - count( $related ),
-            'post_status'    => 'publish',
-            'post_type'      => 'post',
-            'post__not_in'   => $exclude,
-            'meta_query'     => nalkkul_related_posts_indexable_meta_query(),
-            'orderby'        => 'date',
-            'order'          => 'DESC',
-        ) );
-        $related = array_merge( $related, $more );
     }
 
     if ( empty( $related ) ) {

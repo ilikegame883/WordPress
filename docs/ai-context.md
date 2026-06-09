@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 14:12 KST
+Last updated: 2026-06-09 14:48 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -881,3 +881,29 @@ Next recommended step: do not add more ad units yet. Keep monetization density s
 - No database content changes were made.
 
 Next recommended step: keep the real-estate cluster frozen until fresh GSC crawl evidence. The next useful cleanup is to review the remaining indexable post set for topic labels/categories so related cards stay more contextually tight without reintroducing noindex URLs.
+
+### 2026-06-09 - Related-post topic clustering
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Reviewed category/topic state for the 15 URLs currently exposed in live `post-sitemap.xml`.
+  - Many indexable build-note posts share broad categories such as `웹개발`, so category-only related posts could still mix unrelated topics.
+- Updated `wp-content/mu-plugins/related-posts.php`:
+  - Added curated clusters for the current indexable post set: stock dashboard build notes, public-data API build notes, air-quality support posts, health-tool support posts, and the real-estate comparison guide.
+  - Related cards now use the curated cluster first and no longer fill missing slots with all-site latest posts.
+  - Unmapped posts can still fall back to same-category indexable posts.
+- Updated `wp-content/mu-plugins/post-index-surface-hygiene.php`:
+  - Added the same cluster map.
+  - Adjacent previous/next post navigation now excludes noindex posts and, for mapped posts, stays inside the same curated topic cluster.
+  - Single-post clusters such as the real-estate comparison guide do not force unrelated adjacent links.
+- Updated `docs/adsense-checklist.md` to record curated topic-cluster link hygiene.
+- Checks run:
+  - `php -l wp-content/mu-plugins/related-posts.php`.
+  - `php -l wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `git diff --check`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Cache-busted live checks for representative air-quality, hospital/pharmacy, stock build-note, public-data API, and real-estate support posts.
+- Live result: related cards now stay within the intended topic groups. Previous/next navigation for mapped posts no longer jumps from stock to API or from health to real-estate; the real-estate guide has no forced unrelated related-card/adjacent links.
+- No database content changes were made.
+
+Next recommended step: keep waiting for fresh GSC crawl evidence on the real-estate cluster. If doing another cleanup block meanwhile, audit sitemap/category/archive pages so broad archives do not expose noindex or off-strategy content.
