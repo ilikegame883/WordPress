@@ -8,6 +8,7 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Use the identity `날꿀닷컴: 공공데이터 기반 무료 생활 도구` consistently on homepage, navigation, footer, metadata, and policy pages.
 - [x] Make the homepage explain the site as a practical public-data utility site, not a personal blog.
 - [x] Keep navigation focused on core utility categories.
+- [x] Keep the About page and footer focused on the public-data utility identity, without broad legacy blog/tool promises.
 
 ## Index Hygiene
 
@@ -73,6 +74,7 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Hide broad author/category/tag/comment links from public post/archive metadata during AdSense review.
 - [x] Close public comments/pings and remove comment-form schema during AdSense review without changing stored post comment settings.
 - [x] Normalize Yoast Article schema `keywords` and `articleSection` for indexable posts toward public-data/tool topics instead of broad legacy blog categories.
+- [x] Hide public links to noindexed supporting tools such as land price, gas price, EV charger, parking, highway, stock price, and travel safety during AdSense review.
 - [x] Hide public links to the noindexed public-data monetization article during AdSense review.
 - [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
 - [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
@@ -83,6 +85,7 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [ ] `https://nalkkul.com/biz-check/` is indexed or no longer stuck in `Crawled - currently not indexed`.
 - [x] Mobile UX is readable and navigation is simple.
 - [x] No obvious broken links on homepage, tool hub, policy pages, and top tools.
+- [x] 2026-06-09 final live smoke audit: core/trust pages return 200 with index/follow + self canonical; noindex/account/search surfaces stay noindex and ad-free; sitemaps, robots.txt, and ads.txt return 200.
 - [x] Ads.txt is correct before final review.
 - [ ] Re-submit to AdSense only after the main public pages are stable.
 

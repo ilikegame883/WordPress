@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 15:38 KST
+Last updated: 2026-06-09 16:20 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -54,6 +54,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
 - Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
 - Public blog/archive/search listings now exclude Yoast-noindexed posts, public post/archive metadata no longer emits broad author/category/tag/comment links, and Yoast Article schema topics are normalized toward public-data/tool clusters during AdSense review.
+- Final live review-surface smoke audit passed on 2026-06-09, except Search Console coverage still needs separate evidence; About page and footer were cleaned up during that pass.
 
 ## Session Notes
 
@@ -971,3 +972,27 @@ Next recommended step: review Yoast schema taxonomy labels (`keywords` and `arti
 - Live result: representative posts output the intended section/keyword sets and no `CommentAction`; the full sitemap scan did not find the old broad schema label patterns.
 
 Next recommended step: run a final compact review-surface audit across homepage, tool hub, trust pages, page sitemap, post sitemap, ads.txt, robots.txt, ad placement exclusions, and a few noindex/account URLs before deciding whether the site is stable enough for the next AdSense review attempt.
+
+### 2026-06-09 - Final review-surface smoke audit
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Ran a compact live audit across homepage, tool hub, trust pages, core tool pages, `/blog/`, login/register/search, `robots.txt`, `ads.txt`, `sitemap_index.xml`, `page-sitemap.xml`, and `post-sitemap.xml`.
+- Live result:
+  - Core/trust/tool pages tested return HTTP 200, `index, follow`, self canonical, and no AdSense JS.
+  - `/blog/`, `/login/`, `/register/`, and search result pages remain `noindex, follow` and ad-free.
+  - Kakao AdFit remains on selected indexable pages; Coupang remains only on `/air-quality/`.
+  - `robots.txt`, `ads.txt`, sitemap index, page sitemap, and post sitemap return HTTP 200. Page sitemap has 16 URLs and post sitemap has 15 URLs.
+- Found and fixed one visible trust-surface issue: footer still showed the default external GeneratePress credit. Updated `wp-content/mu-plugins/global-footer-links.php` so the footer copyright reads as the site identity instead.
+- Found and fixed one content-surface issue: About page still described the site as an IT/development blog and linked to noindexed supporting tools (`/land-price/`, `/gas-price/`, `/ev-charger/`). Updated WordPress page ID `350` (`/about/`) in the database to focus on public-data 생활 도구, core tools, data sources, and operating principles.
+- Updated `wp-content/mu-plugins/adsense-review-link-sanitizer.php` to hide public links to additional noindexed support tools during review: land price, gas price, EV charger, parking, highway, stock price, and travel safety.
+- Updated `wp-content/mu-plugins/dark-mode.php` to remove a remaining non-visible theme-name CSS comment from public HTML.
+- Updated `docs/adsense-checklist.md` with the audit result.
+- Checks run:
+  - `php -l` on `global-footer-links.php`, `adsense-review-link-sanitizer.php`, and `dark-mode.php`.
+  - `git diff --check`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Live grep checks confirmed `/about/`, `/sitemap-page/`, homepage, and `/contact/` no longer expose the hidden support-tool links or default theme credit.
+  - Live `/about/` check confirmed HTTP 200, `index, follow`, self canonical, no Kakao, and no AdSense JS.
+
+Next recommended step: do not make more review-surface changes unless new evidence appears. The remaining blocker is Search Console evidence/indexing state, not an obvious live technical or presentation problem.

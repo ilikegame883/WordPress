@@ -30,7 +30,7 @@ body a {
     transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
 }
 
-/* Dark mode overrides for GeneratePress */
+/* Dark mode theme overrides */
 body.dark-mode {
     background-color: var(--bg-primary) !important;
     color: var(--text-primary) !important;

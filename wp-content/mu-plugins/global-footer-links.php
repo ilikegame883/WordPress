@@ -55,3 +55,12 @@ add_action('generate_credits', function () {
     </nav>
     <?php
 }, 5); // priority 5 = before the default copyright text
+
+add_filter('generate_copyright', function () {
+    return sprintf(
+        '<span class="copyright">&copy; %s %s</span> &bull; <span class="tg-footer-identity">%s</span>',
+        esc_html(date('Y')),
+        esc_html(get_bloginfo('name')),
+        esc_html('공공데이터 기반 무료 생활 도구')
+    );
+}, 20);
