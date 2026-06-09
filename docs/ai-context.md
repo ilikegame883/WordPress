@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 14:03 KST
+Last updated: 2026-06-09 14:12 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -856,3 +856,28 @@ Next recommended step: after the next daily stock cron creates a new summary pos
 - Live result: `/air-quality/` shows the expected Coupang disclosure/widgets plus Kakao AdFit; `/sitemap-page/` and `/pharmacy/` show Kakao AdFit only; login/register/trust/noindex calculator pages show no ad widget output. AdSense account meta remains present for ownership verification.
 
 Next recommended step: do not add more ad units yet. Keep monetization density stable, wait for GSC recrawl evidence, and use the next working block for content quality/internal-link improvements outside the frozen real-estate cluster.
+
+### 2026-06-09 - Post index-surface link hygiene
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Audited the live `post-sitemap.xml` review surface. It currently exposes 15 indexable support posts, mostly stock-dashboard build notes, public-data API build notes, air-quality support guides, a hospital/pharmacy guide, and the real-estate comparison guide.
+- Found that `wp-content/mu-plugins/related-posts.php` could recommend published noindex posts, and live checks showed noindexed posts such as the medicine review could appear in related cards. Adjacent previous/next post navigation could also link from indexable posts to noindexed automated stock summaries.
+- Updated `wp-content/mu-plugins/related-posts.php` so related cards:
+  - Do not render on noindex posts.
+  - Exclude posts with Yoast `_yoast_wpseo_meta-robots-noindex = 1`.
+  - Use stable latest ordering instead of random ordering.
+- Added `wp-content/mu-plugins/post-index-surface-hygiene.php` to exclude noindexed posts from previous/next adjacent-post navigation.
+- Updated `wp-content/mu-plugins/adsense-review-link-sanitizer.php` so public links to the noindexed public-data monetization article are hidden during AdSense review.
+- Updated `docs/adsense-checklist.md` with the related/adjacent link hygiene result.
+- Checks run:
+  - `php -l wp-content/mu-plugins/related-posts.php`.
+  - `php -l wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `php -l wp-content/mu-plugins/adsense-review-link-sanitizer.php`.
+  - `git diff --check`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Cache-busted live checks on indexable air-quality, hospital/pharmacy, stock build-note, and public-data API posts.
+  - Full live scan of `post-sitemap.xml` URLs for representative noindex/noise titles: `한국 주식 스크리닝 분석`, `노비프록스`, `제주항공`, `사주팔자`, `AI 고객지원`, and `수익화 전략`; final scan returned no matches.
+- No database content changes were made.
+
+Next recommended step: keep the real-estate cluster frozen until fresh GSC crawl evidence. The next useful cleanup is to review the remaining indexable post set for topic labels/categories so related cards stay more contextually tight without reintroducing noindex URLs.

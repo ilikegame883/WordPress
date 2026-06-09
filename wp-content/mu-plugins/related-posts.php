@@ -8,6 +8,21 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+function nalkkul_related_posts_indexable_meta_query() {
+    return array(
+        'relation' => 'OR',
+        array(
+            'key'     => '_yoast_wpseo_meta-robots-noindex',
+            'compare' => 'NOT EXISTS',
+        ),
+        array(
+            'key'     => '_yoast_wpseo_meta-robots-noindex',
+            'value'   => '1',
+            'compare' => '!=',
+        ),
+    );
+}
+
 function nalkkul_related_posts_content( $content ) {
     if ( ! is_single() || ! is_singular( 'post' ) || ! is_main_query() ) {
         return $content;
@@ -21,6 +36,13 @@ function nalkkul_related_posts_content( $content ) {
     $running = true;
 
     $post_id    = get_the_ID();
+    $noindex    = get_post_meta( $post_id, '_yoast_wpseo_meta-robots-noindex', true );
+
+    if ( '1' === (string) $noindex ) {
+        $running = false;
+        return $content;
+    }
+
     $categories = get_the_category( $post_id );
     $cat_ids    = array();
     foreach ( $categories as $cat ) {
@@ -37,7 +59,9 @@ function nalkkul_related_posts_content( $content ) {
             'post_type'      => 'post',
             'category__in'   => $cat_ids,
             'post__not_in'   => array( $post_id ),
-            'orderby'        => 'rand',
+            'meta_query'     => nalkkul_related_posts_indexable_meta_query(),
+            'orderby'        => 'date',
+            'order'          => 'DESC',
         ) );
     }
 
@@ -52,6 +76,7 @@ function nalkkul_related_posts_content( $content ) {
             'post_status'    => 'publish',
             'post_type'      => 'post',
             'post__not_in'   => $exclude,
+            'meta_query'     => nalkkul_related_posts_indexable_meta_query(),
             'orderby'        => 'date',
             'order'          => 'DESC',
         ) );

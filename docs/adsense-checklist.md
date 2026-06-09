@@ -67,6 +67,8 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Suppress AdSense/Site Kit ad code on noindex, login/register/profile, search, and 404/non-content pages where possible. Origin checks pass; public FastCGI cache may lag briefly.
 - [x] Scope Kakao AdFit and Coupang placements to selected indexable content/tool pages; cache-busted checks show no ad widget output on login, register, trust, or noindex calculator pages.
 - [x] Keep visible Coupang disclosure on Coupang widgets and limit affiliate-disclosure CSS to pages that actually have affiliate content or a Coupang widget.
+- [x] Keep noindex posts out of related-post cards and adjacent previous/next navigation on indexable posts.
+- [x] Hide public links to the noindexed public-data monetization article during AdSense review.
 - [x] Deactivate or remove unrelated entertainment/fortune/viral plugins before the next AdSense review.
 - [x] Add custom SEO titles and meta descriptions for homepage, tool hub, about, contact, and every indexable tool page.
 - [x] Noindex or consolidate automated daily stock-screening posts until the core tool pages have stronger indexing and trust.
