@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 15:02 KST
+Last updated: 2026-06-09 15:21 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -53,7 +53,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
 - Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
 - Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
-- Public blog/archive/search listings now exclude Yoast-noindexed posts; next cleanup can focus on whether visible sidebar, category, tag, or template links point users toward broad noindex archives.
+- Public blog/archive/search listings now exclude Yoast-noindexed posts, and public post/archive metadata no longer emits broad author/category/tag/comment links during AdSense review.
 
 ## Session Notes
 
@@ -924,3 +924,28 @@ Next recommended step: keep waiting for fresh GSC crawl evidence on the real-est
 - Live result: the tested public list surfaces no longer expose representative noindex/noise titles. `/category/uncategorized/` now shows no posts rather than automated stock summaries.
 
 Next recommended step: audit remaining visible navigation/sidebar/category/tag links and decide whether broad noindex archive entry points should be hidden or softened during AdSense review.
+
+### 2026-06-09 - Public metadata and comment-surface cleanup
+
+- User asked to commit and proceed.
+- Git worktree was clean at the start of this pass; there was nothing new to commit before proceeding.
+- Audited menus, sidebars, widgets, homepage output, and live `/blog/`, category, date, search, and single-post pages.
+- Active menu and sidebar were already focused on core tools/trust pages, but GeneratePress post metadata on blog/archive pages still emitted author, category, tag, and comment links into broad noindex archives.
+- Updated `wp-content/mu-plugins/post-index-surface-hygiene.php`:
+  - GeneratePress header meta now keeps only the date.
+  - GeneratePress footer meta removes category, tag, and comment links while preserving single-post previous/next navigation.
+  - Public comments and pings are closed by filter, public comments are hidden, and Yoast Article schema no longer outputs `CommentAction` or `commentCount`.
+- Updated `wp-content/mu-plugins/homepage-sections.php` as a defensive cleanup for the unused legacy `[nalkkul_homepage]` shortcode:
+  - The fortune block/script now stays behind `NALKKUL_SHOW_ENTERTAINMENT`.
+  - Its recent-post query excludes Yoast-noindexed posts.
+  - Its old category archive cards now point to core tool/topic pages instead of broad category archives.
+- Updated `docs/adsense-checklist.md` with the metadata/comment-surface cleanup.
+- Checks run:
+  - `php -l wp-content/mu-plugins/post-index-surface-hygiene.php`.
+  - `php -l wp-content/mu-plugins/homepage-sections.php`.
+  - `git diff --check -- wp-content/mu-plugins/post-index-surface-hygiene.php wp-content/mu-plugins/homepage-sections.php`.
+  - `wp cache flush` and `wp_cache_clear_cache()`.
+  - Live cache-busted scans for `/blog/`, `/category/web-development/`, `/category/health-life/`, `/2026/03/`, a search URL, and a representative single post.
+- Live result: tested public body links no longer show broad author/category/tag/comment/archive entry points, and the representative single post no longer renders a comment form or `CommentAction` schema.
+
+Next recommended step: review Yoast schema taxonomy labels (`keywords` and `articleSection`) and the remaining indexable post set. If schema still over-emphasizes generic build-note categories/tags, either clean the post taxonomy assignments or filter those schema fields during review.

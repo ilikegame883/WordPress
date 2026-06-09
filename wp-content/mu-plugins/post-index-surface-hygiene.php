@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Nalkkul Post Index Surface Hygiene
- * Description: Keeps noindexed posts out of public adjacent-post navigation.
+ * Description: Keeps noindexed posts and broad archive links out of public post index surfaces.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -70,6 +70,75 @@ function nalkkul_post_index_surface_limit_public_lists( $query ) {
 }
 
 add_action( 'pre_get_posts', 'nalkkul_post_index_surface_limit_public_lists' );
+
+function nalkkul_post_index_surface_generate_header_meta_items( $items ) {
+	if ( is_admin() ) {
+		return $items;
+	}
+
+	return array_values( array_intersect( (array) $items, array( 'date' ) ) );
+}
+
+function nalkkul_post_index_surface_generate_footer_meta_items( $items ) {
+	if ( is_admin() ) {
+		return $items;
+	}
+
+	if ( is_singular( 'post' ) ) {
+		return array_values( array_intersect( (array) $items, array( 'post-navigation' ) ) );
+	}
+
+	return array();
+}
+
+add_filter( 'generate_header_entry_meta_items', 'nalkkul_post_index_surface_generate_header_meta_items', 20 );
+add_filter( 'generate_footer_entry_meta_items', 'nalkkul_post_index_surface_generate_footer_meta_items', 20 );
+
+function nalkkul_post_index_surface_close_public_comments( $open ) {
+	if ( is_admin() ) {
+		return $open;
+	}
+
+	return false;
+}
+
+function nalkkul_post_index_surface_hide_public_comments( $comments ) {
+	if ( is_admin() ) {
+		return $comments;
+	}
+
+	return array();
+}
+
+add_filter( 'comments_open', 'nalkkul_post_index_surface_close_public_comments', 20 );
+add_filter( 'pings_open', 'nalkkul_post_index_surface_close_public_comments', 20 );
+add_filter( 'comments_array', 'nalkkul_post_index_surface_hide_public_comments', 20 );
+add_filter( 'feed_links_show_comments_feed', '__return_false', 20 );
+
+function nalkkul_post_index_surface_remove_comment_schema( $data ) {
+	unset( $data['commentCount'] );
+
+	if ( empty( $data['potentialAction'] ) || ! is_array( $data['potentialAction'] ) ) {
+		return $data;
+	}
+
+	$data['potentialAction'] = array_values(
+		array_filter(
+			$data['potentialAction'],
+			static function ( $action ) {
+				return ! is_array( $action ) || 'CommentAction' !== ( $action['@type'] ?? '' );
+			}
+		)
+	);
+
+	if ( empty( $data['potentialAction'] ) ) {
+		unset( $data['potentialAction'] );
+	}
+
+	return $data;
+}
+
+add_filter( 'wpseo_schema_article', 'nalkkul_post_index_surface_remove_comment_schema', 20 );
 
 function nalkkul_post_index_surface_exclude_noindex_where( $where ) {
 	global $wpdb;

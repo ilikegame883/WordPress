@@ -209,6 +209,7 @@ function nalkkul_homepage_render($atts) {
     </div>
 </section>
 
+<?php if ( defined('NALKKUL_SHOW_ENTERTAINMENT') && NALKKUL_SHOW_ENTERTAINMENT ) : ?>
 <!-- ===== 오늘의 운세 ===== -->
 <section class="tg-section tg-fortune">
     <div class="tg-inner">
@@ -226,6 +227,7 @@ function nalkkul_homepage_render($atts) {
         </div>
     </div>
 </section>
+<?php endif; ?>
 
 <!-- ===== 최신 인기 글 ===== -->
 <section class="tg-section tg-posts">
@@ -240,6 +242,18 @@ function nalkkul_homepage_render($atts) {
                 'posts_per_page' => 6,
                 'orderby'        => 'date',
                 'order'          => 'DESC',
+                'meta_query'     => [
+                    'relation' => 'OR',
+                    [
+                        'key'     => '_yoast_wpseo_meta-robots-noindex',
+                        'compare' => 'NOT EXISTS',
+                    ],
+                    [
+                        'key'     => '_yoast_wpseo_meta-robots-noindex',
+                        'value'   => '1',
+                        'compare' => '!=',
+                    ],
+                ],
             ]);
             if ($recent->have_posts()) :
                 while ($recent->have_posts()) : $recent->the_post();
@@ -267,27 +281,25 @@ function nalkkul_homepage_render($atts) {
     </div>
 </section>
 
-<!-- ===== 카테고리 둘러보기 ===== -->
+<!-- ===== 핵심 주제 바로가기 ===== -->
 <section class="tg-section tg-categories">
     <div class="tg-inner">
-        <h2 class="tg-section-title">카테고리 둘러보기</h2>
-        <p class="tg-section-sub">관심 있는 주제를 선택해 보세요</p>
+        <h2 class="tg-section-title">핵심 주제 바로가기</h2>
+        <p class="tg-section-sub">공공데이터 도구 중심으로 필요한 주제를 선택해 보세요</p>
         <div class="tg-cat-grid">
             <?php
             $cat_list = [
-                ['💻', 'IT/테크',    '#3498db', 'it-tech'],
-                ['💰', '재테크/금융', '#27ae60', 'finance'],
-                ['❤️', '건강/생활',  '#e74c3c', 'health'],
-                ['📚', '자기계발',   '#8e44ad', 'self-improvement'],
-                ['✈️', '여행/맛집',  '#f39c12', 'travel'],
-                ['🏠', '생활경제',   '#1abc9c', 'living-economy'],
+                ['📈', '투자·사업 확인', '#3498db', '/stock-analysis/'],
+                ['🏠', '부동산 데이터', '#1abc9c', '/real-estate-dashboard/'],
+                ['🌫️', '대기질 확인', '#27ae60', '/air-quality/'],
+                ['🏥', '병원·약국 찾기', '#e74c3c', '/hospital/'],
+                ['✅', '사업자·기업 조회', '#8e44ad', '/biz-check/'],
+                ['🧭', '전체 도구 모음', '#2c3e50', '/sitemap-page/'],
             ];
             foreach ($cat_list as $c) {
-                $cat_obj = get_category_by_slug($c[3]);
-                $link = $cat_obj ? get_category_link($cat_obj->term_id) : '#';
                 printf(
                     '<a href="%s" class="tg-cat-card" style="background:%s"><span class="cat-icon">%s</span>%s</a>',
-                    esc_url($link), esc_attr($c[2]), $c[0], esc_html($c[1])
+                    esc_url($c[3]), esc_attr($c[2]), $c[0], esc_html($c[1])
                 );
             }
             ?>
@@ -308,6 +320,7 @@ function nalkkul_homepage_render($atts) {
 
 </div><!-- .tg-home -->
 
+<?php if ( defined('NALKKUL_SHOW_ENTERTAINMENT') && NALKKUL_SHOW_ENTERTAINMENT ) : ?>
 <script>
 (function(){
     var now = new Date();
@@ -360,6 +373,7 @@ function nalkkul_homepage_render($atts) {
     document.getElementById('fortune-zodiac').textContent = fortuneEmojis[dayOfYear % fortuneEmojis.length];
 })();
 </script>
+<?php endif; ?>
     <?php
     return ob_get_clean();
 }
