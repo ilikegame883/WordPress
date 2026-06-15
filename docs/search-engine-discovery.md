@@ -1,6 +1,6 @@
 # Search Engine Discovery Status
 
-Last updated: 2026-06-09 17:25 KST
+Last updated: 2026-06-15 15:41 KST
 
 Purpose: track non-Google discovery paths for nalkkul.com, especially Naver, Bing, and IndexNow.
 
@@ -22,6 +22,7 @@ Official references:
 - User confirmed that Bing Webmaster Tools already shows `sitemap_index.xml` submitted successfully.
 - IndexNow key file is live at the root public key URL and matches the local `.indexnow-key` value. Do not write the key value in docs.
 - IndexNow global endpoint accepted a one-time submission of 18 recently cleaned core/trust/tool URLs with HTTP 200 on 2026-06-09.
+- IndexNow global endpoint accepted a focused submission of 3 changed URLs with HTTP 200 on 2026-06-15: `/air-quality/`, `/hospital/`, and `/pharmacy/`.
 
 ## Changes Made
 
@@ -55,6 +56,12 @@ Submitted once through IndexNow on 2026-06-09:
 - `https://nalkkul.com/mise-dust-check-before-going-out/`
 - `https://nalkkul.com/airkorea-api-air-quality-guide/`
 - `https://nalkkul.com/weekend-holiday-hospital-pharmacy-guide/`
+
+Submitted once after focused page changes on 2026-06-15:
+
+- `https://nalkkul.com/air-quality/`
+- `https://nalkkul.com/hospital/`
+- `https://nalkkul.com/pharmacy/`
 
 ## Next Recommended Step
 

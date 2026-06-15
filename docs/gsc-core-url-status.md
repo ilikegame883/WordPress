@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-06-09 16:35 KST
+Last updated: 2026-06-15 15:41 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -23,15 +23,18 @@ Official references:
 - 2026-06-08 19:31 KST: refreshed the real-estate support guide into a stronger comparison flow around apartment sale price, jeonse/monthly rent, and jeonse ratio. No new indexing request was made.
 - 2026-06-09 05:23 KST GSC recheck: Google still has not crawled the 2026-06-08 19:31 KST real-estate cluster versions. No indexing request was made.
 - 2026-06-09 16:35 KST GSC recheck: homepage is indexed; `/about/`, `/contact/`, `/biz-check/`, `/company-info/`, and `/safety/` are crawlable but still not indexed. No indexing request was made.
+- 2026-06-15 15:31 KST GSC recheck: homepage was recrawled on 2026-06-12 and remains indexed. The inspected core/trust/tool URLs did not show a new crawl after 2026-06-09 and remain `Crawled - currently not indexed`; the checked support guides remain `URL is unknown to Google`.
+- 2026-06-10 to 2026-06-15 Search Analytics returned `0` rows for both the URL-prefix and domain properties. Treat this as no fresh query/page evidence yet, with normal Search Console data lag still possible.
+- 2026-06-15 15:41 KST: updated the air-quality cluster after the waiting window produced only a homepage recrawl. `/air-quality/` now has a regional lookup section for 서울·인천·경기·부산·대구·광주·제주, and `/hospital/` plus `/pharmacy/` now link back to the air-quality flow in a respiratory-symptom context. Submitted only these three changed URLs to IndexNow; no Google indexing request was made.
 
 ## Core URL Table
 
 | URL | GSC coverage | Last GSC crawl (KST) | Latest WP modified (KST) | GSC has latest? | Performance rows | Current action |
 |---|---|---:|---:|---|---:|---|
-| `/air-quality/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-08 14:14 | No | 0 | Wait for recrawl of latest version; avoid another indexing-request loop. |
+| `/air-quality/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-15 15:39 | No | 0 | Regional examples and support links strengthened; wait for a fresh crawl, not another request loop. |
 | `/rent-price/` | Crawled - currently not indexed | 2026-06-08 14:03 | 2026-06-08 19:31 | No | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Wait for recrawl. |
-| `/pharmacy/` | Crawled - currently not indexed | 2026-06-08 14:15 | 2026-06-08 14:46 | No | 0 | Wait for recrawl of strengthened version; next improvement should be evidence-led. |
-| `/hospital/` | Crawled - currently not indexed | 2026-05-26 19:29 | 2026-06-08 14:46 | No | 0 | Google has not seen the latest version; strengthen discovery/internal links only if crawl remains stale. |
+| `/pharmacy/` | Crawled - currently not indexed | 2026-06-08 14:15 | 2026-06-15 15:39 | No | 0 | Added contextual air-quality link for 미세먼지 나쁨 날 약국 확인 flow. |
+| `/hospital/` | Crawled - currently not indexed | 2026-05-26 19:29 | 2026-06-15 15:39 | No | 0 | Added contextual air-quality link for 미세먼지 나쁨 날 병원 확인 flow. |
 | `/real-estate/` | Crawled - currently not indexed | 2026-05-26 18:53 | 2026-06-08 19:31 | No | 0 | Tool-first layout retained; links now point to the expanded sale-price/rent comparison guide. Wait for recrawl. |
 | `/sitemap-page/` | Crawled - currently not indexed | 2026-06-08 16:47 | 2026-06-08 19:31 | No | 0 | Hub links now use the expanded comparison-guide title and the visible `n<ul>` typo was fixed. Wait for recrawl. |
 | `/jeonse-monthly-rent-real-price-guide/` | URL is unknown to Google | Unknown | 2026-06-08 19:31 | No | 0 | Present in post sitemap and linked from homepage/tool pages; wait for discovery before making another change. |
@@ -40,7 +43,7 @@ Official references:
 
 | URL | GSC coverage | Last GSC crawl (KST) | Notes |
 |---|---|---:|---|
-| `/` | Submitted and indexed | 2026-06-08 21:46 | Homepage is the only page with Search Analytics rows in the checked date range. |
+| `/` | Submitted and indexed | 2026-06-12 19:53 | Homepage is still indexed and was the only inspected URL with a fresh crawl after 2026-06-09. |
 | `/about/` | Crawled - currently not indexed | 2026-05-26 15:48 | Live page was rewritten on 2026-06-09 to match the public-data utility identity, so GSC has not seen the current version yet. |
 | `/contact/` | Crawled - currently not indexed | 2026-05-26 16:47 | Crawlable; no fetch, robots, or canonical block reported. |
 | `/biz-check/` | Crawled - currently not indexed | 2026-05-26 20:58 | Crawlable; no fetch, robots, or canonical block reported. |
@@ -87,3 +90,7 @@ The key question is no longer "did we request indexing?" It is:
 Next recommended work: after the next GSC crawl data changes, compare `/rent-price/`, `/real-estate/`, `/sitemap-page/`, and `/jeonse-monthly-rent-real-price-guide/` together. If they still have zero impressions after Google crawls the 2026-06-08 19:31 KST versions, do not request indexing again by default; inspect discovered queries and consider adding a concrete local example section to the existing tools rather than publishing another broad guide.
 
 Near-term hold: do not make another broad review-surface change or repeat indexing requests. The next useful trigger is a fresh GSC crawl timestamp, new Search Analytics rows beyond the homepage, or a new AdSense/Search Console diagnostic.
+
+2026-06-15 read: the waiting window produced only a homepage recrawl, not a core-tool recrawl. The next practical move is no longer passive waiting; pick one core cluster and improve its off-page/discovery support or add concrete local examples to an existing tool page, without changing the whole site surface again.
+
+2026-06-15 action: `/air-quality/`, `/hospital/`, and `/pharmacy/` were updated as the first focused cluster after the waiting window. Next GSC read should check whether these three pages receive a fresh crawl after 2026-06-15 15:39 KST.

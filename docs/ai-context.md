@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-09 17:25 KST
+Last updated: 2026-06-15 15:41 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -45,6 +45,8 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
 - Current GSC evidence is tracked in `docs/gsc-core-url-status.md`.
 - 2026-06-09 16:35 KST GSC evidence: direct `sitemap_index.xml` is submitted with `0` warnings/errors, the homepage is indexed, and inspected core/trust/tool URLs are crawlable but mostly still `Crawled - currently not indexed`.
+- 2026-06-15 15:31 KST GSC evidence: homepage was recrawled on 2026-06-12 and remains indexed, but the inspected core/trust/tool URLs did not get fresh crawls after 2026-06-09 and remain unindexed/unknown.
+- 2026-06-15 15:41 KST action after the waiting window: `/air-quality/` was strengthened with regional examples and `/hospital/` plus `/pharmacy/` now link back to the air-quality flow in a respiratory-symptom context.
 - Non-Google discovery status is tracked in `docs/search-engine-discovery.md`; user confirmed Naver Search Advisor and Bing Webmaster Tools already have `sitemap_index.xml` submitted successfully.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
@@ -1031,3 +1033,46 @@ Next recommended step: do not make another broad site-surface change or repeat i
 - Checks run: `php -l wp-content/mu-plugins/indexnow-trigger.php`, `bash -n scripts/submit-indexnow-urls.sh`, `wp eval` MU plugin load check, live `curl` checks for robots, sitemap, Bing/Naver verification files, and public IndexNow key file.
 
 Next recommended step: in Naver Search Advisor and Bing Webmaster Tools, confirm the properties are verified and `https://nalkkul.com/sitemap_index.xml` is submitted. In Bing Webmaster Tools, check the IndexNow report after several hours. Do not resubmit unchanged URLs repeatedly.
+
+### 2026-06-11 - baby.thisgun.net setup clarification
+
+- User clarified the request was to create an Ubuntu system user `baby` and add an Nginx HTTPS virtual host for `https://baby.thisgun.net/`, not to create a CMS/app user.
+- Current shell user is `wpadmin`; `sudo -n true` fails because a sudo password is required, so OS user creation, `/etc/nginx` writes, Nginx reloads, and Certbot issuance could not be completed from this session.
+- Existing checks showed no OS user named `baby`, DNS for `baby.thisgun.net` points to this server, and the hostname currently falls through to the existing G7/Laravel HTTPS server with a certificate-name mismatch.
+- Due to the initial misunderstanding, a G7 app user with the baby email was created via the public registration API and then immediately withdrawn through the app's `/api/me` endpoint. No token or credential was recorded here.
+
+Next recommended step: run the prepared root-level useradd/Nginx/Certbot commands from a root shell or a sudo-capable terminal, then verify `https://baby.thisgun.net/` returns a valid certificate and the intended document root.
+
+### 2026-06-15 - GSC waiting-window recheck
+
+- User asked what changed now that it is 2026-06-15.
+- Rechecked Google Search Console through direct `gsc-mcp-server` JSON-RPC for homepage, trust pages, core tools, real-estate/air-quality/health support guides, and sitemap state.
+- Result:
+  - Homepage `/` remains `Submitted and indexed` and was recrawled on 2026-06-12 19:53 KST.
+  - `/sitemap-page/`, `/about/`, `/contact/`, `/stock-analysis/`, `/air-quality/`, `/rent-price/`, `/pharmacy/`, `/hospital/`, `/real-estate/`, `/real-estate-dashboard/`, `/biz-check/`, `/company-info/`, and `/safety/` remain `Crawled - currently not indexed` with no fresh crawl after 2026-06-09.
+  - `/jeonse-monthly-rent-real-price-guide/`, `/mise-dust-check-before-going-out/`, `/airkorea-api-air-quality-guide/`, and `/weekend-holiday-hospital-pharmacy-guide/` remain `URL is unknown to Google`.
+  - Search Analytics for 2026-06-10 through 2026-06-15 returned `0` rows on both the URL-prefix and domain properties.
+  - `robots.txt`, `sitemap_index.xml`, and `ads.txt` still return HTTP 200.
+- Updated `docs/gsc-core-url-status.md` with the 2026-06-15 evidence.
+
+Next recommended step: stop passive waiting as the main plan. Do not repeat indexing requests or reshape the whole site. Pick one cluster, preferably `/air-quality/` or `/pharmacy/`, and improve discovery/usefulness through concrete local examples and external/non-Google sharing paths.
+
+### 2026-06-15 - Air-quality cluster local example pass
+
+- User approved proceeding after the 2026-06-15 GSC waiting-window recheck showed only the homepage had been freshly crawled.
+- Created a DB backup before content changes: `wp-content/ai-backups/nalkkul-before-air-quality-local-linking-20260615-153656.sql`.
+- Updated WordPress page ID `654` (`/air-quality/`):
+  - Added a `지역별로 이렇게 확인하세요` section near the upper page.
+  - Included 서울, 인천, 경기, 부산, 대구, 광주, and 제주 lookup examples.
+  - Linked the regional section to `/today-air-quality-pm10-pm25-check/` and `/bad-air-quality-ventilation-mask-guide/`.
+  - Updated Yoast SEO title and meta description to include regional PM10/PM2.5 intent.
+- Updated WordPress page ID `675` (`/hospital/`) with a `미세먼지 나쁨인 날 병원을 찾을 때` example linking to `/air-quality/` and the behavior guide.
+- Updated WordPress page ID `660` (`/pharmacy/`) with a `미세먼지 나쁨인 날 약국을 찾을 때` example linking to `/air-quality/` and the behavior guide.
+- Ran Yoast reindex, flushed WordPress/WP Super Cache, and submitted only the three changed URLs to IndexNow; IndexNow returned HTTP 200.
+- Live checks confirmed:
+  - `/air-quality/` returns HTTP 200, `index, follow`, self canonical, the new regional section, updated meta description/title, and support links.
+  - `/hospital/` and `/pharmacy/` expose the new 미세먼지 나쁨 contextual sections and link back to `/air-quality/`.
+  - `page-sitemap.xml` shows 2026-06-15 lastmod values for `/air-quality/`, `/hospital/`, and `/pharmacy/`.
+- No Google indexing request was made.
+
+Next recommended step: wait for GSC to show whether `/air-quality/`, `/hospital/`, or `/pharmacy/` receive a fresh crawl after 2026-06-15 15:39 KST. If they still do not crawl, the next move should be external discovery/sharing or Bing/Naver evidence, not another broad site rewrite.
