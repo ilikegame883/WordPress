@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-06-15 15:41 KST
+Last updated: 2026-07-10 13:05 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -47,6 +47,10 @@ It is okay to link to this page from menus, hub pages, and related content.
 - 2026-06-09 16:35 KST GSC evidence: direct `sitemap_index.xml` is submitted with `0` warnings/errors, the homepage is indexed, and inspected core/trust/tool URLs are crawlable but mostly still `Crawled - currently not indexed`.
 - 2026-06-15 15:31 KST GSC evidence: homepage was recrawled on 2026-06-12 and remains indexed, but the inspected core/trust/tool URLs did not get fresh crawls after 2026-06-09 and remain unindexed/unknown.
 - 2026-06-15 15:41 KST action after the waiting window: `/air-quality/` was strengthened with regional examples and `/hospital/` plus `/pharmacy/` now link back to the air-quality flow in a respiratory-symptom context.
+- 2026-06-15 user report after IndexNow/Naver checks: Bing shows `/air-quality/`, `/hospital/`, and `/pharmacy/` in IndexNow but with an error message; exact text is needed. Naver crawl and index reports both changed, but `/air-quality/` URL-specific crawl status is unknown.
+- 2026-06-18 11:41 KST GSC evidence: `/air-quality/`, `/hospital/`, and `/pharmacy/` still have no fresh Google crawl after the 2026-06-15 changes. Live technical checks pass and sitemap lastmod is current.
+- 2026-06-18 user checked Search Console UI: both Manual actions and Security issues show no detected problems. Treat the Google issue as crawl/index priority, not a manual/security block.
+- 2026-06-24 18:36 KST GSC evidence: homepage was freshly crawled on 2026-06-24 01:19 KST and remains indexed, but `/air-quality/`, `/hospital/`, `/pharmacy/`, `/rent-price/`, `/real-estate/`, and `/sitemap-page/` still show old crawl dates and remain unindexed. Live checks still pass, so treat this as severe crawl/index priority and discovery weakness rather than a technical block.
 - Non-Google discovery status is tracked in `docs/search-engine-discovery.md`; user confirmed Naver Search Advisor and Bing Webmaster Tools already have `sitemap_index.xml` submitted successfully.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
 - Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
@@ -1076,3 +1080,73 @@ Next recommended step: stop passive waiting as the main plan. Do not repeat inde
 - No Google indexing request was made.
 
 Next recommended step: wait for GSC to show whether `/air-quality/`, `/hospital/`, or `/pharmacy/` receive a fresh crawl after 2026-06-15 15:39 KST. If they still do not crawl, the next move should be external discovery/sharing or Bing/Naver evidence, not another broad site rewrite.
+
+### 2026-06-18 - First post-update GSC check
+
+- User returned on the planned 2026-06-18 check date.
+- Rechecked GSC through direct `gsc-mcp-server` JSON-RPC for `/`, `/air-quality/`, `/hospital/`, `/pharmacy/`, air-quality support posts, health support post, and `/sitemap-page/`.
+- Result:
+  - Homepage remains `Submitted and indexed`, last crawled 2026-06-12 19:53 KST.
+  - `/air-quality/`, `/hospital/`, and `/pharmacy/` remain `Crawled - currently not indexed` and have not been crawled after the 2026-06-15 15:39 KST content changes.
+  - Air-quality support posts `today-air-quality-pm10-pm25-check` and `bad-air-quality-ventilation-mask-guide` remain `Crawled - currently not indexed` with old 2026-06-04 crawl times.
+  - Support guides `mise-dust-check-before-going-out`, `airkorea-api-air-quality-guide`, and `weekend-holiday-hospital-pharmacy-guide` remain `URL is unknown to Google`.
+  - Search Analytics for 2026-06-10 through 2026-06-18 returned only the homepage: 2 impressions, 0 clicks. The 2026-06-15 through 2026-06-18 range returned 0 rows.
+- Live checks for `/air-quality/`, `/hospital/`, and `/pharmacy/` still pass: HTTP 200, `index, follow`, self canonical, and 2026-06-15 `page-sitemap.xml` lastmod values.
+- Updated `docs/gsc-core-url-status.md` with the 2026-06-18 evidence.
+
+Next recommended step: do not edit the air-quality/health pages again before the 2026-06-22 check. Ask the user to recheck Bing IndexNow and Naver crawl/index reports; for Google, wait until 2026-06-22 unless a new diagnostic appears.
+
+### 2026-06-24 - GSC check after waiting period
+
+- User returned on 2026-06-24 after the waiting period.
+- Rechecked GSC through direct `gsc-mcp-server` JSON-RPC and saved the raw result to `/tmp/nalkkul-gsc-20260624.json`.
+- Result:
+  - Homepage remains `Submitted and indexed` and was recrawled on 2026-06-24 01:19 KST.
+  - `/air-quality/`, `/hospital/`, `/pharmacy/`, `/rent-price/`, `/real-estate/`, and `/sitemap-page/` remain `Crawled - currently not indexed` with old crawl dates.
+  - The air-quality support posts remain unindexed; several newer support guides are still `URL is unknown to Google`.
+  - Search Analytics for 2026-06-15 through 2026-06-24 returned only the homepage: 1 impression, 0 clicks. Query+page rows for the changed pages returned 0 rows.
+- Live checks for `/air-quality/`, `/hospital/`, and `/pharmacy/` still pass: HTTP 200, `index, follow`, self canonical, and 2026-06-15 `page-sitemap.xml` lastmod values.
+- Updated `docs/gsc-core-url-status.md` with the 2026-06-24 evidence.
+
+Next recommended step: stop passive waiting and do not repeat unchanged Google indexing requests. Move to external discovery/distribution for one core tool at a time, starting with `/air-quality/` because it has the clearest public-data utility story and already has supporting content.
+
+### 2026-07-10 - GSC, index-surface, and AdSense trust audit
+
+- User shared the 2026-06-30 Page Indexing report showing 1 indexed URL and 57 excluded URLs, including 48 `Crawled - currently not indexed`, and asked how to recover indexing for AdSense.
+- Read-only current checks found the direct Yoast sitemap contains 31 URLs (16 pages + 15 posts). URL Inspection showed the homepage indexed and freshly crawled on 2026-07-10 KST; the remaining current sitemap URLs were split between `Crawled - currently not indexed` and `URL is unknown to Google`. Crawled URLs allow indexing, fetch successfully, and use self canonicals. `robots.txt` and the sitemap return HTTP 200 with no GSC sitemap warning/error, so this is not primarily a robots/canonical/HTTP block.
+- Two current indexable tools are visibly broken because their page shortcodes do not match the registered names: `/real-estate-dashboard/` exposes `[nalkkul_real_estate_dashboard]`, and `/safety/` exposes `[nalkkul_crime_stats]`.
+- High-priority data-trust mismatches were found: `/safety/` labels hard-coded estimates as police statistics; `/company-info/` promises DART/recent disclosures while using only the Financial Services Commission corporate-outline API; `/rent-price/` can silently return hard-coded demo transactions after API failure/empty data; `/real-estate/` claims nationwide coverage but supports Seoul only; `/real-estate-dashboard/` promises combined automatic analysis that its separated/manual tabs do not provide; `/hospital/` has incorrect/duplicate region-code mappings; `/pharmacy/` presents itself as nearby/national while supporting only limited regions. The protected `/stock-analysis/` also labels its Financial Services Commission endpoint as a KRX API; content correction requires user approval.
+- The database has 148 published objects, of which 117 are Yoast-noindexed. Daily stock screening automation remains enabled and has produced 37 similar publish+noindex posts. The public RSS feed is currently dominated by those posts, and noindex auto posts keep the sitemap-index lastmod churning even though the actual indexable post set is unchanged.
+- Public trust/AdSense issues remain: `/sitemap-page/` and chatbot copy explicitly mention optimizing the public surface for AdSense review; Kakao AdFit is active but missing from the privacy policy; contact emails are inconsistent; the About/author surface does not clearly identify editorial/data-verification responsibility for finance, health, safety, and housing content.
+- UX checks found hospital, pharmacy, and business tools below long explanations; `/air-quality/` renders 40 default station cards and produces a roughly 19,900-pixel mobile page; several tool pages have duplicate H1s. These are secondary to data accuracy but should be fixed before review.
+- No WordPress content, plugin, DB, Search Console submission, or AdSense setting was changed in this audit. Only this handoff note was updated. Checks included WP-CLI inventory, live HTTP/HTML/mobile screenshots, current sitemap parsing, direct GSC MCP URL Inspection/Search Analytics/sitemap reads, and source-vs-page claim comparison.
+
+Next recommended step: before any new indexing request or AdSense resubmission, create a DB backup and run a focused remediation pass: stop automatic public stock posts and clean RSS; temporarily noindex/remove broken or inaccurate tools; eliminate demo/fabricated fallbacks; correct tool coverage/source claims and hospital mappings; remove public AdSense-review wording; align privacy/contact/author trust information; then validate a narrowed, truthful core set and submit `sitemap_index.xml` once.
+
+### 2026-07-10 - Index and AdSense remediation implemented
+
+- Created `wp-content/ai-backups/nalkkul-before-index-adsense-remediation-20260710-1315.sql` before broad database changes.
+- Disabled automatic stock-screening publication and moved the 34 matching generated posts to draft. Kept dashboard history generation, but stopped publish/noindex feed churn.
+- Current search surface is 27 URLs: 14 pages and 13 posts. Drafted broken/unsupported page IDs 685 (`/safety/`) and 841 (`/real-estate-dashboard/`); noindexed generic post 60 and unsourced air-quality post 1069.
+- Corrected data integrity:
+  - `rent-price.php`: removed all fabricated transaction fallbacks and added explicit API/error/empty handling.
+  - `hospital-finder.php` and `pharmacy-finder.php`: corrected HIRA region codes, HTTPS endpoints, multi-ward lookups, response validation, deduplication, and error handling.
+  - `air-quality.php`: removed invented time-of-day predictions, added stale/source timestamps, and replaced 40 tall cards with an accessible scroll table.
+  - `company-info.php`, page 667, pages 659/774/660/675, and protected page 693: aligned public source/scope wording with actual APIs. Page 693 received factual wording only; its layout/tool structure was not changed.
+  - Pages 659, 774, 675, and 660 now disclose the implemented per-query result caps (100 sale/rent rows, 30 hospital rows per HIRA district code, and 20 pharmacy rows per code).
+- Reworked public trust and discovery surfaces:
+  - Updated pages 506, 559, 350, 1042, 297, 298, 667, 660, 675, 665, 659, 774, and factual copy on 693.
+  - Updated tutorial/support posts 716–720, 737–739, 839, 1186, 1193, and 1199 as applicable; removed redirect/noindex links, added missing descriptions, and made the dated air-quality case study explicit.
+  - Updated active menu item 1160 to `/real-estate/`.
+  - Paused Kakao AdFit and Coupang placement output.
+  - Added 90-day chatbot-log cleanup and stopped retaining IP/user IDs in chat logs; existing six rows were anonymized.
+- Files changed in this pass: `air-quality.php`, `chatbot.php`, `company-info.php`, `coupang-partners-placement.php`, `custom-404.php`, `homepage-sections.php`, `hospital-finder.php`, `kakao-adfit-monetization.php`, `pharmacy-finder.php`, `post-index-surface-hygiene.php`, `rent-price.php`, `seo-schema.php`, `sidebar-widgets.php`, and `sitemap-page.php`.
+- Validation:
+  - All changed PHP files passed `php -l`; `git diff --check` passed.
+  - Live public-data calls returned 40 Seoul air stations, 100 real rent rows, 100 real sale rows, 30 verified Incheon hospital rows, verified Seoul/Busan/Gyeonggi pharmacy rows, company results, and a valid business-status response.
+  - All 27 sitemap URLs passed HTTP 200, `index, follow`, self canonical, one rendered H1, and meta-description checks; no raw tool shortcode, excluded-surface link, or active ad marker was found.
+  - RSS returns `X-Robots-Tag: noindex, follow`; REST exposes only the 13 indexable posts.
+  - Yoast indexes were rebuilt and WordPress/WP Super Cache cleared. Nginx FastCGI may retain exact-URL HTML for up to 30 minutes; cookie-bypassed and query-bypassed checks confirmed the fresh versions.
+- Submitted only `https://nalkkul.com/sitemap_index.xml` once through the Search Console API at 2026-07-10 13:43:51 KST. It was accepted as pending with zero warnings/errors. No URL-level indexing request or AdSense resubmission was made.
+
+Next recommended step: wait for the sitemap `lastDownloaded` value and core-page crawl timestamps to change, then recheck GSC once. Do not repeat submission/index requests while unchanged. Re-apply to AdSense only after several core/trust/tool pages join the homepage in the index and the cleaned surface remains stable.

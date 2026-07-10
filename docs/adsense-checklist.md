@@ -101,3 +101,21 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Review `/salary-calculator/` and `/loan-calculator/` as supporting utilities; keep indexed only if they clearly fit the public-data/finance utility identity.
 - [x] Review the car total cost calculator as a supporting utility; keep indexed only if it has enough original guidance and is linked from an appropriate hub.
 - 2026-06-02 03:18 KST 추가: homepage-sections/sitemap-page/sidebar/chatbot 노출 링크를 공공데이터 중심으로 재정리하고, `adsense-review-link-sanitizer.php` MU 플러그인으로 심사 중 숨김 처리 대상(`/salary-calculator/`, `/loan-calculator/`, `/exchange-calculator/`, `/qr-generator/`, `/password-generator/`) 링크가 공개 HTML에 남지 않도록 보강했다. 단, Nginx FastCGI gzip 변형 캐시(`fastcgi_cache_valid 200 30m`)에 이전 HTML이 남아 있을 수 있어 일반 Cloudflare 경로는 최대 30분 후 자연 갱신 확인 필요.
+
+## 2026-07-10 Focused Remediation
+
+- [x] Create a pre-change database export under `wp-content/ai-backups/`.
+- [x] Disable automatic public stock-screening posts and move the 34 actual auto-generated screening posts to draft.
+- [x] Exclude Yoast-noindexed posts from public RSS/REST lists and add `X-Robots-Tag: noindex, follow` to RSS.
+- [x] Move broken/unsupported `/safety/` and `/real-estate-dashboard/` pages to draft and remove their public links.
+- [x] Remove fabricated rent transactions and return explicit public-data API errors or genuine empty results.
+- [x] Correct hospital and pharmacy HIRA region codes, HTTPS endpoints, server-side response validation, and multi-ward city handling.
+- [x] Correct company, real-estate, rent, pharmacy, hospital, and protected stock-page source/scope wording without restructuring the protected dashboard.
+- [x] Remove the fabricated air-quality time-of-day prediction, add freshness/source status, and compress the 40-station mobile view into an accessible table.
+- [x] Rewrite About, Contact, Privacy, and Terms around the actual utility service, inquiry/chat data, retention, conditional ads, and editorial/data-correction responsibility.
+- [x] Pause Kakao AdFit and Coupang placements while the cleaned index surface settles.
+- [x] Remove public AdSense-review language, noindex/draft links, redirecting tutorial links, duplicate content H1s, and missing meta descriptions from the current index surface.
+- [x] Validate the current 27 sitemap URLs: 14 pages + 13 posts, all HTTP 200, `index, follow`, self canonical, one rendered H1, and a meta description.
+- [x] Re-submit only the direct Yoast sitemap index once. Search Console accepted it at 2026-07-10 13:43:51 KST with `isPending=true`, 0 warnings, and 0 errors.
+- [ ] Wait for Search Console to download the new sitemap and show fresh crawl timestamps. Do not resubmit the unchanged sitemap or repeat URL-level indexing requests.
+- [ ] Re-apply to AdSense only after multiple core/trust/tool pages—not only the homepage—are indexed and the cleaned surface has remained stable.

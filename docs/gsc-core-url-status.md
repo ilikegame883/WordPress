@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-06-15 15:41 KST
+Last updated: 2026-07-10 13:43 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -26,6 +26,12 @@ Official references:
 - 2026-06-15 15:31 KST GSC recheck: homepage was recrawled on 2026-06-12 and remains indexed. The inspected core/trust/tool URLs did not show a new crawl after 2026-06-09 and remain `Crawled - currently not indexed`; the checked support guides remain `URL is unknown to Google`.
 - 2026-06-10 to 2026-06-15 Search Analytics returned `0` rows for both the URL-prefix and domain properties. Treat this as no fresh query/page evidence yet, with normal Search Console data lag still possible.
 - 2026-06-15 15:41 KST: updated the air-quality cluster after the waiting window produced only a homepage recrawl. `/air-quality/` now has a regional lookup section for 서울·인천·경기·부산·대구·광주·제주, and `/hospital/` plus `/pharmacy/` now link back to the air-quality flow in a respiratory-symptom context. Submitted only these three changed URLs to IndexNow; no Google indexing request was made.
+- 2026-06-18 11:41 KST GSC recheck: `/air-quality/`, `/hospital/`, and `/pharmacy/` still have no fresh Google crawl after the 2026-06-15 15:39 KST changes. Live checks still pass: HTTP 200, `index, follow`, self canonical, and 2026-06-15 `page-sitemap.xml` lastmod values.
+- 2026-06-10 to 2026-06-18 Search Analytics returned only the homepage with 2 impressions and 0 clicks. The 2026-06-15 to 2026-06-18 range returned 0 rows.
+- User checked Search Console UI on 2026-06-18 and reported both `Manual actions` and `Security issues` show no detected issues. This supports the current interpretation that the problem is crawl/index priority, not a sitewide manual penalty or security block.
+- 2026-06-24 18:36 KST GSC recheck: Google recrawled the homepage on 2026-06-24 01:19 KST and it remains `Submitted and indexed`, but `/air-quality/`, `/hospital/`, `/pharmacy/`, `/rent-price/`, `/real-estate/`, and `/sitemap-page/` still show old crawl dates and remain `Crawled - currently not indexed`.
+- 2026-06-15 to 2026-06-24 Search Analytics returned only the homepage with 1 impression and 0 clicks. Query+page rows for the changed core pages returned 0 rows.
+- 2026-06-24 live checks still pass for `/air-quality/`, `/hospital/`, and `/pharmacy/`: HTTP 200, `index, follow`, self canonical, and current `page-sitemap.xml` lastmod values from 2026-06-15. This is not behaving like a technical block; it is a crawl/index priority and discovery issue.
 
 ## Core URL Table
 
@@ -43,7 +49,7 @@ Official references:
 
 | URL | GSC coverage | Last GSC crawl (KST) | Notes |
 |---|---|---:|---|
-| `/` | Submitted and indexed | 2026-06-12 19:53 | Homepage is still indexed and was the only inspected URL with a fresh crawl after 2026-06-09. |
+| `/` | Submitted and indexed | 2026-06-24 01:19 | Homepage is still indexed and was recrawled again on 2026-06-24, confirming Google can still access the site. |
 | `/about/` | Crawled - currently not indexed | 2026-05-26 15:48 | Live page was rewritten on 2026-06-09 to match the public-data utility identity, so GSC has not seen the current version yet. |
 | `/contact/` | Crawled - currently not indexed | 2026-05-26 16:47 | Crawlable; no fetch, robots, or canonical block reported. |
 | `/biz-check/` | Crawled - currently not indexed | 2026-05-26 20:58 | Crawlable; no fetch, robots, or canonical block reported. |
@@ -94,3 +100,16 @@ Near-term hold: do not make another broad review-surface change or repeat indexi
 2026-06-15 read: the waiting window produced only a homepage recrawl, not a core-tool recrawl. The next practical move is no longer passive waiting; pick one core cluster and improve its off-page/discovery support or add concrete local examples to an existing tool page, without changing the whole site surface again.
 
 2026-06-15 action: `/air-quality/`, `/hospital/`, and `/pharmacy/` were updated as the first focused cluster after the waiting window. Next GSC read should check whether these three pages receive a fresh crawl after 2026-06-15 15:39 KST.
+
+2026-06-18 read: first check after the air-quality cluster update showed no fresh Google crawl for `/air-quality/`, `/hospital/`, or `/pharmacy/`. Do not edit these pages again before the 2026-06-22 check unless a new technical error appears.
+
+2026-06-24 read: homepage was freshly crawled and remains indexed, but the core pages still did not receive a fresh crawl after the 2026-06-15 changes. Stop waiting on Google alone and stop repeating unchanged indexing requests. The next practical work should be external discovery and non-Google channels: Naver/Bing evidence, reputable external links, and user-facing distribution for one core tool at a time.
+
+## 2026-07-10 remediation baseline
+
+- Before remediation, the logical/canonical form of the 31 sitemap URLs showed 1 indexed, 17 `Crawled - currently not indexed`, and 13 unknown URLs in the URL Inspection API. The lowercase percent-encoded sitemap strings produce a 1/15/15 split because the API treats the two Korean policy URLs differently; this is an API encoding quirk, not a canonical problem.
+- The live index surface is now 27 URLs: 14 pages and 13 posts. Every current sitemap URL passed HTTP 200, `index, follow`, self canonical, one rendered H1, and meta-description checks. The live audit also found no raw tool shortcode, public link to the intentionally excluded surfaces, or active Kakao/Coupang/AdSense ad script.
+- `/safety/` and `/real-estate-dashboard/` were moved to draft because their public shortcodes/data claims were broken or unsupported. They now return 404 to logged-out visitors and are absent from the sitemap.
+- Generic post ID 60 and unsourced air-quality post ID 1069 remain accessible with `noindex, follow` and are absent from the post sitemap.
+- The direct Yoast sitemap index `https://nalkkul.com/sitemap_index.xml` was submitted once through the Search Console API at `2026-07-10 13:43:51 KST`. The API immediately reported `isPending=true`, `0` warnings, and `0` errors. Its last download was still the previous 2026-06-04 value at the time of submission.
+- No URL-level indexing request was made. Do not resubmit the unchanged sitemap or repeat manual indexing requests while this submission is pending. The next useful evidence is a new sitemap download and fresh crawl timestamps for the current homepage, hub, trust pages, and core tools.

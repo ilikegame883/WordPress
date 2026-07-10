@@ -115,7 +115,7 @@ function nalkkul_post_index_surface_limit_public_lists( $query ) {
 		return;
 	}
 
-	if ( ! ( $query->is_home() || $query->is_archive() || $query->is_search() ) ) {
+	if ( ! ( $query->is_home() || $query->is_archive() || $query->is_search() || $query->is_feed() ) ) {
 		return;
 	}
 
@@ -137,6 +137,39 @@ function nalkkul_post_index_surface_limit_public_lists( $query ) {
 }
 
 add_action( 'pre_get_posts', 'nalkkul_post_index_surface_limit_public_lists' );
+
+function nalkkul_post_index_surface_limit_rest_post_lists( $args, $request ) {
+	if ( $request instanceof WP_REST_Request && 'edit' === $request->get_param( 'context' ) ) {
+		return $args;
+	}
+
+	$existing_meta_query = $args['meta_query'] ?? array();
+
+	if ( empty( $existing_meta_query ) || ! is_array( $existing_meta_query ) ) {
+		$args['meta_query'] = nalkkul_post_index_surface_noindex_meta_query();
+		return $args;
+	}
+
+	$args['meta_query'] = array(
+		'relation' => 'AND',
+		$existing_meta_query,
+		nalkkul_post_index_surface_noindex_meta_query(),
+	);
+
+	return $args;
+}
+
+add_filter( 'rest_post_query', 'nalkkul_post_index_surface_limit_rest_post_lists', 20, 2 );
+
+function nalkkul_post_index_surface_noindex_feed() {
+	if ( ! is_feed() || headers_sent() ) {
+		return;
+	}
+
+	header( 'X-Robots-Tag: noindex, follow', true );
+}
+
+add_action( 'template_redirect', 'nalkkul_post_index_surface_noindex_feed', 0 );
 
 function nalkkul_post_index_surface_generate_header_meta_items( $items ) {
 	if ( is_admin() ) {

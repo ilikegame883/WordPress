@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Thisgun Rent Price
- * Description: 전월세 실거래가 조회 (국토교통부 API + 내장 데이터)
+ * Description: 전월세 실거래가 조회 (국토교통부 실거래가 공개시스템 API)
  * Author: Nalkkul
  * Version: 1.0.0
  */
@@ -28,54 +28,9 @@ function nalkkul_rent_regions() {
 }
 
 /* ──────────────────────────────────────────────
- *  2. 내장 데모 데이터 (API 실패 시 폴백)
- * ────────────────────────────────────────────── */
-function nalkkul_rent_builtin_data( $lawd_cd ) {
-    $demo = array(
-        '11680' => array(
-            array('apt_name'=>'래미안퍼스티지','area'=>84.97,'deposit'=>100000,'monthly'=>0,'floor'=>'15','deal_day'=>'12','build_year'=>'2009','rent_type'=>'전세'),
-            array('apt_name'=>'래미안퍼스티지','area'=>59.96,'deposit'=>75000,'monthly'=>0,'floor'=>'8','deal_day'=>'15','build_year'=>'2009','rent_type'=>'전세'),
-            array('apt_name'=>'도곡렉슬','area'=>84.99,'deposit'=>85000,'monthly'=>0,'floor'=>'12','deal_day'=>'5','build_year'=>'2003','rent_type'=>'전세'),
-            array('apt_name'=>'도곡렉슬','area'=>59.91,'deposit'=>10000,'monthly'=>150,'floor'=>'7','deal_day'=>'8','build_year'=>'2003','rent_type'=>'월세'),
-            array('apt_name'=>'대치 삼성래미안','area'=>114.89,'deposit'=>120000,'monthly'=>0,'floor'=>'18','deal_day'=>'20','build_year'=>'2004','rent_type'=>'전세'),
-            array('apt_name'=>'개포주공1단지','area'=>52.13,'deposit'=>5000,'monthly'=>120,'floor'=>'4','deal_day'=>'3','build_year'=>'1982','rent_type'=>'월세'),
-            array('apt_name'=>'은마아파트','area'=>76.79,'deposit'=>65000,'monthly'=>0,'floor'=>'10','deal_day'=>'18','build_year'=>'1979','rent_type'=>'전세'),
-            array('apt_name'=>'선경아파트','area'=>132.23,'deposit'=>90000,'monthly'=>0,'floor'=>'6','deal_day'=>'22','build_year'=>'1985','rent_type'=>'전세'),
-        ),
-        '11650' => array(
-            array('apt_name'=>'반포자이','area'=>84.97,'deposit'=>110000,'monthly'=>0,'floor'=>'20','deal_day'=>'10','build_year'=>'2009','rent_type'=>'전세'),
-            array('apt_name'=>'아크로리버파크','area'=>84.98,'deposit'=>130000,'monthly'=>0,'floor'=>'25','deal_day'=>'7','build_year'=>'2016','rent_type'=>'전세'),
-            array('apt_name'=>'래미안원베일리','area'=>59.96,'deposit'=>90000,'monthly'=>0,'floor'=>'15','deal_day'=>'14','build_year'=>'2023','rent_type'=>'전세'),
-            array('apt_name'=>'래미안원베일리','area'=>84.97,'deposit'=>20000,'monthly'=>300,'floor'=>'12','deal_day'=>'18','build_year'=>'2023','rent_type'=>'월세'),
-            array('apt_name'=>'잠원동 신반포1차','area'=>99.17,'deposit'=>85000,'monthly'=>0,'floor'=>'8','deal_day'=>'21','build_year'=>'1981','rent_type'=>'전세'),
-            array('apt_name'=>'서초 그랑자이','area'=>59.98,'deposit'=>80000,'monthly'=>0,'floor'=>'10','deal_day'=>'5','build_year'=>'2020','rent_type'=>'전세'),
-        ),
-        '11710' => array(
-            array('apt_name'=>'잠실엘스','area'=>84.82,'deposit'=>92000,'monthly'=>0,'floor'=>'16','deal_day'=>'8','build_year'=>'2008','rent_type'=>'전세'),
-            array('apt_name'=>'잠실리센츠','area'=>84.99,'deposit'=>88000,'monthly'=>0,'floor'=>'12','deal_day'=>'12','build_year'=>'2008','rent_type'=>'전세'),
-            array('apt_name'=>'잠실주공5단지','area'=>82.51,'deposit'=>78000,'monthly'=>0,'floor'=>'10','deal_day'=>'15','build_year'=>'1978','rent_type'=>'전세'),
-            array('apt_name'=>'파크리오','area'=>84.36,'deposit'=>85000,'monthly'=>0,'floor'=>'18','deal_day'=>'20','build_year'=>'2008','rent_type'=>'전세'),
-            array('apt_name'=>'잠실엘스','area'=>59.88,'deposit'=>10000,'monthly'=>180,'floor'=>'5','deal_day'=>'25','build_year'=>'2008','rent_type'=>'월세'),
-            array('apt_name'=>'헬리오시티','area'=>84.98,'deposit'=>95000,'monthly'=>0,'floor'=>'22','deal_day'=>'3','build_year'=>'2018','rent_type'=>'전세'),
-        ),
-        '11440' => array(
-            array('apt_name'=>'마포래미안푸르지오','area'=>84.59,'deposit'=>72000,'monthly'=>0,'floor'=>'14','deal_day'=>'10','build_year'=>'2014','rent_type'=>'전세'),
-            array('apt_name'=>'마포프레스티지자이','area'=>59.96,'deposit'=>60000,'monthly'=>0,'floor'=>'8','deal_day'=>'5','build_year'=>'2018','rent_type'=>'전세'),
-            array('apt_name'=>'상암월드컵파크','area'=>84.96,'deposit'=>5000,'monthly'=>200,'floor'=>'12','deal_day'=>'15','build_year'=>'2007','rent_type'=>'월세'),
-            array('apt_name'=>'성산시영아파트','area'=>59.40,'deposit'=>42000,'monthly'=>0,'floor'=>'6','deal_day'=>'20','build_year'=>'1988','rent_type'=>'전세'),
-        ),
-    );
-    return $demo[ $lawd_cd ] ?? array();
-}
-
-/* ──────────────────────────────────────────────
- *  3. API 호출 함수
+ *  2. API 호출 함수
  * ────────────────────────────────────────────── */
 function nalkkul_rent_fetch( $lawd_cd, $deal_ymd ) {
-    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
-        return nalkkul_rent_builtin_data( $lawd_cd );
-    }
-
     $regions = nalkkul_rent_regions();
     if ( ! isset( $regions[ $lawd_cd ] ) ) {
         return new WP_Error( 'bad_region', '유효하지 않은 지역코드입니다.' );
@@ -83,133 +38,127 @@ function nalkkul_rent_fetch( $lawd_cd, $deal_ymd ) {
     if ( ! preg_match( '/^\d{6}$/', $deal_ymd ) ) {
         return new WP_Error( 'bad_date', '유효하지 않은 계약년월입니다.' );
     }
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
+        return new WP_Error( 'no_key', '현재 공공데이터 조회 설정이 완료되지 않았습니다. 잠시 후 다시 이용해주세요.' );
+    }
 
-    $cache_key = 'nalkkul_rent_' . $lawd_cd . '_' . $deal_ymd;
+    $cache_key = 'nalkkul_rent_v2_' . $lawd_cd . '_' . $deal_ymd;
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $endpoints = array(
-        'http://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent',
-        'http://openapi.molit.go.kr/OpenAPI_ToolInstall498/service/rest/RTMSOBJSvc/getRTMSDataSvcAptRent',
-    );
+    $endpoint = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent';
+    $url = $endpoint
+         . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
+         . '&LAWD_CD=' . rawurlencode( $lawd_cd )
+         . '&DEAL_YMD=' . rawurlencode( $deal_ymd )
+         . '&pageNo=1'
+         . '&numOfRows=100';
 
-    foreach ( $endpoints as $endpoint ) {
-        $url = $endpoint
-             . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
-             . '&LAWD_CD=' . $lawd_cd
-             . '&DEAL_YMD=' . $deal_ymd
-             . '&pageNo=1'
-             . '&numOfRows=100';
+    $response = wp_remote_get( $url, array(
+        'timeout' => 20,
+        'headers' => array( 'User-Agent' => 'nalkkul.com public-data utility' ),
+    ) );
+    if ( is_wp_error( $response ) ) {
+        return new WP_Error( 'api_unavailable', '공공데이터 제공기관에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.' );
+    }
 
-        $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
-        if ( is_wp_error( $response ) ) {
-            continue;
+    $http_code = wp_remote_retrieve_response_code( $response );
+    if ( in_array( $http_code, array( 400, 401, 403 ), true ) ) {
+        return new WP_Error( 'api_auth', '공공데이터 조회 권한을 확인하는 중입니다. 잠시 후 다시 이용해주세요.' );
+    }
+    if ( 200 !== $http_code ) {
+        return new WP_Error( 'api_unavailable', '공공데이터 제공기관 응답이 원활하지 않습니다. 잠시 후 다시 시도해주세요.' );
+    }
+
+    $body = trim( wp_remote_retrieve_body( $response ) );
+    if ( '' === $body ) {
+        return new WP_Error( 'empty_response', '공공데이터 제공기관에서 빈 응답을 받았습니다. 잠시 후 다시 시도해주세요.' );
+    }
+
+    // Some service configurations return JSON, while the default response is XML.
+    $json = json_decode( $body, true );
+    if ( is_array( $json ) ) {
+        $result_code = (string) ( $json['response']['header']['resultCode'] ?? '' );
+        if ( ! in_array( $result_code, array( '00', '000' ), true ) ) {
+            return new WP_Error( 'api_error', '공공데이터 제공기관에서 조회 오류를 반환했습니다. 잠시 후 다시 시도해주세요.' );
         }
 
-        $code = wp_remote_retrieve_response_code( $response );
-        if ( $code === 403 || $code === 400 || $code === 401 ) {
-            break; // API not authorized or blocked, use fallback
+        $items = $json['response']['body']['items']['item'] ?? array();
+        if ( isset( $items['aptNm'] ) || isset( $items['아파트'] ) ) {
+            $items = array( $items );
         }
-        if ( $code !== 200 ) {
-            continue;
-        }
-
-        $body = wp_remote_retrieve_body( $response );
-
-        // Try JSON first
-        $json = json_decode( $body, true );
-        if ( ! empty( $json ) ) {
-            $items = $json['response']['body']['items']['item'] ?? array();
-            if ( isset( $items['aptNm'] ) || isset( $items['아파트'] ) ) {
-                $items = array( $items );
-            }
-            $data = nalkkul_rent_parse_items( $items );
-            if ( ! empty( $data ) ) {
-                $ttl = defined( 'NALKKUL_CACHE_RENTPRICE' ) ? NALKKUL_CACHE_RENTPRICE : 3600;
-                set_transient( $cache_key, $data, $ttl );
-                return $data;
-            }
+        $data = nalkkul_rent_parse_items( is_array( $items ) ? $items : array() );
+        $total_count = (int) ( $json['response']['body']['totalCount'] ?? 0 );
+        if ( $total_count > 0 && empty( $data ) ) {
+            return new WP_Error( 'parse_fail', '공공데이터 응답 형식이 예상과 달라 조회할 수 없습니다.' );
         }
 
-        // Try XML
-        $xml = @simplexml_load_string( $body );
-        if ( $xml ) {
-            $result_code = (string) ( $xml->header->resultCode ?? '' );
-            if ( ! in_array( $result_code, array( '00', '000', '' ), true ) ) {
-                continue;
-            }
-            $xml_items = $xml->body->items->item ?? array();
-            $data = array();
-            foreach ( $xml_items as $item ) {
-                // SimpleXML returns empty objects (not null) for missing props, so ?? won't fallback.
-                // Use isset() or check string length instead.
-                $deposit_str = isset($item->{'보증금액'}) && (string)$item->{'보증금액'} !== ''
-                    ? (string)$item->{'보증금액'}
-                    : (isset($item->deposit) ? (string)$item->deposit : '0');
-                $monthly_str = isset($item->{'월세금액'}) && (string)$item->{'월세금액'} !== ''
-                    ? (string)$item->{'월세금액'}
-                    : (isset($item->monthlyRent) ? (string)$item->monthlyRent : '0');
-                $apt_name = isset($item->{'아파트'}) && (string)$item->{'아파트'} !== ''
-                    ? (string)$item->{'아파트'}
-                    : (isset($item->aptNm) ? (string)$item->aptNm : '');
-                $area = isset($item->{'전용면적'}) && (string)$item->{'전용면적'} !== ''
-                    ? (float)(string)$item->{'전용면적'}
-                    : (isset($item->excluUseAr) ? (float)(string)$item->excluUseAr : 0);
-                $floor = isset($item->{'층'}) && (string)$item->{'층'} !== ''
-                    ? (string)$item->{'층'}
-                    : (isset($item->floor) ? (string)$item->floor : '');
-                $deal_day = isset($item->{'일'}) && (string)$item->{'일'} !== ''
-                    ? (string)$item->{'일'}
-                    : (isset($item->dealDay) ? (string)$item->dealDay : '');
-                $build_year = isset($item->{'건축년도'}) && (string)$item->{'건축년도'} !== ''
-                    ? (string)$item->{'건축년도'}
-                    : (isset($item->buildYear) ? (string)$item->buildYear : '');
+        $ttl = defined( 'NALKKUL_CACHE_RENTPRICE' ) ? NALKKUL_CACHE_RENTPRICE : 3600;
+        set_transient( $cache_key, $data, $ttl );
+        return $data;
+    }
 
-                $deposit = (int) str_replace( ',', '', trim( $deposit_str ) );
-                $monthly = (int) str_replace( ',', '', trim( $monthly_str ) );
-                $data[] = array(
-                    'apt_name'   => trim( $apt_name ),
-                    'area'       => $area,
-                    'deposit'    => $deposit,
-                    'monthly'    => $monthly,
-                    'floor'      => trim( $floor ),
-                    'deal_day'   => trim( $deal_day ),
-                    'build_year' => trim( $build_year ),
-                    'rent_type'  => $monthly > 0 ? '월세' : '전세',
-                );
-            }
-            if ( ! empty( $data ) ) {
-                $ttl = defined( 'NALKKUL_CACHE_RENTPRICE' ) ? NALKKUL_CACHE_RENTPRICE : 3600;
-                set_transient( $cache_key, $data, $ttl );
-                return $data;
-            }
+    $xml = @simplexml_load_string( $body );
+    if ( false === $xml ) {
+        return new WP_Error( 'parse_fail', '공공데이터 응답을 확인할 수 없습니다. 잠시 후 다시 시도해주세요.' );
+    }
+
+    $result_code = (string) ( $xml->header->resultCode ?? '' );
+    if ( ! in_array( $result_code, array( '00', '000' ), true ) ) {
+        return new WP_Error( 'api_error', '공공데이터 제공기관에서 조회 오류를 반환했습니다. 잠시 후 다시 시도해주세요.' );
+    }
+
+    $items = array();
+    if ( isset( $xml->body->items->item ) ) {
+        foreach ( $xml->body->items->item as $item ) {
+            $items[] = array(
+                'aptNm'       => isset( $item->aptNm ) ? (string) $item->aptNm : (string) ( $item->{'아파트'} ?? '' ),
+                'excluUseAr'  => isset( $item->excluUseAr ) ? (string) $item->excluUseAr : (string) ( $item->{'전용면적'} ?? '' ),
+                'deposit'     => isset( $item->deposit ) ? (string) $item->deposit : (string) ( $item->{'보증금액'} ?? '0' ),
+                'monthlyRent' => isset( $item->monthlyRent ) ? (string) $item->monthlyRent : (string) ( $item->{'월세금액'} ?? '0' ),
+                'floor'       => isset( $item->floor ) ? (string) $item->floor : (string) ( $item->{'층'} ?? '' ),
+                'dealDay'     => isset( $item->dealDay ) ? (string) $item->dealDay : (string) ( $item->{'일'} ?? '' ),
+                'buildYear'   => isset( $item->buildYear ) ? (string) $item->buildYear : (string) ( $item->{'건축년도'} ?? '' ),
+            );
         }
     }
 
-    // Fallback to built-in data
-    $builtin = nalkkul_rent_builtin_data( $lawd_cd );
-    if ( ! empty( $builtin ) ) {
-        return $builtin;
+    $data = nalkkul_rent_parse_items( $items );
+    $total_count = (int) ( $xml->body->totalCount ?? 0 );
+    if ( $total_count > 0 && empty( $data ) ) {
+        return new WP_Error( 'parse_fail', '공공데이터 응답 형식이 예상과 달라 조회할 수 없습니다.' );
     }
 
-    return array();
+    $ttl = defined( 'NALKKUL_CACHE_RENTPRICE' ) ? NALKKUL_CACHE_RENTPRICE : 3600;
+    set_transient( $cache_key, $data, $ttl );
+    return $data;
 }
 
 function nalkkul_rent_parse_items( $items ) {
     $data = array();
     foreach ( $items as $item ) {
-        $deposit = (int) str_replace( ',', '', $item['보증금액'] ?? $item['deposit'] ?? '0' );
-        $monthly = (int) str_replace( ',', '', $item['월세금액'] ?? $item['monthlyRent'] ?? '0' );
+        if ( ! is_array( $item ) ) {
+            continue;
+        }
+
+        $apt_name = trim( (string) ( $item['아파트'] ?? $item['aptNm'] ?? '' ) );
+        $area = (float) ( $item['전용면적'] ?? $item['excluUseAr'] ?? 0 );
+        if ( '' === $apt_name || $area <= 0 ) {
+            continue;
+        }
+
+        $deposit = (int) str_replace( ',', '', (string) ( $item['보증금액'] ?? $item['deposit'] ?? '0' ) );
+        $monthly = (int) str_replace( ',', '', (string) ( $item['월세금액'] ?? $item['monthlyRent'] ?? '0' ) );
         $data[] = array(
-            'apt_name'   => trim( $item['아파트'] ?? $item['aptNm'] ?? '' ),
-            'area'       => (float)( $item['전용면적'] ?? $item['excluUseAr'] ?? 0 ),
+            'apt_name'   => $apt_name,
+            'area'       => $area,
             'deposit'    => $deposit,
             'monthly'    => $monthly,
-            'floor'      => trim( $item['층'] ?? $item['floor'] ?? '' ),
-            'deal_day'   => trim( $item['일'] ?? $item['dealDay'] ?? '' ),
-            'build_year' => trim( $item['건축년도'] ?? $item['buildYear'] ?? '' ),
+            'floor'      => trim( (string) ( $item['층'] ?? $item['floor'] ?? '' ) ),
+            'deal_day'   => trim( (string) ( $item['일'] ?? $item['dealDay'] ?? '' ) ),
+            'build_year' => trim( (string) ( $item['건축년도'] ?? $item['buildYear'] ?? '' ) ),
             'rent_type'  => $monthly > 0 ? '월세' : '전세',
         );
     }
@@ -217,7 +166,7 @@ function nalkkul_rent_parse_items( $items ) {
 }
 
 /* ──────────────────────────────────────────────
- *  4. 금액 포맷
+ *  3. 금액 포맷
  * ────────────────────────────────────────────── */
 function nalkkul_rent_format_amount( $amount ) {
     if ( $amount >= 10000 ) {
@@ -232,7 +181,7 @@ function nalkkul_rent_format_amount( $amount ) {
 }
 
 /* ──────────────────────────────────────────────
- *  5. AJAX 핸들러
+ *  4. AJAX 핸들러
  * ────────────────────────────────────────────── */
 function nalkkul_rent_ajax_search() {
     check_ajax_referer( 'nalkkul_rent_nonce', 'nonce' );
@@ -304,7 +253,7 @@ add_action( 'wp_ajax_nalkkul_rent_search', 'nalkkul_rent_ajax_search' );
 add_action( 'wp_ajax_nopriv_nalkkul_rent_search', 'nalkkul_rent_ajax_search' );
 
 /* ──────────────────────────────────────────────
- *  6. Shortcode: [nalkkul_rentprice]
+ *  5. Shortcode: [nalkkul_rentprice]
  * ────────────────────────────────────────────── */
 add_shortcode( 'nalkkul_rentprice', function() {
     $regions = nalkkul_rent_regions();
@@ -582,7 +531,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
 });
 
 /* ──────────────────────────────────────────────
- *  7. 페이지 자동 생성 & 메뉴 등록
+ *  6. 페이지 자동 생성 & 메뉴 등록
  * ────────────────────────────────────────────── */
 function nalkkul_rent_setup_page() {
     if ( get_option( 'nalkkul_rent_page_created' ) ) {

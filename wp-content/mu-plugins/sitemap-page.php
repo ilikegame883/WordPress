@@ -17,14 +17,12 @@ function nalkkul_sitemap_render($atts) {
             'items' => array(
                 array( '📈', '주식 분석 대시보드', '기술적 지표와 시장 데이터 요약', '/stock-analysis/' ),
                 array( '🌫️', '미세먼지 실시간 조회', 'PM10·PM2.5 지역별 대기질 확인', '/air-quality/' ),
-                array( '🏢', '아파트 실거래가 조회', '국토교통부 매매 실거래가 확인', '/real-estate/' ),
-                array( '🔑', '전월세 실거래가 조회', '전세·월세 신고 거래 비교', '/rent-price/' ),
+                array( '🏢', '서울 아파트 실거래가 조회', '서울 25개 자치구 매매 실거래가 확인', '/real-estate/' ),
+                array( '🔑', '서울 아파트 전월세 실거래가 조회', '서울 25개 자치구 전세·월세 신고 거래 비교', '/rent-price/' ),
                 array( '🏥', '병원 찾기', '지역과 진료과목으로 병원 검색', '/hospital/' ),
                 array( '💊', '약국 찾기', '약국 위치와 방문 전 확인 정보', '/pharmacy/' ),
                 array( '✅', '사업자등록 상태조회', '휴업·폐업 여부 확인', '/biz-check/' ),
-                array( '🏛️', '기업정보 조회', '공공데이터 기반 기업 기본정보', '/company-info/' ),
-                array( '🛡️', '지역 안전도 조회', '지역별 안전 지표 참고', '/safety/' ),
-                array( '🏠', '부동산 종합 대시보드', '실거래가와 주거 데이터를 함께 보기', '/real-estate-dashboard/' ),
+                array( '🏛️', '기업개요 조회', '금융위원회 공공데이터 기반 기업 기본정보', '/company-info/' ),
             ),
         ),
         array(

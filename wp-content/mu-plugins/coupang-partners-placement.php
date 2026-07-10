@@ -8,6 +8,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+const NALKKUL_COUPANG_PARTNERS_ENABLED = false;
+
 function nalkkul_coupang_slots() {
 	$slots = array(
 		'air_quality' => array(
@@ -43,6 +45,10 @@ function nalkkul_coupang_slots() {
 }
 
 function nalkkul_coupang_is_safe_surface() {
+	if ( ! NALKKUL_COUPANG_PARTNERS_ENABLED ) {
+		return false;
+	}
+
 	if ( is_admin() || is_feed() || is_search() || is_404() || is_preview() ) {
 		return false;
 	}

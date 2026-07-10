@@ -38,23 +38,28 @@ function nalkkul_pharm_sido_codes() {
 function nalkkul_pharm_sggu_codes() {
     return array(
         '서울특별시' => array(
-            '강남구'=>'110001','강동구'=>'110002','강북구'=>'110003','강서구'=>'110004',
-            '관악구'=>'110005','광진구'=>'110006','구로구'=>'110007','금천구'=>'110008',
-            '노원구'=>'110009','도봉구'=>'110010','동대문구'=>'110011','동작구'=>'110012',
-            '마포구'=>'110013','서대문구'=>'110014','서초구'=>'110015','성동구'=>'110016',
-            '성북구'=>'110017','송파구'=>'110018','양천구'=>'110019','영등포구'=>'110020',
-            '용산구'=>'110021','은평구'=>'110022','종로구'=>'110023','중구'=>'110024','중랑구'=>'110025',
+            '강남구'=>'110001','강동구'=>'110002','강북구'=>'110024','강서구'=>'110003',
+            '관악구'=>'110004','광진구'=>'110023','구로구'=>'110005','금천구'=>'110025',
+            '노원구'=>'110022','도봉구'=>'110006','동대문구'=>'110007','동작구'=>'110008',
+            '마포구'=>'110009','서대문구'=>'110010','서초구'=>'110021','성동구'=>'110011',
+            '성북구'=>'110012','송파구'=>'110018','양천구'=>'110020','영등포구'=>'110013',
+            '용산구'=>'110014','은평구'=>'110015','종로구'=>'110016','중구'=>'110017','중랑구'=>'110019',
         ),
         '부산광역시' => array(
-            '강서구'=>'210001','금정구'=>'210002','기장군'=>'210003','남구'=>'210004',
-            '동구'=>'210005','동래구'=>'210006','부산진구'=>'210007','북구'=>'210008',
-            '사상구'=>'210009','사하구'=>'210010','서구'=>'210011','수영구'=>'210012',
-            '연제구'=>'210013','영도구'=>'210014','중구'=>'210015','해운대구'=>'210016',
+            '강서구'=>'210012','금정구'=>'210011','기장군'=>'210100','남구'=>'210001',
+            '동구'=>'210002','동래구'=>'210003','부산진구'=>'210004','북구'=>'210005',
+            '사상구'=>'210015','사하구'=>'210010','서구'=>'210006','수영구'=>'210014',
+            '연제구'=>'210013','영도구'=>'210007','중구'=>'210008','해운대구'=>'210009',
         ),
         '경기도' => array(
-            '수원시'=>'310001','성남시'=>'310002','고양시'=>'310003','용인시'=>'310004',
-            '부천시'=>'310005','안산시'=>'310006','안양시'=>'310007','남양주시'=>'310008',
-            '화성시'=>'310009','평택시'=>'310010',
+            '수원시'=>array('310601','310602','310603','310604'),
+            '성남시'=>array('310401','310402','310403'),
+            '고양시'=>array('311901','311902','311903'),
+            '용인시'=>array('312001','312002','312003'),
+            '부천시'=>array('310301','310302','310303'),
+            '안산시'=>array('311101','311102'),
+            '안양시'=>array('310701','310702'),
+            '남양주시'=>'311500','화성시'=>'312500','평택시'=>'311200',
         ),
     );
 }
@@ -63,16 +68,15 @@ function nalkkul_pharm_sggu_codes() {
  *  Fetch pharmacy data from API
  * ────────────────────────────────────────────── */
 function nalkkul_pharm_fetch( $city, $district, $name = '' ) {
-    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
-        return new WP_Error( 'no_key', 'API 키가 설정되지 않았습니다.' );
-    }
-
     $cities = nalkkul_pharm_cities();
     if ( ! isset( $cities[ $city ] ) ) {
         return new WP_Error( 'bad_city', '유효하지 않은 시/도입니다.' );
     }
-    if ( ! empty( $district ) && ! in_array( $district, $cities[ $city ], true ) ) {
+    if ( empty( $district ) || ! in_array( $district, $cities[ $city ], true ) ) {
         return new WP_Error( 'bad_district', '유효하지 않은 시/군/구입니다.' );
+    }
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
+        return new WP_Error( 'no_key', '현재 공공데이터 조회 설정이 완료되지 않았습니다. 잠시 후 다시 이용해주세요.' );
     }
 
     // Build cache key
@@ -80,7 +84,7 @@ function nalkkul_pharm_fetch( $city, $district, $name = '' ) {
     if ( ! empty( $name ) ) {
         $cache_parts[] = $name;
     }
-    $cache_key = 'nalkkul_pharm_' . md5( implode( '_', $cache_parts ) );
+    $cache_key = 'nalkkul_pharm_v2_' . md5( implode( '_', $cache_parts ) );
 
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
@@ -92,139 +96,107 @@ function nalkkul_pharm_fetch( $city, $district, $name = '' ) {
     $sggu_codes = nalkkul_pharm_sggu_codes();
 
     $sido_cd = $sido_codes[ $city ] ?? '';
-    $sggu_cd = '';
-    if ( ! empty( $district ) && isset( $sggu_codes[ $city ][ $district ] ) ) {
-        $sggu_cd = $sggu_codes[ $city ][ $district ];
-    }
-
     if ( empty( $sido_cd ) ) {
         return new WP_Error( 'no_code', '시도 코드를 찾을 수 없습니다.' );
     }
-
-    $params = array(
-        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
-        'sidoCd'     => $sido_cd,
-        'pageNo'     => '1',
-        'numOfRows'  => '20',
-        '_type'      => 'json',
-    );
-    if ( ! empty( $sggu_cd ) ) {
-        $params['sgguCd'] = $sggu_cd;
+    if ( ! isset( $sggu_codes[ $city ][ $district ] ) ) {
+        return new WP_Error( 'no_district_code', '선택한 지역의 시군구 코드를 찾을 수 없습니다.' );
     }
 
-    // Build URL manually to control encoding
-    $url = 'http://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList?';
-    $query_parts = array();
-    foreach ( $params as $k => $v ) {
-        if ( $k === 'serviceKey' ) {
-            $query_parts[] = 'serviceKey=' . rawurlencode( $v );
-        } else {
-            $query_parts[] = rawurlencode( $k ) . '=' . rawurlencode( $v );
-        }
-    }
-    $url .= implode( '&', $query_parts );
-
-    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
-
-    if ( is_wp_error( $response ) ) {
-        return new WP_Error( 'api_fail', 'API 연결에 실패했습니다: ' . $response->get_error_message() );
-    }
-
-    $code = wp_remote_retrieve_response_code( $response );
-    if ( $code !== 200 ) {
-        return new WP_Error( 'api_fail', 'API 응답 오류 (HTTP ' . $code . ')' );
-    }
-
-    $body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-    if ( empty( $body ) ) {
-        // Might be XML error response, try alternate endpoint
-        return nalkkul_pharm_fetch_alt( $city, $district, $name, $cache_key );
-    }
-
-    // Check response structure
+    $district_codes = (array) $sggu_codes[ $city ][ $district ];
     $items = array();
-    if ( isset( $body['response']['body']['items']['item'] ) ) {
-        $raw = $body['response']['body']['items']['item'];
-        // Single item comes as object, multiple as array
+    $seen = array();
+
+    foreach ( $district_codes as $sggu_cd ) {
+        $params = array(
+            'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
+            'sidoCd'     => $sido_cd,
+            'sgguCd'     => $sggu_cd,
+            'pageNo'     => '1',
+            'numOfRows'  => '20',
+            '_type'      => 'json',
+        );
+        if ( ! empty( $name ) ) {
+            $params['yadmNm'] = $name;
+        }
+
+        // Build URL manually to avoid double-encoding the service key.
+        $url = 'https://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyBasisList?';
+        $query_parts = array();
+        foreach ( $params as $key => $value ) {
+            if ( 'serviceKey' === $key ) {
+                $query_parts[] = 'serviceKey=' . rawurlencode( $value );
+            } else {
+                $query_parts[] = rawurlencode( $key ) . '=' . rawurlencode( $value );
+            }
+        }
+        $url .= implode( '&', $query_parts );
+
+        $response = wp_remote_get( $url, array(
+            'timeout' => 20,
+            'headers' => array( 'User-Agent' => 'nalkkul.com public-data utility' ),
+        ) );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error( 'api_fail', '공공데이터 제공기관에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.' );
+        }
+
+        $http_code = wp_remote_retrieve_response_code( $response );
+        if ( in_array( $http_code, array( 400, 401, 403 ), true ) ) {
+            return new WP_Error( 'api_auth', '공공데이터 조회 권한을 확인하는 중입니다. 잠시 후 다시 이용해주세요.' );
+        }
+        if ( 200 !== $http_code ) {
+            return new WP_Error( 'api_fail', '공공데이터 제공기관 응답이 원활하지 않습니다. 잠시 후 다시 시도해주세요.' );
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( ! is_array( $body ) || ! isset( $body['response'] ) ) {
+            return new WP_Error( 'parse_fail', '공공데이터 응답을 확인할 수 없습니다. 잠시 후 다시 시도해주세요.' );
+        }
+
+        $result_code = (string) ( $body['response']['header']['resultCode'] ?? '' );
+        if ( ! in_array( $result_code, array( '00', '000' ), true ) ) {
+            return new WP_Error( 'api_error', '공공데이터 제공기관에서 조회 오류를 반환했습니다. 잠시 후 다시 시도해주세요.' );
+        }
+
+        $raw = $body['response']['body']['items']['item'] ?? array();
         if ( isset( $raw['yadmNm'] ) || isset( $raw['dutyName'] ) ) {
             $raw = array( $raw );
         }
+        if ( ! is_array( $raw ) ) {
+            return new WP_Error( 'parse_fail', '공공데이터 응답 형식이 예상과 달라 조회할 수 없습니다.' );
+        }
+
         foreach ( $raw as $item ) {
+            if ( ! is_array( $item ) ) {
+                continue;
+            }
+
+            // Reject records from ignored or malformed API filters.
+            if ( (string) ( $item['sidoCd'] ?? '' ) !== (string) $sido_cd ) {
+                continue;
+            }
+            if ( ! in_array( (string) ( $item['sgguCd'] ?? '' ), $district_codes, true ) ) {
+                continue;
+            }
+            if ( ! empty( $name ) && false === mb_stripos( (string) ( $item['yadmNm'] ?? $item['dutyName'] ?? '' ), $name ) ) {
+                continue;
+            }
+
+            $identity = (string) ( $item['ykiho'] ?? '' );
+            if ( '' === $identity ) {
+                $identity = md5( (string) ( $item['yadmNm'] ?? $item['dutyName'] ?? '' ) . '|' . (string) ( $item['addr'] ?? $item['dutyAddr'] ?? '' ) );
+            }
+            if ( isset( $seen[ $identity ] ) ) {
+                continue;
+            }
+            $seen[ $identity ] = true;
             $items[] = nalkkul_pharm_parse_item( $item );
         }
     }
 
-    // 이름으로 필터링 (API에서 이름 검색 미지원)
-    if ( ! empty( $name ) && ! empty( $items ) ) {
-        $items = array_values( array_filter( $items, function( $i ) use ( $name ) {
-            return mb_strpos( $i['name'], $name ) !== false;
-        } ) );
-    }
-
-    if ( ! empty( $items ) ) {
-        $ttl = defined('NALKKUL_CACHE_PHARMACY') ? NALKKUL_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
-    }
-
-    return $items;
-}
-
-/* ──────────────────────────────────────────────
- *  Alternate endpoint (getParmacyListInfoInqire)
- * ────────────────────────────────────────────── */
-function nalkkul_pharm_fetch_alt( $city, $district, $name, $cache_key ) {
-    $params = array(
-        'serviceKey' => NALKKUL_DATA_GO_KR_KEY,
-        'Q0'         => $city,
-        'Q1'         => $district,
-        'QT'         => '1',
-        'ORD'        => 'NAME',
-        'pageNo'     => '1',
-        'numOfRows'  => '20',
-        '_type'      => 'json',
-    );
-    if ( ! empty( $name ) ) {
-        $params['QN'] = $name;
-    }
-
-    $url = 'http://apis.data.go.kr/B551182/pharmacyInfoService/getParmacyListInfoInqire?';
-    $query_parts = array();
-    foreach ( $params as $k => $v ) {
-        if ( $k === 'serviceKey' ) {
-            $query_parts[] = 'serviceKey=' . rawurlencode( $v );
-        } else {
-            $query_parts[] = rawurlencode( $k ) . '=' . rawurlencode( $v );
-        }
-    }
-    $url .= implode( '&', $query_parts );
-
-    $response = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
-
-    if ( is_wp_error( $response ) ) {
-        return new WP_Error( 'api_fail', 'API 연결에 실패했습니다.' );
-    }
-
-    $code = wp_remote_retrieve_response_code( $response );
-    if ( $code !== 200 ) {
-        return new WP_Error( 'api_fail', 'API 응답 오류 (HTTP ' . $code . ')' );
-    }
-
-    $body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-    $items = array();
-    if ( isset( $body['response']['body']['items']['item'] ) ) {
-        $raw = $body['response']['body']['items']['item'];
-        if ( isset( $raw['yadmNm'] ) || isset( $raw['dutyName'] ) ) {
-            $raw = array( $raw );
-        }
-        foreach ( $raw as $item ) {
-            $items[] = nalkkul_pharm_parse_item( $item );
-        }
-    }
-
-    if ( ! empty( $items ) ) {
-        $ttl = defined('NALKKUL_CACHE_PHARMACY') ? NALKKUL_CACHE_PHARMACY : 3600; set_transient( $cache_key, $items, $ttl );
-    }
+    $ttl = defined( 'NALKKUL_CACHE_PHARMACY' ) ? NALKKUL_CACHE_PHARMACY : 3600;
+    set_transient( $cache_key, $items, $ttl );
 
     return $items;
 }

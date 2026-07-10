@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Thisgun Company Info (기업정보 조회)
- * Description: 금융위원회 기업 재무정보 API를 이용한 기업개요 조회 (shortcode: [nalkkul_company])
+ * Description: 금융위원회 기업기본정보 API를 이용한 기업개요 조회 (shortcode: [nalkkul_company])
  * Author: Nalkkul
  * Version: 1.0.0
  */

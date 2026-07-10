@@ -51,6 +51,34 @@ function nalkkul_aq_overall_grade( $pm10_level, $pm25_level ) {
     return isset( $map[ $max ] ) ? $map[ $max ] : $map[0];
 }
 
+function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason = '' ) {
+    if ( ! is_array( $data ) ) {
+        return $data;
+    }
+
+    $data['is_stale']   = (bool) $is_stale;
+    $data['source_name'] = '한국환경공단 에어코리아 대기오염정보 API';
+    $data['source_url']  = 'https://www.airkorea.or.kr/';
+
+    if ( $is_stale ) {
+        $data['stale_reason'] = $stale_reason;
+    } else {
+        unset( $data['stale_reason'] );
+    }
+
+    return $data;
+}
+
+function nalkkul_aq_get_last_success( $sido, $stale_reason ) {
+    $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
+
+    if ( ! is_array( $fallback ) || empty( $fallback ) ) {
+        return null;
+    }
+
+    return nalkkul_aq_apply_data_status( $fallback, true, $stale_reason );
+}
+
 /* ──────────────────────────────────────────────
  *  2. Fetch API data with caching
  * ────────────────────────────────────────────── */
@@ -68,10 +96,10 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
     $cache_key = 'nalkkul_aq_' . md5( $sido );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
-        return $cached;
+        return nalkkul_aq_apply_data_status( $cached );
     }
 
-    $url = 'http://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty'
+    $url = 'https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty'
          . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
          . '&returnType=json'
          . '&numOfRows=100'
@@ -82,8 +110,8 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
     $resp = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $resp ) || wp_remote_retrieve_response_code( $resp ) !== 200 ) {
-        $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
-        if ( $fallback ) {
+        $fallback = nalkkul_aq_get_last_success( $sido, '현재 공공데이터 API에 연결하지 못했습니다.' );
+        if ( null !== $fallback ) {
             return $fallback;
         }
         return new WP_Error( 'api_fail', '대기오염 정보를 불러올 수 없습니다.' );
@@ -93,8 +121,8 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
     $items = $body['response']['body']['items'] ?? array();
 
     if ( empty( $items ) ) {
-        $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
-        if ( $fallback ) {
+        $fallback = nalkkul_aq_get_last_success( $sido, '현재 공공데이터 API 응답에 측정값이 없습니다.' );
+        if ( null !== $fallback ) {
             return $fallback;
         }
         return new WP_Error( 'no_data', '데이터가 없습니다.' );
@@ -141,8 +169,11 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
             nalkkul_aq_pm25_grade( $avg_pm25 )['level']
         ),
         'dataTime'   => ! empty( $stations ) ? $stations[0]['dataTime'] : '',
+        'fetched_at' => current_time( 'mysql' ),
         'count'      => count( $stations ),
     );
+
+    $data = nalkkul_aq_apply_data_status( $data );
 
     $ttl = defined('NALKKUL_CACHE_AIR') ? NALKKUL_CACHE_AIR : 1800; set_transient( $cache_key, $data, $ttl );
     update_option( 'nalkkul_aq_fallback_' . md5( $sido ), $data, false );
@@ -177,8 +208,32 @@ function nalkkul_aq_ajax_handler() {
  * ────────────────────────────────────────────── */
 
 function nalkkul_aq_render_content( $data ) {
-    $overall = $data['overall'];
+    $overall         = $data['overall'];
+    $is_stale       = ! empty( $data['is_stale'] );
+    $measurement_at = $data['dataTime'] ?? '';
+    $fetched_at     = $data['fetched_at'] ?? '';
+    $source_name    = $data['source_name'] ?? '한국환경공단 에어코리아 대기오염정보 API';
+    $source_url     = $data['source_url'] ?? 'https://www.airkorea.or.kr/';
+    $table_title_id = wp_unique_id( 'taq-stations-title-' );
+    $table_help_id  = wp_unique_id( 'taq-stations-help-' );
     ?>
+    <?php if ( $is_stale ) : ?>
+    <div class="taq-data-notice taq-data-notice--stale" role="status">
+        <strong>최신 데이터 아님</strong>
+        <span><?php echo esc_html( $data['stale_reason'] ?? '현재 API에서 새 측정값을 확인하지 못했습니다.' ); ?> 마지막으로 정상 수집한 측정값을 표시합니다.</span>
+        <span>자료 출처: <a href="<?php echo esc_url( $source_url ); ?>"><?php echo esc_html( $source_name ); ?></a></span>
+        <span>측정 시각: <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
+        <?php if ( $fetched_at ) : ?>
+            <span>마지막 저장 시각: <?php echo esc_html( $fetched_at ); ?></span>
+        <?php endif; ?>
+    </div>
+    <?php else : ?>
+    <div class="taq-data-notice">
+        <span>자료 출처: <a href="<?php echo esc_url( $source_url ); ?>"><?php echo esc_html( $source_name ); ?></a></span>
+        <span>측정 시각: <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
+    </div>
+    <?php endif; ?>
+
     <!-- Hero -->
     <div class="taq-hero">
         <div class="taq-hero-circle" style="background:<?php echo esc_attr( $overall['bg'] ); ?>;border:3px solid <?php echo esc_attr( $overall['color'] ); ?>">
@@ -196,7 +251,7 @@ function nalkkul_aq_render_content( $data ) {
                     <em>(<?php echo esc_html( $data['pm25_grade']['label'] ); ?>)</em>
                 </span>
             </div>
-            <p class="taq-hero-time">측정시간: <?php echo esc_html( $data['dataTime'] ); ?> | 측정소 <?php echo esc_html( $data['count'] ); ?>곳</p>
+            <p class="taq-hero-time"><?php echo $is_stale ? '마지막 측정시간' : '측정시간'; ?>: <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?> | 측정소 <?php echo esc_html( $data['count'] ); ?>곳</p>
         </div>
     </div>
 
@@ -225,102 +280,53 @@ function nalkkul_aq_render_content( $data ) {
     </div>
     <?php endif; ?>
 
-    <!-- Time-of-Day PM2.5 Display -->
-    <?php
-    $current_hour = intval( date( 'G' ) );
-    $time_slots = array(
-        array( 'label' => '오전', 'range' => '06:00~12:00', 'active' => ($current_hour >= 6 && $current_hour < 12) ),
-        array( 'label' => '오후', 'range' => '12:00~18:00', 'active' => ($current_hour >= 12 && $current_hour < 18) ),
-        array( 'label' => '저녁', 'range' => '18:00~24:00', 'active' => ($current_hour >= 18 || $current_hour < 6) ),
-    );
-
-    // Use station data to approximate time-of-day variation
-    $station_count = count( $data['stations'] );
-    if ( $station_count > 0 && $data['avg_pm25'] !== null ) :
-        $base_pm25 = intval( $data['avg_pm25'] );
-        // Create slight variations based on typical diurnal patterns
-        $time_vals = array(
-            round( $base_pm25 * 0.85 ),  // morning: usually lower
-            round( $base_pm25 * 1.10 ),  // afternoon: slightly higher
-            round( $base_pm25 * 1.05 ),  // evening: moderate
-        );
-        $max_val = max( $time_vals[0], $time_vals[1], $time_vals[2], 1 );
-    ?>
-    <div class="taq-timeofday">
-        <div class="taq-timeofday-title">시간대별 초미세먼지 (PM2.5) 예측</div>
-        <div class="taq-timeofday-grid">
-            <?php foreach ( $time_slots as $idx => $slot ) :
-                $val = $time_vals[ $idx ];
-                $grade = nalkkul_aq_pm25_grade( $val );
-                $bar_pct = min( 100, round( ( $val / $max_val ) * 100 ) );
-            ?>
-            <div class="taq-tod-slot <?php echo $slot['active'] ? 'taq-tod-slot--active' : ''; ?>">
-                <div class="taq-tod-label"><?php echo esc_html( $slot['label'] ); ?></div>
-                <div class="taq-tod-range"><?php echo esc_html( $slot['range'] ); ?></div>
-                <div class="taq-tod-bar-wrap">
-                    <div class="taq-tod-bar" style="height:<?php echo esc_attr( $bar_pct ); ?>%;background:<?php echo esc_attr( $grade['color'] ); ?>"></div>
-                </div>
-                <div class="taq-tod-val" style="color:<?php echo esc_attr( $grade['color'] ); ?>"><?php echo esc_html( $val ); ?></div>
-                <div class="taq-tod-grade" style="color:<?php echo esc_attr( $grade['color'] ); ?>"><?php echo esc_html( $grade['label'] ); ?></div>
-            </div>
-            <?php endforeach; ?>
+    <!-- Complete station table -->
+    <section class="taq-stations" aria-labelledby="<?php echo esc_attr( $table_title_id ); ?>">
+        <div class="taq-stations-header">
+            <h3 id="<?php echo esc_attr( $table_title_id ); ?>">측정소별 실제 측정값</h3>
+            <p id="<?php echo esc_attr( $table_help_id ); ?>">전체 <?php echo esc_html( $data['count'] ); ?>개 측정소입니다. 표 안에서 위아래와 좌우로 이동할 수 있습니다.</p>
         </div>
-        <div class="taq-timeofday-note">* 현재 측정 평균값 기반 추정치입니다. 실제와 다를 수 있습니다.</div>
-    </div>
-    <?php endif; ?>
-
-    <!-- Station Grid -->
-    <div class="taq-grid">
-        <?php foreach ( $data['stations'] as $st ) :
-            $st_overall = nalkkul_aq_overall_grade( $st['pm10_grade']['level'], $st['pm25_grade']['level'] );
-        ?>
-        <div class="taq-card" style="border-top:3px solid <?php echo esc_attr( $st_overall['color'] ); ?>">
-            <div class="taq-card-header">
-                <span class="taq-station-name"><?php echo esc_html( $st['name'] ); ?></span>
-                <span class="taq-card-badge" style="background:<?php echo esc_attr( $st_overall['bg'] ); ?>;color:<?php echo esc_attr( $st_overall['color'] ); ?>">
-                    <?php echo esc_html( $st_overall['label'] ); ?>
-                </span>
-            </div>
-            <div class="taq-card-body">
-                <!-- PM10 -->
-                <div class="taq-metric">
-                    <div class="taq-metric-label">미세먼지 (PM10)</div>
-                    <div class="taq-metric-row">
-                        <div class="taq-bar-wrap">
-                            <div class="taq-bar" style="width:<?php echo $st['pm10'] !== null ? min( 100, intval( $st['pm10'] ) / 2 ) : 0; ?>%;background:<?php echo esc_attr( $st['pm10_grade']['color'] ); ?>"></div>
-                        </div>
-                        <span class="taq-metric-val" style="color:<?php echo esc_attr( $st['pm10_grade']['color'] ); ?>">
-                            <?php echo $st['pm10'] !== null ? esc_html( $st['pm10'] ) : '-'; ?>
-                        </span>
-                    </div>
-                    <div class="taq-metric-grade" style="color:<?php echo esc_attr( $st['pm10_grade']['color'] ); ?>">
-                        <?php echo esc_html( $st['pm10_grade']['label'] ); ?>
-                    </div>
-                </div>
-                <!-- PM2.5 -->
-                <div class="taq-metric">
-                    <div class="taq-metric-label">초미세먼지 (PM2.5)</div>
-                    <div class="taq-metric-row">
-                        <div class="taq-bar-wrap">
-                            <div class="taq-bar" style="width:<?php echo $st['pm25'] !== null ? min( 100, intval( $st['pm25'] ) / 1.5 ) : 0; ?>%;background:<?php echo esc_attr( $st['pm25_grade']['color'] ); ?>"></div>
-                        </div>
-                        <span class="taq-metric-val" style="color:<?php echo esc_attr( $st['pm25_grade']['color'] ); ?>">
-                            <?php echo $st['pm25'] !== null ? esc_html( $st['pm25'] ) : '-'; ?>
-                        </span>
-                    </div>
-                    <div class="taq-metric-grade" style="color:<?php echo esc_attr( $st['pm25_grade']['color'] ); ?>">
-                        <?php echo esc_html( $st['pm25_grade']['label'] ); ?>
-                    </div>
-                </div>
-                <!-- O3 -->
-                <div class="taq-metric">
-                    <div class="taq-metric-label">오존 (O3)</div>
-                    <div class="taq-metric-val-single"><?php echo $st['o3'] !== null ? esc_html( $st['o3'] ) . ' ppm' : '-'; ?></div>
-                </div>
-            </div>
+        <div class="taq-table-scroll" role="region" aria-labelledby="<?php echo esc_attr( $table_title_id ); ?>" aria-describedby="<?php echo esc_attr( $table_help_id ); ?>" tabindex="0">
+            <table class="taq-table">
+                <caption class="taq-sr-only"><?php echo esc_html( $data['sido'] ); ?> 측정소별 PM10, PM2.5, 오존 실제 측정값과 측정 시각</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">측정소</th>
+                        <th scope="col">종합</th>
+                        <th scope="col">PM10 <span class="taq-unit">㎍/㎥</span></th>
+                        <th scope="col">PM2.5 <span class="taq-unit">㎍/㎥</span></th>
+                        <th scope="col">O3 <span class="taq-unit">ppm</span></th>
+                        <th scope="col">측정 시각</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ( $data['stations'] as $st ) :
+                        $st_overall = nalkkul_aq_overall_grade( $st['pm10_grade']['level'], $st['pm25_grade']['level'] );
+                        $station_time = ! empty( $st['dataTime'] ) ? $st['dataTime'] : $measurement_at;
+                    ?>
+                    <tr>
+                        <th scope="row"><?php echo esc_html( $st['name'] ); ?></th>
+                        <td>
+                            <span class="taq-status" style="background:<?php echo esc_attr( $st_overall['bg'] ); ?>;color:<?php echo esc_attr( $st_overall['color'] ); ?>">
+                                <?php echo esc_html( $st_overall['label'] ); ?>
+                            </span>
+                        </td>
+                        <td class="taq-reading">
+                            <strong style="color:<?php echo esc_attr( $st['pm10_grade']['color'] ); ?>"><?php echo null !== $st['pm10'] ? esc_html( $st['pm10'] ) : '-'; ?></strong>
+                            <small style="color:<?php echo esc_attr( $st['pm10_grade']['color'] ); ?>"><?php echo esc_html( $st['pm10_grade']['label'] ); ?></small>
+                        </td>
+                        <td class="taq-reading">
+                            <strong style="color:<?php echo esc_attr( $st['pm25_grade']['color'] ); ?>"><?php echo null !== $st['pm25'] ? esc_html( $st['pm25'] ) : '-'; ?></strong>
+                            <small style="color:<?php echo esc_attr( $st['pm25_grade']['color'] ); ?>"><?php echo esc_html( $st['pm25_grade']['label'] ); ?></small>
+                        </td>
+                        <td><?php echo null !== $st['o3'] ? esc_html( $st['o3'] ) : '-'; ?></td>
+                        <td class="taq-station-time"><?php echo $station_time ? esc_html( $station_time ) : '기록 없음'; ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
-        <?php endforeach; ?>
-    </div>
+    </section>
     <?php
 }
 
@@ -340,6 +346,13 @@ function nalkkul_aq_styles() {
     .taq-loading{text-align:center;padding:40px;color:#999;font-size:14px}
     .taq-error{text-align:center;padding:40px;color:#d32f2f;font-size:14px}
 
+    /* Data provenance and freshness */
+    .taq-data-notice{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px;border:1px solid #dbeafe;border-radius:10px;background:#eff6ff;color:#334155;font-size:12px;line-height:1.55}
+    .taq-data-notice a{color:#1d4ed8;text-decoration:underline;text-underline-offset:2px}
+    .taq-data-notice--stale{align-items:flex-start;border-color:#f59e0b;background:#fffbeb;color:#78350f}
+    .taq-data-notice--stale strong{font-size:13px;color:#b45309}
+    .taq-data-notice--stale a{color:#92400e}
+
     /* Hero */
     .taq-hero{display:flex;align-items:center;gap:24px;padding:28px 32px;background:#fff;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.06);margin-bottom:24px}
     .taq-hero-circle{width:100px;height:100px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -351,36 +364,40 @@ function nalkkul_aq_styles() {
     .taq-badge em{font-style:normal;font-weight:400;opacity:.85}
     .taq-hero-time{font-size:12px;color:#999;margin:0}
 
-    /* Station Grid */
-    .taq-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .taq-card{background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,.05);overflow:hidden;transition:transform .2s,box-shadow .2s}
-    .taq-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1)}
-    .taq-card-header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 10px}
-    .taq-station-name{font-size:15px;font-weight:700;color:#333}
-    .taq-card-badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px}
-    .taq-card-body{padding:0 16px 16px}
-
-    /* Metric bars */
-    .taq-metric{margin-bottom:12px}
-    .taq-metric:last-child{margin-bottom:0}
-    .taq-metric-label{font-size:11px;color:#888;margin-bottom:4px;font-weight:500}
-    .taq-metric-row{display:flex;align-items:center;gap:8px}
-    .taq-bar-wrap{flex:1;height:8px;background:#f0f0f0;border-radius:4px;overflow:hidden}
-    .taq-bar{height:100%;border-radius:4px;transition:width .6s ease}
-    .taq-metric-val{font-size:14px;font-weight:700;min-width:32px;text-align:right}
-    .taq-metric-grade{font-size:11px;font-weight:600;margin-top:2px}
-    .taq-metric-val-single{font-size:14px;font-weight:600;color:#555}
+    /* Complete station table */
+    .taq-stations{overflow:hidden;background:#fff;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.05)}
+    .taq-stations-header{padding:16px 18px 12px}
+    .taq-stations-header h3{margin:0 0 4px;color:#222;font-size:17px;line-height:1.4}
+    .taq-stations-header p{margin:0;color:#64748b;font-size:12px;line-height:1.5}
+    .taq-table-scroll{max-height:620px;overflow:auto;border-top:1px solid #e5e7eb;overscroll-behavior:contain;scrollbar-gutter:stable}
+    .taq-table-scroll:focus{outline:3px solid rgba(25,118,210,.3);outline-offset:-3px}
+    .taq-table{width:100%;min-width:700px;border:0;border-collapse:separate;border-spacing:0;margin:0;background:#fff;font-size:13px}
+    .taq-table th,.taq-table td{padding:9px 12px;border:0;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:middle;white-space:nowrap}
+    .taq-table thead th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#475569;font-size:11px;font-weight:700;letter-spacing:.01em}
+    .taq-table thead th:first-child{left:0;z-index:4}
+    .taq-table tbody th{position:sticky;left:0;z-index:1;min-width:105px;background:#fff;color:#1f2937;font-weight:700}
+    .taq-table tbody tr:hover td,.taq-table tbody tr:hover th{background:#f8fafc}
+    .taq-table tbody tr:last-child th,.taq-table tbody tr:last-child td{border-bottom:0}
+    .taq-unit{display:block;color:#94a3b8;font-size:10px;font-weight:500}
+    .taq-status{display:inline-block;min-width:58px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;text-align:center}
+    .taq-reading strong{display:block;font-size:14px;line-height:1.2}
+    .taq-reading small{display:block;margin-top:1px;font-size:10px;font-weight:600}
+    .taq-station-time{color:#64748b;font-size:11px}
+    .taq-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 
     /* Responsive */
-    @media (max-width:900px){
-        .taq-grid{grid-template-columns:repeat(2,1fr)}
-    }
     @media (max-width:600px){
-        .taq-grid{grid-template-columns:1fr}
         .taq-hero{flex-direction:column;text-align:center;padding:20px}
         .taq-hero-summary{justify-content:center}
         .taq-hero-circle{width:80px;height:80px}
         .taq-hero-grade{font-size:17px}
+        .taq-data-notice{display:block;padding:11px 13px}
+        .taq-data-notice span{display:block;margin-top:3px}
+        .taq-data-notice strong+span{margin-top:5px}
+        .taq-activity-card{align-items:flex-start;padding:16px}
+        .taq-activity-icon{font-size:32px}
+        .taq-table-scroll{max-height:520px}
+        .taq-stations-header{padding:14px 15px 10px}
     }
 
     /* Activity Recommendation Card */
@@ -391,50 +408,40 @@ function nalkkul_aq_styles() {
     .taq-activity-title{font-size:18px;font-weight:700;margin-bottom:4px}
     .taq-activity-desc{font-size:13px;color:#555;line-height:1.5}
 
-    /* Time-of-Day Display */
-    .taq-timeofday{background:#fff;border-radius:14px;padding:24px;box-shadow:0 1px 8px rgba(0,0,0,.05);margin-bottom:24px}
-    .taq-timeofday-title{font-size:16px;font-weight:700;color:#333;margin-bottom:16px;text-align:center}
-    .taq-timeofday-grid{display:flex;justify-content:center;gap:32px;align-items:flex-end;padding:0 16px}
-    .taq-tod-slot{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:120px;padding:12px 8px;border-radius:12px;transition:background .2s}
-    .taq-tod-slot--active{background:#f0f9ff;box-shadow:0 0 0 2px #3b82f6 inset}
-    .taq-tod-label{font-size:15px;font-weight:700;color:#333}
-    .taq-tod-range{font-size:11px;color:#999}
-    .taq-tod-bar-wrap{width:40px;height:80px;background:#f0f0f0;border-radius:6px;overflow:hidden;display:flex;align-items:flex-end;position:relative}
-    .taq-tod-bar{width:100%;border-radius:6px;transition:height .8s ease;min-height:4px}
-    .taq-tod-val{font-size:18px;font-weight:800}
-    .taq-tod-grade{font-size:12px;font-weight:600}
-    .taq-timeofday-note{font-size:11px;color:#aaa;text-align:center;margin-top:12px}
-
     /* Dark mode */
     body.dark-mode .taq-hero,
-    body.dark-mode .taq-card{background:#1f2937;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+    body.dark-mode .taq-stations{background:#1f2937;border-color:#374151;box-shadow:0 2px 12px rgba(0,0,0,.3)}
     body.dark-mode .taq-hero-city,
-    body.dark-mode .taq-station-name{color:#e4e4e7}
+    body.dark-mode .taq-stations-header h3{color:#e4e4e7}
     body.dark-mode .taq-hero-time{color:#71717a}
-    body.dark-mode .taq-metric-label{color:#9ca3af}
-    body.dark-mode .taq-metric-val-single{color:#d1d5db}
-    body.dark-mode .taq-bar-wrap{background:#374151}
     body.dark-mode .taq-selector label{color:#e4e4e7}
     body.dark-mode .taq-selector select{background:#374151;color:#e4e4e7;border-color:#4b5563}
     body.dark-mode .taq-loading{color:#9ca3af}
+    body.dark-mode .taq-data-notice{background:#172554;border-color:#1e3a8a;color:#bfdbfe}
+    body.dark-mode .taq-data-notice a{color:#bfdbfe}
+    body.dark-mode .taq-data-notice--stale{background:#422006;border-color:#92400e;color:#fde68a}
+    body.dark-mode .taq-data-notice--stale strong,
+    body.dark-mode .taq-data-notice--stale a{color:#fcd34d}
+    body.dark-mode .taq-stations-header p{color:#94a3b8}
+    body.dark-mode .taq-table-scroll{border-color:#374151}
+    body.dark-mode .taq-table{background:#1f2937;color:#d1d5db}
+    body.dark-mode .taq-table th,
+    body.dark-mode .taq-table td{border-color:#374151}
+    body.dark-mode .taq-table thead th{background:#111827;color:#cbd5e1}
+    body.dark-mode .taq-table tbody th{background:#1f2937;color:#e5e7eb}
+    body.dark-mode .taq-table tbody tr:hover td,
+    body.dark-mode .taq-table tbody tr:hover th{background:#273449}
+    body.dark-mode .taq-station-time{color:#94a3b8}
 
     /* Dark mode grade colors */
     body.dark-mode .taq-hero-circle{opacity:.9}
     body.dark-mode .taq-badge{opacity:.9}
-    body.dark-mode .taq-card-badge{opacity:.9}
+    body.dark-mode .taq-status{opacity:.9}
 
     /* Dark mode: Activity Card */
     body.dark-mode .taq-activity-card{background:#1f2937!important;border-color:#374151!important}
     body.dark-mode .taq-activity-desc{color:#9ca3af}
 
-    /* Dark mode: Time-of-Day */
-    body.dark-mode .taq-timeofday{background:#1f2937;box-shadow:0 2px 12px rgba(0,0,0,.3)}
-    body.dark-mode .taq-timeofday-title{color:#e4e4e7}
-    body.dark-mode .taq-tod-label{color:#e4e4e7}
-    body.dark-mode .taq-tod-range{color:#6b7280}
-    body.dark-mode .taq-tod-bar-wrap{background:#374151}
-    body.dark-mode .taq-tod-slot--active{background:#1e3a5f;box-shadow:0 0 0 2px #60a5fa inset}
-    body.dark-mode .taq-timeofday-note{color:#6b7280}
     </style>
     <?php
 }

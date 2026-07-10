@@ -129,7 +129,7 @@ function nalkkul_homepage_render($atts) {
     </div>
 </section>
 
-<!-- ===== [애드센스 심사용] 운세/게임/바이럴 섹션 임시 숨김 (승인 후 복원) ===== -->
+<!-- Entertainment sections are intentionally not part of the utility-focused homepage. -->
 <?php if ( defined('NALKKUL_SHOW_ENTERTAINMENT') && NALKKUL_SHOW_ENTERTAINMENT ) : ?>
 <section class="tg-section tg-popular">
     <div class="tg-inner">
@@ -190,8 +190,8 @@ function nalkkul_homepage_render($atts) {
             <?php
             $tools = [
                 ['📈', '주식 분석', '기술적 지표와 시장 요약', '/stock-analysis/'],
-                ['🏠', '부동산 대시보드', '실거래가와 전월세 데이터', '/real-estate-dashboard/'],
-                ['🏢', '아파트 실거래가', '국토부 공식 거래 데이터', '/real-estate/'],
+                ['🏠', '서울 아파트 실거래가', '서울 25개 자치구 매매 데이터', '/real-estate/'],
+                ['🏢', '기업개요 조회', '금융위원회 기업 기본정보', '/company-info/'],
                 ['🔑', '전월세 실거래가', '전세·월세 거래 내역', '/rent-price/'],
                 ['🌫️', '미세먼지', '실시간 대기질 정보', '/air-quality/'],
                 ['🏥', '병원 찾기', '진료과목별 주변 병원', '/hospital/'],
@@ -290,7 +290,7 @@ function nalkkul_homepage_render($atts) {
             <?php
             $cat_list = [
                 ['📈', '투자·사업 확인', '#3498db', '/stock-analysis/'],
-                ['🏠', '부동산 데이터', '#1abc9c', '/real-estate-dashboard/'],
+                ['🏠', '부동산 데이터', '#1abc9c', '/real-estate/'],
                 ['🌫️', '대기질 확인', '#27ae60', '/air-quality/'],
                 ['🏥', '병원·약국 찾기', '#e74c3c', '/hospital/'],
                 ['✅', '사업자·기업 조회', '#8e44ad', '/biz-check/'],

@@ -64,7 +64,7 @@ function nalkkul_chatbot_ai() {
 
     // 검색 결과 없으면: AI에게 일반 대화 위임
     $system_prompt = "당신은 '날꿀닷컴' 사이트(nalkkul.com)의 AI 도우미입니다. 사이트 정체성은 '공공데이터 기반 무료 생활 도구'입니다. 한국어로 간결하게 답변하고, 운세·게임·오락성 서비스보다 주식 분석, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 핵심 도구를 안내하세요. 모르는 건 공식 기관 자료 확인을 권하세요.";
-    $system_prompt .= "\n사이트맵: /sitemap-page/ , 문의: thisgun@naver.com";
+    $system_prompt .= "\n사이트맵: /sitemap-page/ , 문의: admin@nalkkul.com";
 
     $messages = [['role' => 'system', 'content' => $system_prompt]];
     $messages = array_merge($messages, $history);
@@ -179,13 +179,11 @@ function nalkkul_chatbot_is_public_result($post) {
             'stock-analysis',
             'real-estate',
             'rent-price',
-            'real-estate-dashboard',
             'air-quality',
             'hospital',
             'pharmacy',
             'biz-check',
             'company-info',
-            'safety',
             'about',
             'contact',
         ];
@@ -487,12 +485,34 @@ function nalkkul_chatbot_log($question, $answer, $type = 'rule', $time = 0) {
         'user_message'  => mb_substr($question, 0, 1000),
         'bot_response'  => mb_substr($answer, 0, 2000),
         'response_type' => $type,
-        'ip_address'    => sanitize_text_field($_SERVER['REMOTE_ADDR'] ?? ''),
-        'user_id'       => get_current_user_id(),
+        'ip_address'    => '',
+        'user_id'       => 0,
         'response_time' => $time,
         'created_at'    => current_time('mysql'),
     ]);
 }
+
+/**
+ * Keep support-chat content only for the documented quality-review period.
+ * IP addresses and account identifiers are not retained in the log table.
+ */
+function nalkkul_chatbot_cleanup_old_logs() {
+    global $wpdb;
+
+    $cutoff = current_datetime()->modify( '-90 days' )->format( 'Y-m-d H:i:s' );
+    $table  = $wpdb->prefix . 'chatbot_logs';
+
+    $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff ) );
+    $wpdb->query( "UPDATE {$table} SET ip_address = '', user_id = 0 WHERE ip_address <> '' OR user_id <> 0" );
+}
+add_action( 'nalkkul_chatbot_cleanup_logs', 'nalkkul_chatbot_cleanup_old_logs' );
+
+function nalkkul_chatbot_schedule_log_cleanup() {
+    if ( ! wp_next_scheduled( 'nalkkul_chatbot_cleanup_logs' ) ) {
+        wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'nalkkul_chatbot_cleanup_logs' );
+    }
+}
+add_action( 'init', 'nalkkul_chatbot_schedule_log_cleanup' );
 
 /**
  * AJAX: Log rule-based responses from JS
@@ -1187,7 +1207,7 @@ body.dark-mode .tg-chat-contact-form textarea {
     var knowledgeBase = {
         services: {
             keywords: ["서비스", "뭐 있", "할 수 있", "기능", "도구"],
-            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구를 제공합니다.\n\n- 투자·사업: 주식 분석, 사업자등록 상태, 기업정보\n- 부동산: 아파트 실거래가, 전월세 실거래가\n- 생활 데이터: 미세먼지, 병원, 약국, 지역 안전도\n\n전체 목록은 /sitemap-page/ 에서 확인할 수 있습니다.",
+            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구를 제공합니다.\n\n- 투자·사업: 주식 분석, 사업자등록 상태, 기업개요\n- 부동산: 서울 아파트 실거래가, 전월세 실거래가\n- 생활 데이터: 미세먼지, 병원, 약국\n\n현재 지원 범위와 데이터 기준은 각 도구 페이지에서 확인할 수 있습니다. 전체 목록은 /sitemap-page/ 에서 확인해 주세요.",
             buttons: [
                 {text: "정보조회", action: "정보조회"},
                 {text: "부동산", action: "부동산"},
@@ -1205,7 +1225,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         realestate: {
             keywords: ["부동산", "아파트", "실거래", "실거래가", "전월세", "전세", "월세", "매매", "집값"],
-            response: "부동산 데이터 도구입니다.\n\n- 아파트 실거래가 조회 → /real-estate/\n- 전월세 실거래가 조회 → /rent-price/\n- 부동산 종합 대시보드 → /real-estate-dashboard/\n\n실거래가는 신고 자료 기준이라 최근 거래는 늦게 반영될 수 있습니다.",
+            response: "부동산 데이터 도구입니다.\n\n- 서울 아파트 실거래가 조회 → /real-estate/\n- 서울 아파트 전월세 실거래가 조회 → /rent-price/\n\n실거래가는 신고 자료 기준이라 최근 거래가 늦게 반영되거나 이후 정정될 수 있습니다.",
             links: [
                 {text: "아파트 실거래가", url: "/real-estate/"},
                 {text: "전월세 실거래가", url: "/rent-price/"}
@@ -1213,16 +1233,16 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         calculator: {
             keywords: ["계산기", "계산", "연봉", "대출", "퇴직금", "환율", "연차"],
-            response: "현재 애드센스 심사 전에는 얇은 계산기보다 공공데이터 기반 핵심 도구를 우선 안내하고 있습니다.\n\n- 부동산 종합 대시보드 → /real-estate-dashboard/\n- 전월세 실거래가 → /rent-price/\n- 사업자등록 상태조회 → /biz-check/\n\n계산기류는 보강 후 다시 적극 노출할 예정입니다.",
+            response: "현재는 출처와 지원 범위를 명확히 확인할 수 있는 공공데이터 조회 도구를 중심으로 안내하고 있습니다.\n\n- 서울 아파트 실거래가 → /real-estate/\n- 서울 아파트 전월세 실거래가 → /rent-price/\n- 사업자등록 상태조회 → /biz-check/\n\n계산 결과가 중요한 결정에 쓰이는 경우에는 공식 기관 자료도 함께 확인해 주세요.",
             links: [
-                {text: "부동산", url: "/real-estate-dashboard/"},
+                {text: "아파트 실거래가", url: "/real-estate/"},
                 {text: "전월세", url: "/rent-price/"},
                 {text: "사업자 조회", url: "/biz-check/"}
             ]
         },
         info: {
             keywords: ["정보조회", "미세먼지", "대기질", "약국", "병원", "기업", "사업자", "의약품", "안전", "공휴일", "주소"],
-            response: "생활 데이터 조회 도구입니다.\n\n- 미세먼지 실시간 조회 → /air-quality/\n- 병원 찾기 → /hospital/\n- 약국 찾기 → /pharmacy/\n- 사업자등록 상태조회 → /biz-check/\n- 기업정보 조회 → /company-info/\n- 지역 안전도 조회 → /safety/",
+            response: "생활 데이터 조회 도구입니다.\n\n- 미세먼지 실시간 조회 → /air-quality/\n- 병원 찾기 → /hospital/\n- 약국 찾기 → /pharmacy/\n- 사업자등록 상태조회 → /biz-check/\n- 기업개요 조회 → /company-info/\n\n지역·기관별 지원 범위와 갱신 주기는 각 페이지 안내를 확인해 주세요.",
             links: [
                 {text: "미세먼지", url: "/air-quality/"},
                 {text: "병원 찾기", url: "/hospital/"},
@@ -1231,7 +1251,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         auth: {
             keywords: ["회원가입", "가입", "로그인", "비밀번호 찾기", "계정", "프로필"],
-            response: "현재 날꿀닷컴의 핵심 도구는 대부분 비회원으로 사용할 수 있습니다.\n\nAdSense 심사 전에는 로그인·회원 페이지를 검색 노출 대상에서 제외하고, 공공데이터 도구 중심으로 운영하고 있습니다. 문의가 필요하면 /contact/ 를 이용해 주세요."
+            response: "현재 날꿀닷컴의 핵심 공공데이터 도구는 대부분 비회원으로 사용할 수 있습니다.\n\n로그인·회원 기능이 필요하지 않은 조회는 바로 이용할 수 있으며, 계정이나 개인정보 관련 문의는 /contact/ 를 이용해 주세요."
         },
         blog: {
             keywords: ["블로그 보기", "블로그 가기", "블로그 주소", "포스트 목록", "전체 글 목록"],
@@ -1248,7 +1268,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         contact: {
             keywords: ["문의", "연락", "이메일", "메일", "상담", "담당자"],
-            response: "문의는 /contact/ 페이지 또는 이메일 thisgun@naver.com 으로 보내주세요.\n\n도구 오류, 데이터 출처, 개선 제안도 함께 받고 있습니다.",
+            response: "문의는 /contact/ 페이지 또는 이메일 admin@nalkkul.com 으로 보내주세요.\n\n도구 오류, 데이터 출처, 개선 제안도 함께 받고 있습니다.",
             showContactForm: true
         },
         about: {

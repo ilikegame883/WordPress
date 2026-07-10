@@ -32,9 +32,9 @@ function custom_404_template($template) {
     // Popular tool pages.
     $tools = [
         ['url' => home_url('/sitemap-page/'), 'label' => '도구 모음', 'icon' => ''],
-        ['url' => home_url('/real-estate-dashboard/'), 'label' => '부동산 대시보드', 'icon' => ''],
+        ['url' => home_url('/real-estate/'), 'label' => '서울 아파트 실거래가', 'icon' => ''],
         ['url' => home_url('/pharmacy/'), 'label' => '약국 찾기', 'icon' => ''],
-        ['url' => home_url('/loan-calculator/'), 'label' => '대출 이자 계산기', 'icon' => ''],
+        ['url' => home_url('/biz-check/'), 'label' => '사업자등록 상태조회', 'icon' => ''],
     ];
 
     $tools_html = '';

@@ -11,10 +11,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 const NALKKUL_KAKAO_ADFIT_UNIT   = 'DAN-aUe4sAAypKItenvD';
 const NALKKUL_KAKAO_ADFIT_WIDTH  = 300;
 const NALKKUL_KAKAO_ADFIT_HEIGHT = 250;
+const NALKKUL_KAKAO_ADFIT_ENABLED = false;
 
 add_filter( 'nalkkul_adsense_review_script_enabled', '__return_false' );
 
 function nalkkul_kakao_adfit_should_show() {
+	if ( ! NALKKUL_KAKAO_ADFIT_ENABLED ) {
+		return false;
+	}
+
 	if ( is_admin() || is_feed() || is_search() || is_404() || is_preview() ) {
 		return false;
 	}
