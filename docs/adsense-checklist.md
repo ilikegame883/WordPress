@@ -117,5 +117,12 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 - [x] Remove public AdSense-review language, noindex/draft links, redirecting tutorial links, duplicate content H1s, and missing meta descriptions from the current index surface.
 - [x] Validate the current 27 sitemap URLs: 14 pages + 13 posts, all HTTP 200, `index, follow`, self canonical, one rendered H1, and a meta description.
 - [x] Re-submit only the direct Yoast sitemap index once. Search Console accepted it at 2026-07-10 13:43:51 KST with `isPending=true`, 0 warnings, and 0 errors.
-- [ ] Wait for Search Console to download the new sitemap and show fresh crawl timestamps. Do not resubmit the unchanged sitemap or repeat URL-level indexing requests.
+- [x] Confirm Search Console downloaded the new sitemap on 2026-07-10 13:43:53 KST; `pending=false`, warnings 0, errors 0.
+- [ ] Wait for fresh crawl timestamps on non-home core pages. The 2026-07-16 read still shows pre-remediation crawl dates from 2026-05-26 through 2026-06-08; do not resubmit the unchanged sitemap or repeat URL-level indexing requests.
 - [ ] Re-apply to AdSense only after multiple core/trust/tool pages—not only the homepage—are indexed and the cleaned surface has remained stable.
+
+## 2026-07-16 Decision Checkpoints
+
+- [ ] Around 2026-07-24, recheck the 27 live sitemap URLs once for fresh non-home crawl dates, new indexing, and Search Analytics rows.
+- [ ] If several pages are freshly crawled but none index, improve only one strongest tool cluster with genuinely original data/use evidence instead of rewriting the whole site.
+- [ ] If the homepage is still the only indexed URL around 2026-08-07 despite fresh crawling of the cleaned pages, pause AdSense-first investment and move the site into a limited maintenance/pivot period.

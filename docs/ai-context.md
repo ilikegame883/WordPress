@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-07-10 13:05 KST
+Last updated: 2026-07-16 20:05 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -40,6 +40,9 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Next Recommended Steps
 
+- 2026-07-16 read-only GSC check of all 27 live sitemap URLs: homepage 1 indexed, 15 `Crawled - currently not indexed`, and 11 unknown to Google. The sitemap was downloaded successfully on 2026-07-10 with no warnings/errors, but every non-home core page still has a pre-remediation crawl date from 2026-05-26 through 2026-06-08.
+- Hold the cleaned surface stable through the first 14-day checkpoint around 2026-07-24. Do not resubmit the unchanged sitemap or repeat URL-level indexing requests. Recheck fresh crawl dates, non-home indexing, and Search Analytics once.
+- Use 2026-08-07 as the bounded 28-day decision point: continue if non-home indexing is clearly growing, narrow to the strongest 8-12 URLs if only one or two pages index, and pause AdSense-first investment if Google freshly crawls the cleaned pages but still indexes none of them.
 - Stop treating Search Console indexing requests as the main lever; unchanged URLs have already been requested many times and have not produced results.
 - Do not recommend live inspection/request indexing as the automatic next step after every site edit. Use Search Console mainly to collect diagnostics, crawl dates, discovered queries, and page-status evidence.
 - Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
@@ -53,7 +56,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - 2026-06-24 18:36 KST GSC evidence: homepage was freshly crawled on 2026-06-24 01:19 KST and remains indexed, but `/air-quality/`, `/hospital/`, `/pharmacy/`, `/rent-price/`, `/real-estate/`, and `/sitemap-page/` still show old crawl dates and remain unindexed. Live checks still pass, so treat this as severe crawl/index priority and discovery weakness rather than a technical block.
 - Non-Google discovery status is tracked in `docs/search-engine-discovery.md`; user confirmed Naver Search Advisor and Bing Webmaster Tools already have `sitemap_index.xml` submitted successfully.
 - Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
-- Keep monetization density stable on `/air-quality/` for now. It already has Kakao AdFit plus three Coupang banners; traffic and indexing are the bottleneck.
+- Kakao AdFit and Coupang output are paused while the cleaned index surface settles; do not restore them before the next AdSense-readiness decision.
 - In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
 - Search Console MCP/config context changes were committed in `a3c802e35a` (`Configure Search Console MCP context`).
 - Homepage and tool hub now link directly to the new air-quality, health, and real-estate support guides. Tool hub raw CSS text was cleaned up.
@@ -1150,3 +1153,14 @@ Next recommended step: before any new indexing request or AdSense resubmission, 
 - Submitted only `https://nalkkul.com/sitemap_index.xml` once through the Search Console API at 2026-07-10 13:43:51 KST. It was accepted as pending with zero warnings/errors. No URL-level indexing request or AdSense resubmission was made.
 
 Next recommended step: wait for the sitemap `lastDownloaded` value and core-page crawl timestamps to change, then recheck GSC once. Do not repeat submission/index requests while unchanged. Re-apply to AdSense only after several core/trust/tool pages join the homepage in the index and the cleaned surface remains stable.
+
+### 2026-07-16 - Six-day post-remediation GSC and live audit
+
+- Read-only inspection of the current 27 sitemap URLs found 1 indexed URL (homepage), 15 `Crawled - currently not indexed`, and 11 URLs unknown to Google. All 13 non-home pages are still CNI; two posts are CNI and 11 posts are unknown.
+- The direct sitemap submitted on 2026-07-10 was downloaded at 13:43:53 KST, is no longer pending, and has zero warnings/errors. The homepage was recrawled on 2026-07-14 and remains indexed.
+- Every non-home core page still shows a last Google crawl from 2026-05-26 through 2026-06-08. Google therefore has not evaluated the materially cleaned 2026-07-10 versions of those pages.
+- Final Search Analytics data for 2026-07-10 through 2026-07-14 returned zero clicks, zero impressions, and zero page rows on both the domain and URL-prefix properties.
+- A fresh live technical audit passed all 27 URLs: HTTP 200, `index, follow`, self canonical, meta description, no redirect, and one browser-rendered H1. `robots.txt`, XML sitemaps, host redirects, Googlebot access, RSS noindex, and REST filtering also passed. No technical indexing regression was found.
+- Decision: this is still a severe crawl/index-priority and historical quality problem, but the six-day-old remediation has not yet been crawled and cannot be judged as failed. Use 2026-07-24 and 2026-08-07 as explicit checkpoints rather than continuing an open-ended edit/request loop.
+
+Next recommended step: keep the site stable and perform one read-only GSC recheck around 2026-07-24. Do not reapply to AdSense until several non-home core pages are indexed; Google publishes no minimum indexed-page count, so this is an internal readiness guardrail rather than an official eligibility rule.

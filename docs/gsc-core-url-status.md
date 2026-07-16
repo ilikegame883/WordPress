@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-07-10 13:43 KST
+Last updated: 2026-07-16 20:05 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -14,6 +14,9 @@ Official references:
 
 - GSC OAuth MCP access works through `npx -y gsc-mcp-server`.
 - Property checked: `https://nalkkul.com/`; domain property `sc-domain:nalkkul.com` was also checked for performance data.
+- 2026-07-16 current-sitemap inspection: 27 URLs total, with 1 `Submitted and indexed`, 15 `Crawled - currently not indexed`, and 11 `URL is unknown to Google`.
+- The homepage was recrawled on 2026-07-14 and remains indexed. Every checked non-home core page still has a pre-remediation crawl date from 2026-05-26 through 2026-06-08.
+- The 2026-07-10 sitemap submission was downloaded successfully at 13:43:53 KST and now reports `isPending=false`, 0 warnings, and 0 errors.
 - 2026-05-13 to 2026-06-09 Search Analytics returned only the homepage:
   - `https://nalkkul.com/`: 7 clicks, 7 impressions, average position 1.
 - No query/page rows appeared for the core tool URLs in that date range.
@@ -112,4 +115,19 @@ Near-term hold: do not make another broad review-surface change or repeat indexi
 - `/safety/` and `/real-estate-dashboard/` were moved to draft because their public shortcodes/data claims were broken or unsupported. They now return 404 to logged-out visitors and are absent from the sitemap.
 - Generic post ID 60 and unsourced air-quality post ID 1069 remain accessible with `noindex, follow` and are absent from the post sitemap.
 - The direct Yoast sitemap index `https://nalkkul.com/sitemap_index.xml` was submitted once through the Search Console API at `2026-07-10 13:43:51 KST`. The API immediately reported `isPending=true`, `0` warnings, and `0` errors. Its last download was still the previous 2026-06-04 value at the time of submission.
-- No URL-level indexing request was made. Do not resubmit the unchanged sitemap or repeat manual indexing requests while this submission is pending. The next useful evidence is a new sitemap download and fresh crawl timestamps for the current homepage, hub, trust pages, and core tools.
+- No URL-level indexing request was made. The submission is now processed; do not resubmit the unchanged sitemap or repeat manual indexing requests. The next useful evidence is fresh crawl timestamps for the current hub, trust pages, and core tools.
+
+## 2026-07-16 six-day checkpoint
+
+- Parsed the live sitemap and inspected all 27 canonical URLs through the URL Inspection API.
+- Coverage split:
+  - 1 indexed: homepage.
+  - 15 `Crawled - currently not indexed`: all 13 non-home pages plus two air-quality posts.
+  - 11 `URL is unknown to Google`: the remaining indexable posts.
+- Core live URLs continue to report successful fetch, robots allowed, indexing allowed, self canonical, and mobile crawl. An independent live audit also passed HTTP 200, `index, follow`, meta descriptions, one rendered H1, and sitemap membership for all 27 URLs.
+- Last Google crawl times remain old for the non-home core set: `/air-quality/`, `/rent-price/`, `/pharmacy/`, and `/sitemap-page/` were last crawled on 2026-06-08; `/hospital/`, `/real-estate/`, `/stock-analysis/`, `/about/`, `/contact/`, `/biz-check/`, and `/company-info/` were last crawled on 2026-05-26.
+- Final Search Analytics data available through 2026-07-14 shows 0 clicks, 0 impressions, and 0 page rows for 2026-07-10 through 2026-07-14 on both properties.
+- The sitemap API aggregate `submitted=353/indexed=0` conflicts with the live 27-URL sitemap and URL Inspection's indexed homepage. Treat it as a stale/cumulative aggregate, not the current index count.
+- Interpretation: Google downloaded the cleaned sitemap and keeps crawling the homepage, but has not yet crawled the 2026-07-10 versions of the non-home core pages. The remediation is only six days old, so its indexing outcome is not yet observable; the older crawl neglect remains a serious crawl-priority/discovery signal.
+
+Next read: around 2026-07-24, compare the same 27 URLs once. If non-home pages receive fresh crawls but remain unindexed, shift the diagnosis from recrawl delay toward page value/search-intent differentiation. If non-home pages still receive no crawl, focus on legitimate external discovery for one core tool rather than more sitemap or URL-submission attempts. Use 2026-08-07 as the bounded AdSense-first continue/pivot checkpoint.
