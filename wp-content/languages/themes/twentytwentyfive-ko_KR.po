@@ -80,11 +80,11 @@ msgstr "검색"
 msgid "Instagram"
 msgstr "인스타그램"
 
-#: functions.php:114
+#: functions.php:109
 msgid "A collection of full page layouts."
 msgstr "전체 페이지 레이아웃 모음입니다."
 
-#: functions.php:84
+#: functions.php:80
 msgid "Checkmark"
 msgstr "체크 표시"
 
@@ -150,11 +150,6 @@ msgctxt "Template part name"
 msgid "Vertical site header"
 msgstr "수직 헤더"
 
-#: patterns/banner-about-book.php:26
-msgctxt "Pattern placeholder text."
-msgid "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist. Fleckenstein’s evocative imagery, Strand’s groundbreaking modernist approach, and Kōno’s meticulous documentation of Japanese life come together in a harmonious blend that celebrates the art of photography. Each image in “The Stories Book” is accompanied by insightful commentary, providing historical context and revealing the stories behind the photographs. This collection is not only a visual feast but also a tribute to the power of photography to preserve and narrate the multifaceted experiences of humanity."
-msgstr "이 정교한 작품 모음은 각기 다른 시대와 문화를 담아낸 다양한 사진들을 선보이며, 각 아티스트의 독특한 스타일과 관점을 반영합니다. 플레켄슈타인의 감성적인 이미지, 스트랜드의 획기적인 모더니즘 접근법, 그리고 고노의 일본 생활에 대한 세밀한 기록이 조화를 이루며 사진 예술을 기념합니다. \"The Stories Book\"의 각 이미지는 통찰력 있는 해설과 함께 제공되어 역사적 맥락을 제시하고 사진들 뒤에 숨겨진 이야기를 드러냅니다. 이 컬렉션은 시각적 향연일 뿐만 아니라 인류의 다면적인 경험을 보존하고 이야기하는 사진의 힘에 대한 찬사이기도 합니다."
-
 #: theme.json
 msgctxt "Template part name"
 msgid "Header with large title"
@@ -164,6 +159,11 @@ msgstr "큰 제목이 있는 헤더"
 msgctxt "Font family name"
 msgid "Beiruti"
 msgstr "Beiruti"
+
+#: patterns/banner-about-book.php:26
+msgctxt "Pattern placeholder text."
+msgid "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist. Fleckenstein’s evocative imagery, Strand’s groundbreaking modernist approach, and Kōno’s meticulous documentation of Japanese life come together in a harmonious blend that celebrates the art of photography. Each image in “The Stories Book” is accompanied by insightful commentary, providing historical context and revealing the stories behind the photographs. This collection is not only a visual feast but also a tribute to the power of photography to preserve and narrate the multifaceted experiences of humanity."
+msgstr "이 정교한 작품 모음은 각기 다른 시대와 문화를 담아낸 다양한 사진들을 선보이며, 각 아티스트의 독특한 스타일과 관점을 반영합니다. 플레켄슈타인의 감성적인 이미지, 스트랜드의 획기적인 모더니즘 접근법, 그리고 고노의 일본 생활에 대한 세밀한 기록이 조화를 이루며 사진 예술을 기념합니다. \"The Stories Book\"의 각 이미지는 통찰력 있는 해설과 함께 제공되어 역사적 맥락을 제시하고 사진들 뒤에 숨겨진 이야기를 드러냅니다. 이 컬렉션은 시각적 향연일 뿐만 아니라 인류의 다면적인 경험을 보존하고 이야기하는 사진의 힘에 대한 찬사이기도 합니다."
 
 #: styles/05-twilight.json styles/typography/typography-preset-4.json
 msgctxt "Font family name"
@@ -1156,11 +1156,6 @@ msgstr "LinkedIn\" in Korean is \"링크드인\"."
 msgid "Woman on beach, splashing water."
 msgstr "해변의 여성, 물을 튀기고 있다."
 
-#: patterns/page-cv-bio.php:31
-msgctxt "Pattern placeholder text."
-msgid "My name is Nora Winslow Keene, and I’m a committed public interest attorney. Living in Denver, Colorado, I’ve spent years championing the rights of underrepresented workers. A graduate of Stanford University, I played a key role in securing critical protections for agricultural laborers, ensuring better wages and access to healthcare. My work has focused on advocating for environmental justice and improving the quality of life for rural communities. Every case I take on is driven by the belief that everyone deserves dignity and fair treatment in the workplace."
-msgstr "제 이름은 노라 윈슬로우 킨이며, 저는 헌신적인 공익 변호사입니다. 콜로라도주 덴버에 살고 있으며, 수년간 소외된 노동자들의 권리를 옹호해왔습니다. 스탠포드 대학교 졸업생으로서, 저는 농업 노동자들을 위한 중요한 보호 조치를 확보하는 데 핵심적인 역할을 했으며, 더 나은 임금과 의료 서비스 접근을 보장했습니다. 제 작업은 환경 정의를 옹호하고 농촌 지역 사회의 삶의 질을 향상시키는 데 중점을 두고 있습니다. 제가 맡는 모든 사건은 모든 사람이 직장에서 존엄성과 공정한 대우를 받을 자격이 있다는 믿음에 의해 추진됩니다."
-
 #: patterns/page-cv-bio.php:28
 msgctxt "Example heading in pattern."
 msgid "Hey,"
@@ -1170,6 +1165,11 @@ msgstr "안녕,"
 msgctxt "Pattern description"
 msgid "A pattern for a CV/Bio landing page."
 msgstr "이력서/소개 페이지를 위한 템플릿."
+
+#: patterns/page-cv-bio.php:31
+msgctxt "Pattern placeholder text."
+msgid "My name is Nora Winslow Keene, and I’m a committed public interest attorney. Living in Denver, Colorado, I’ve spent years championing the rights of underrepresented workers. A graduate of Stanford University, I played a key role in securing critical protections for agricultural laborers, ensuring better wages and access to healthcare. My work has focused on advocating for environmental justice and improving the quality of life for rural communities. Every case I take on is driven by the belief that everyone deserves dignity and fair treatment in the workplace."
+msgstr "제 이름은 노라 윈슬로우 킨이며, 저는 헌신적인 공익 변호사입니다. 콜로라도주 덴버에 살고 있으며, 수년간 소외된 노동자들의 권리를 옹호해왔습니다. 스탠포드 대학교 졸업생으로서, 저는 농업 노동자들을 위한 중요한 보호 조치를 확보하는 데 핵심적인 역할을 했으며, 더 나은 임금과 의료 서비스 접근을 보장했습니다. 제 작업은 환경 정의를 옹호하고 농촌 지역 사회의 삶의 질을 향상시키는 데 중점을 두고 있습니다. 제가 맡는 모든 사건은 모든 사람이 직장에서 존엄성과 공정한 대우를 받을 자격이 있다는 믿음에 의해 추진됩니다."
 
 #: patterns/page-cv-bio.php
 msgctxt "Pattern title"
@@ -1282,6 +1282,12 @@ msgctxt "Pattern title"
 msgid "Written by"
 msgstr "작성자"
 
+#: patterns/hidden-sidebar.php:37
+#: patterns/template-home-posts-grid-news-blog.php:34
+#: patterns/template-home-with-sidebar-news-blog.php:61
+msgid "Add text or blocks that will display when a query returns no results."
+msgstr "쿼리가 결과를 반환하지 않을 때 표시될 텍스트 또는 블록을 추가하세요."
+
 #: patterns/hidden-sidebar.php:38 patterns/page-portfolio-home.php:65
 #: patterns/page-portfolio-home.php:87 patterns/page-portfolio-home.php:121
 #: patterns/page-portfolio-home.php:154 patterns/page-portfolio-home.php:176
@@ -1300,12 +1306,6 @@ msgstr "작성자"
 msgctxt "Message explaining that there are no results returned from a search."
 msgid "Sorry, but nothing was found. Please try a search with different keywords."
 msgstr "죄송하지만, 아무것도 찾을 수 없습니다. 다른 키워드로 검색해 보세요."
-
-#: patterns/hidden-sidebar.php:37
-#: patterns/template-home-posts-grid-news-blog.php:34
-#: patterns/template-home-with-sidebar-news-blog.php:61
-msgid "Add text or blocks that will display when a query returns no results."
-msgstr "쿼리가 결과를 반환하지 않을 때 표시될 텍스트 또는 블록을 추가하세요."
 
 #: patterns/hidden-sidebar.php:14
 msgid "Other Posts"
@@ -1472,6 +1472,11 @@ msgctxt "Alt text for Overview picture."
 msgid "Cliff Palace, Colorado"
 msgstr "클리프 팰리스, 콜로라도"
 
+#: patterns/heading-and-paragraph-with-image.php:27
+msgctxt "Event Overview Text."
+msgid "Held over a weekend, the event is structured around a series of exhibitions, workshops, and panel discussions. The exhibitions showcase a curated selection of photographs that tell compelling stories from various corners of the globe, each image accompanied by detailed narratives that provide context and deeper insight into the historical significance of the scenes depicted. These photographs are drawn from the archives of renowned photographers, as well as emerging talents, ensuring a blend of both classical and contemporary perspectives."
+msgstr "주말 동안 진행되는 이 행사는 일련의 전시회, 워크숍, 패널 토론을 중심으로 구성됩니다. 전시회에서는 세계 여러 지역의 매력적인 이야기를 담고 있는 사진들을 선별하여 전시하며, 각 이미지는 해당 장면의 역사적 중요성에 대한 맥락과 깊은 통찰을 제공하는 자세한 설명이 함께 제공됩니다. 이러한 사진들은 저명한 사진작가들의 아카이브와 신진 재능들로부터 가져온 것으로, 클래식과 현대적 관점을 모두 아우르는 조화를 이루고 있습니다."
+
 #: patterns/heading-and-paragraph-with-image.php:23
 msgid "About the event"
 msgstr "이벤트에 대하여"
@@ -1515,11 +1520,6 @@ msgstr "제목과 내비게이션이 열로 구성된 사이트 헤더."
 msgctxt "Pattern title"
 msgid "Header with columns"
 msgstr "열이 있는 헤더"
-
-#: patterns/heading-and-paragraph-with-image.php:27
-msgctxt "Event Overview Text."
-msgid "Held over a weekend, the event is structured around a series of exhibitions, workshops, and panel discussions. The exhibitions showcase a curated selection of photographs that tell compelling stories from various corners of the globe, each image accompanied by detailed narratives that provide context and deeper insight into the historical significance of the scenes depicted. These photographs are drawn from the archives of renowned photographers, as well as emerging talents, ensuring a blend of both classical and contemporary perspectives."
-msgstr "주말 동안 진행되는 이 행사는 일련의 전시회, 워크숍, 패널 토론을 중심으로 구성됩니다. 전시회에서는 세계 여러 지역의 매력적인 이야기를 담고 있는 사진들을 선별하여 전시하며, 각 이미지는 해당 장면의 역사적 중요성에 대한 맥락과 깊은 통찰을 제공하는 자세한 설명이 함께 제공됩니다. 이러한 사진들은 저명한 사진작가들의 아카이브와 신진 재능들로부터 가져온 것으로, 클래식과 현대적 관점을 모두 아우르는 조화를 이루고 있습니다."
 
 #: patterns/header-centered.php
 msgctxt "Pattern description"
@@ -2389,20 +2389,20 @@ msgctxt "Pattern title"
 msgid "Banner with book description"
 msgstr "책 설명이 있는 배너"
 
-#: functions.php:142
+#: functions.php:136
 msgctxt "Label for the block binding placeholder in the editor"
 msgid "Post format name"
 msgstr "글 형식 이름"
 
-#: functions.php:122
+#: functions.php:117
 msgid "A collection of post format patterns."
 msgstr "글 형식 패턴 모음."
 
-#: functions.php:121
+#: functions.php:116
 msgid "Post formats"
 msgstr "글 형식"
 
-#: functions.php:113
+#: functions.php:108
 msgid "Pages"
 msgstr "페이지"
 
