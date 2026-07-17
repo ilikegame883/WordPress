@@ -57,7 +57,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 - Product/UX files changed: `air-quality.php`, `homepage-sections.php`, `performance.php`, `sitemap-page.php`, `social-share.php`, `seo-schema.php`, `related-posts.php`, `post-index-surface-hygiene.php`, `weather-widget.php`, `stock-widget.php`, and `sidebar-widgets.php` under `wp-content/mu-plugins/`.
 - Platform changes: WordPress 7.0.1; Ad Inserter 2.8.17; Jetpack Boost 4.6.3; Site Kit 1.183.0; WP Super Cache 3.1.1; Yoast SEO 28.0.
 - Checks run: PHP lint, scoped `git diff --check` for project edits, secret scan, official core checksums, DB check, Yoast reindex, 21-URL live crawl/metadata/JSON-LD/internal-link audit, three-region API/AJAX checks, Playwright mobile search/sort/download/region-switch flow, and Lighthouse. A whole-tree whitespace check is not used for the official core package because upstream generated files contain trailing whitespace while still matching official checksums.
-- No sitemap resubmission, Search Console indexing request, AdSense review request, or commit was performed in this pass.
+- No sitemap resubmission, Search Console indexing request, or AdSense review request was performed. Product changes were committed as `de6a5107e0`; the official WordPress 7.0.1 core update was committed separately as `d1a7b7543c`.
 
 ## Session Notes
 
