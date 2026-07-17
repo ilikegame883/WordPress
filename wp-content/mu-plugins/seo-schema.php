@@ -38,8 +38,8 @@ function nalkkul_tool_schema_markup() {
             'category' => 'FinanceApplication',
         ),
         654 => array(
-            'name' => '미세먼지 실시간 조회',
-            'description' => '한국환경공단 에어코리아 데이터 기반 전국 PM10, PM2.5 실시간 대기질 정보를 제공합니다.',
+            'name' => '전국 측정소 미세먼지 비교',
+            'description' => '한국환경공단 에어코리아 실측 데이터로 전국 시도별 PM10, PM2.5 측정소 범위, 평균, 결측 현황을 비교하고 CSV로 저장합니다.',
             'url' => '/air-quality/',
             'category' => 'UtilitiesApplication',
         ),

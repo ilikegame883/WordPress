@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Social Share Buttons
  * Description: Adds social sharing buttons at the bottom of single posts
- * Version: 1.0
+ * Version: 1.1.0
  */
 
 if (!defined('ABSPATH')) exit;
@@ -28,8 +28,8 @@ function ssb_add_share_buttons($content) {
     $html .= '<p class="ssb-label">이 글이 도움이 되셨다면 공유해주세요!</p>';
     $html .= '<div class="ssb-buttons">';
 
-    // Kakao
-    $html .= '<a href="' . esc_url($kakao_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-btn ssb-kakao" title="카카오톡 공유"><span class="ssb-icon">💬</span><span class="ssb-text">카카오톡</span></a>';
+    // KakaoStory (the public web share endpoint is not KakaoTalk share).
+    $html .= '<a href="' . esc_url($kakao_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-btn ssb-kakao" title="카카오스토리 공유"><span class="ssb-icon" aria-hidden="true">💬</span><span class="ssb-text">카카오스토리</span></a>';
 
     // Twitter/X
     $html .= '<a href="' . esc_url($twitter_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-btn ssb-twitter" title="X(트위터) 공유"><span class="ssb-icon">𝕏</span><span class="ssb-text">X</span></a>';
@@ -41,18 +41,9 @@ function ssb_add_share_buttons($content) {
     $html .= '<a href="' . esc_url($naver_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-btn ssb-naver" title="네이버 블로그 공유"><span class="ssb-icon">N</span><span class="ssb-text">네이버</span></a>';
 
     // Copy URL
-    $html .= '<button class="ssb-btn ssb-copy" onclick="ssbCopyUrl()" title="URL 복사"><span class="ssb-icon">🔗</span><span class="ssb-text">URL 복사</span><span class="ssb-tooltip">복사됨!</span></button>';
+    $html .= '<button type="button" class="ssb-btn ssb-copy" onclick="ssbCopyUrl(this)" title="URL 복사"><span class="ssb-icon" aria-hidden="true">🔗</span><span class="ssb-text">URL 복사</span><span class="ssb-tooltip" role="status" aria-live="polite"></span></button>';
 
     $html .= '</div></div>';
-
-    // Mobile sticky bar
-    $html .= '<div class="ssb-mobile-bar">';
-    $html .= '<a href="' . esc_url($kakao_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-m-btn ssb-kakao" title="카카오톡">💬</a>';
-    $html .= '<a href="' . esc_url($twitter_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-m-btn ssb-twitter" title="X">𝕏</a>';
-    $html .= '<a href="' . esc_url($facebook_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-m-btn ssb-facebook" title="페이스북">f</a>';
-    $html .= '<a href="' . esc_url($naver_url) . '" target="_blank" rel="noopener noreferrer" class="ssb-m-btn ssb-naver" title="네이버">N</a>';
-    $html .= '<button class="ssb-m-btn ssb-copy" onclick="ssbCopyUrl()" title="URL 복사">🔗</button>';
-    $html .= '</div>';
 
     $html .= ssb_get_script($url);
 
@@ -75,30 +66,31 @@ function ssb_get_styles() {
 .ssb-tooltip{position:absolute;top:-32px;left:50%;transform:translateX(-50%) scale(0);background:#333;color:#fff;padding:4px 10px;border-radius:4px;font-size:.75rem;white-space:nowrap;transition:transform .2s;pointer-events:none}
 .ssb-tooltip.show{transform:translateX(-50%) scale(1)}
 
-/* Mobile sticky bar */
-.ssb-mobile-bar{display:none}
 @media(max-width:768px){
-  .ssb-mobile-bar{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#fff;border-top:1px solid #e0e0e0;justify-content:space-around;padding:8px 4px;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
-  .ssb-m-btn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;text-decoration:none;color:#fff;border:none;cursor:pointer;font-weight:700}
-  .ssb-m-btn.ssb-kakao{background:#FEE500;color:#3C1E1E}
-  .ssb-m-btn.ssb-twitter{background:#000}
-  .ssb-m-btn.ssb-facebook{background:#1877F2}
-  .ssb-m-btn.ssb-naver{background:#03C75A}
-  .ssb-m-btn.ssb-copy{background:#6B7280}
-  body.single-post{padding-bottom:60px}
+  .ssb-share-wrap{padding:1.25rem .5rem}
+  .ssb-buttons{gap:8px}
+  .ssb-btn{padding:10px 12px}
 }
-@media(min-width:769px){.ssb-mobile-bar{display:none!important}}
 </style>';
 }
 
 function ssb_get_script($url) {
     return '<script>
-function ssbCopyUrl(){
+function ssbCopyUrl(button){
+    var tooltip = button.querySelector(".ssb-tooltip");
+    var showStatus = function(message){
+        tooltip.textContent = message;
+        tooltip.classList.add("show");
+        setTimeout(function(){tooltip.classList.remove("show")},1500);
+    };
+    if (!navigator.clipboard || !window.isSecureContext) {
+        showStatus("주소창에서 복사해 주세요");
+        return;
+    }
     navigator.clipboard.writeText("' . esc_js($url) . '").then(function(){
-        document.querySelectorAll(".ssb-tooltip").forEach(function(t){
-            t.classList.add("show");
-            setTimeout(function(){t.classList.remove("show")},1500);
-        });
+        showStatus("복사됨!");
+    }).catch(function(){
+        showStatus("복사하지 못했습니다");
     });
 }
 </script>';

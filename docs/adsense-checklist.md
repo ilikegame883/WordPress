@@ -123,6 +123,20 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 
 ## 2026-07-16 Decision Checkpoints
 
-- [ ] Around 2026-07-24, recheck the 27 live sitemap URLs once for fresh non-home crawl dates, new indexing, and Search Analytics rows.
-- [ ] If several pages are freshly crawled but none index, improve only one strongest tool cluster with genuinely original data/use evidence instead of rewriting the whole site.
-- [ ] If the homepage is still the only indexed URL around 2026-08-07 despite fresh crawling of the cleaned pages, pause AdSense-first investment and move the site into a limited maintenance/pivot period.
+- [x] Use the strongest tool cluster for the next material improvement: the 2026-07-17 pass selected air quality and added original station-range, completeness, CSV, and reproducible-case value.
+- [ ] Around 2026-07-31, recheck the 21 live sitemap URLs once for fresh non-home crawl dates, new indexing, and Search Analytics rows.
+- [ ] If the homepage is still the only indexed URL around 2026-08-14 despite fresh crawling of the improved air-quality cluster, pause AdSense-first investment and move the site into a limited maintenance/pivot period.
+
+## 2026-07-17 Product-Focus Pass
+
+- [x] Create the pre-change DB export `wp-content/ai-backups/nalkkul-before-product-focus-20260717-082120.sql`.
+- [x] Make `/air-quality/` the flagship tool: fetch the full returned station set, reject invalid numeric values, and display average, range, lowest/highest station, valid counts, and bad-station count.
+- [x] Add station search, PM2.5/name sorting, CSV export, and shareable `?sido=` region URLs; mobile interaction tests passed for 126 Gyeonggi rows and AJAX region switching.
+- [x] Remove average-based personal activity recommendations and use neutral interpretation plus official AirKorea behavior sources.
+- [x] Rewrite homepage, tool hub, About, air-quality page, 2026-07-17 data case, official behavior guide, and the actual implementation record around verifiable product value.
+- [x] Reduce the primary menu from nine to five items and point post breadcrumbs to the indexable tool hub instead of the noindexed empty blog page.
+- [x] Noindex six stock-support posts while leaving protected stock dashboard page 693 structurally unchanged; the public sitemap is now 14 pages + 7 posts = 21 URLs.
+- [x] Validate all 21 URLs after core/plugin upgrades: HTTP 200, index/follow, self canonical, one rendered H1, valid JSON-LD, unique titles/descriptions, and no broken/noindexed internal targets.
+- [x] Move WordPress from 7.0-beta5 to official 7.0.1, update five active plugins, archive/remove 1,156 beta-only files, and pass official core checksums plus DB checks.
+- [x] Final mobile Lighthouse: homepage 89/100 performance and air-quality 94/100; both scored 100 for accessibility, best practices, and SEO with CLS 0.
+- [ ] Keep this materially changed surface stable and collect fresh GSC crawl/index evidence before another AdSense submission.

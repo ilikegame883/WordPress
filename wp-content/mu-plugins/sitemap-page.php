@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Sitemap Page Shortcode
- * Description: Custom sitemap page for 무엇이든알아보자
- * Version: 2.0
+ * Description: Public-data tool hub cards for nalkkul.com.
+ * Version: 2.1.0
  */
 
 if (!defined('ABSPATH')) exit;
@@ -12,37 +12,36 @@ add_shortcode('nalkkul_sitemap', 'nalkkul_sitemap_render');
 function nalkkul_sitemap_render($atts) {
     $sections = array(
         array(
-            'title' => '핵심 공공데이터 도구',
+            'title' => '대표 도구와 검증 기록',
             'class' => 'tg-sm-h-data',
             'items' => array(
-                array( '📈', '주식 분석 대시보드', '기술적 지표와 시장 데이터 요약', '/stock-analysis/' ),
-                array( '🌫️', '미세먼지 실시간 조회', 'PM10·PM2.5 지역별 대기질 확인', '/air-quality/' ),
-                array( '🏢', '서울 아파트 실거래가 조회', '서울 25개 자치구 매매 실거래가 확인', '/real-estate/' ),
-                array( '🔑', '서울 아파트 전월세 실거래가 조회', '서울 25개 자치구 전세·월세 신고 거래 비교', '/rent-price/' ),
-                array( '🏥', '병원 찾기', '지역과 진료과목으로 병원 검색', '/hospital/' ),
-                array( '💊', '약국 찾기', '약국 위치와 방문 전 확인 정보', '/pharmacy/' ),
-                array( '✅', '사업자등록 상태조회', '휴업·폐업 여부 확인', '/biz-check/' ),
-                array( '🏛️', '기업개요 조회', '금융위원회 공공데이터 기반 기업 기본정보', '/company-info/' ),
+                array( '🌫️', '전국 미세먼지 측정소 비교', '평균·범위·누락률·CSV를 한 화면에서 확인', '/air-quality/' ),
+                array( '📊', '2026-07-17 수도권 비교', '서울·인천·경기 측정소의 실제 조회 기록', '/today-air-quality-pm10-pm25-check/' ),
+                array( '😷', '에어코리아 행동요령', '고농도 때 환기·마스크 공식 안내 정리', '/bad-air-quality-ventilation-mask-guide/' ),
+                array( '🧩', '미세먼지 도구 제작기', '전체 건수·결측값·캐시 처리 구현 기록', get_permalink( 737 ) ),
+            ),
+        ),
+        array(
+            'title' => '검증한 추가 도구',
+            'class' => 'tg-sm-h-life',
+            'items' => array(
+                array( '🏢', '서울 아파트 매매 실거래', '서울 25개 자치구·거래월 기준 조회', '/real-estate/' ),
+                array( '🔑', '서울 아파트 전월세 실거래', '보증금·월세 신고 거래 비교', '/rent-price/' ),
+                array( '🏥', '병원 찾기', '지역·진료과목별 기본정보 검색', '/hospital/' ),
+                array( '💊', '약국 찾기', '지역별 약국 기본정보와 연락처 검색', '/pharmacy/' ),
+                array( '✅', '사업자등록 상태조회', '국세청 공개데이터로 상태 확인', '/biz-check/' ),
+                array( '🏛️', '기업개요 조회', '금융위원회 기업 기본정보 확인', '/company-info/' ),
+                array( '📈', '주식 분석 대시보드', '국내 주식 기술 지표 참고 도구', '/stock-analysis/' ),
             ),
         ),
         array(
             'title' => '상황별 사용 가이드',
-            'class' => 'tg-sm-h-life',
-            'items' => array(
-                array( '🌫️', '오늘 미세먼지 확인 방법', '서울·인천·경기 PM10·PM2.5 조회 예시', '/today-air-quality-pm10-pm25-check/' ),
-                array( '😷', '미세먼지 나쁨 행동요령', '환기·마스크·외출 판단 기준', '/bad-air-quality-ventilation-mask-guide/' ),
-                array( '🏥', '주말 병원·약국 찾는 방법', '공휴일·야간 방문 전 체크리스트', '/weekend-holiday-hospital-pharmacy-guide/' ),
-                array( '🏠', '아파트 매매가와 전월세 실거래가 같이 보는 방법', '매매가·전월세·전세가율 비교 순서', '/jeonse-monthly-rent-real-price-guide/' ),
-            ),
-        ),
-        array(
-            'title' => '도구 제작 기록',
             'class' => 'tg-sm-h-blog',
             'items' => array(
-                array( '🔌', '공공데이터 API 기초', '비개발자도 이해하는 API 설명', '/api란-비개발자를-위한-쉬운-설명/' ),
-                array( '🌫️', '미세먼지 도구 제작기', '에어코리아 API 연동 경험', '/워드프레스에서-공공데이터-api-활용하기-1-미세먼/' ),
-                array( '🏥', '약국·병원 도구 제작기', 'HIRA 데이터 연동과 지역코드 처리', '/워드프레스에서-공공데이터-api-활용하기-2-약국-병/' ),
-                array( '🏢', '기업·사업자 도구 제작기', '기업정보와 사업자 상태 API 구성', '/워드프레스에서-공공데이터-api-활용하기-3-기업정/' ),
+                array( '🏥', '주말 병원·약국 찾기', '공휴일 방문 전 전화 확인 체크리스트', '/weekend-holiday-hospital-pharmacy-guide/' ),
+                array( '🏠', '매매가와 전월세 같이 보기', '신고 실거래를 비교하는 계약 전 순서', '/jeonse-monthly-rent-real-price-guide/' ),
+                array( '🩺', '병원·약국 도구 제작기', 'HIRA 데이터와 지역코드 처리 기록', get_permalink( 738 ) ),
+                array( '🏢', '기업·사업자 도구 제작기', '기업정보·사업자 상태 API 구현 기록', get_permalink( 739 ) ),
             ),
         ),
         array(
@@ -71,7 +70,7 @@ function nalkkul_sitemap_render($atts) {
 .tg-sm-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,.1); }
 .tg-sm-card .sm-icon { font-size: 2rem; display: block; margin-bottom: 8px; }
 .tg-sm-card .sm-title { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
-.tg-sm-card .sm-desc { font-size: .82rem; color: #888; }
+.tg-sm-card .sm-desc { font-size: .82rem; color: #475569; }
 
 .tg-sm-h-data { background: linear-gradient(135deg, #2980b9, #3498db); }
 .tg-sm-h-finance { background: linear-gradient(135deg, #27ae60, #2ecc71); }
@@ -80,8 +79,6 @@ function nalkkul_sitemap_render($atts) {
 .tg-sm-h-calc { background: linear-gradient(135deg, #16a085, #1abc9c); }
 .tg-sm-h-util { background: linear-gradient(135deg, #34495e, #7f8c8d); }
 .tg-sm-h-blog { background: linear-gradient(135deg, #3498db, #1abc9c); }
-
-.tg-sm-cat-count { font-size: .78rem; color: #aaa; margin-top: 4px; }
 
 @media (max-width: 600px) {
     .tg-sitemap { padding: 24px 12px; }
@@ -100,8 +97,9 @@ function nalkkul_sitemap_render($atts) {
         </div>
         <div class="tg-sm-grid">
             <?php foreach ( $section['items'] as $item ) : ?>
-                <a href="<?php echo esc_url( home_url( $item[3] ) ); ?>" class="tg-sm-card">
-                    <span class="sm-icon"><?php echo esc_html( $item[0] ); ?></span>
+                <?php $item_url = str_starts_with( $item[3], 'http' ) ? $item[3] : home_url( $item[3] ); ?>
+                <a href="<?php echo esc_url( $item_url ); ?>" class="tg-sm-card">
+                    <span class="sm-icon" aria-hidden="true"><?php echo esc_html( $item[0] ); ?></span>
                     <span class="sm-title"><?php echo esc_html( $item[1] ); ?></span>
                     <span class="sm-desc"><?php echo esc_html( $item[2] ); ?></span>
                 </a>

@@ -224,6 +224,28 @@ function perf_yoast_breadcrumbs() {
 }
 add_action( 'generate_after_header', 'perf_yoast_breadcrumbs', 15 );
 
+/**
+ * Posts belong to a small set of tool guides, while the WordPress posts page is
+ * intentionally noindexed. Point the visible breadcrumb to the indexable tool
+ * hub instead of sending users and crawlers to the empty blog archive.
+ */
+function nalkkul_tool_hub_breadcrumb_for_posts( $links ) {
+    if ( ! is_singular( 'post' ) || ! is_array( $links ) ) {
+        return $links;
+    }
+
+    foreach ( $links as &$link ) {
+        if ( isset( $link['url'] ) && untrailingslashit( $link['url'] ) === untrailingslashit( home_url( '/blog/' ) ) ) {
+            $link['url']  = home_url( '/sitemap-page/' );
+            $link['text'] = '도구 모음';
+        }
+    }
+    unset( $link );
+
+    return $links;
+}
+add_filter( 'wpseo_breadcrumb_links', 'nalkkul_tool_hub_breadcrumb_for_posts' );
+
 function perf_breadcrumbs_css() {
     echo '<style>
 .tg-breadcrumbs-wrap {
@@ -239,8 +261,9 @@ function perf_breadcrumbs_css() {
     color: #888;
 }
 .tg-breadcrumbs a {
-    color: #666;
-    text-decoration: none;
+    color: #475569;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 .tg-breadcrumbs a:hover {
     color: #3498db;

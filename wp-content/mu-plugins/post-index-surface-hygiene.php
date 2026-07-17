@@ -12,7 +12,7 @@ function nalkkul_post_index_surface_topic_clusters() {
 	return array(
 		'stock_dashboard' => array( 716, 717, 718, 719, 720, 839 ),
 		'public_data_api' => array( 60, 737, 738, 739 ),
-		'air_quality'     => array( 1186, 1188, 1069, 737 ),
+		'air_quality'     => array( 1186, 1188, 737 ),
 		'health_tools'    => array( 1193, 738 ),
 		'real_estate'     => array( 1199 ),
 	);

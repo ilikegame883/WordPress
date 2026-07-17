@@ -255,9 +255,9 @@ function nalkkul_stock_render() {
     .tg-stock-header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #f0f0f0}
     .tg-stock-title{font-size:16px;font-weight:700;color:#333}
     .tg-stock-status{font-size:11px;padding:3px 8px;border-radius:10px;font-weight:600}
-    .tg-stock-status.open{background:#e8f5e9;color:#388e3c}
-    .tg-stock-status.pre{background:#fff8e1;color:#f9a825}
-    .tg-stock-status.closed{background:#f5f5f5;color:#999}
+    .tg-stock-status.open{background:#dcfce7;color:#166534}
+    .tg-stock-status.pre{background:#fef3c7;color:#854d0e}
+    .tg-stock-status.closed{background:#f1f5f9;color:#475569}
     .tg-stock-item{padding:12px 20px;border-bottom:1px solid #f8f8f8;display:flex;justify-content:space-between;align-items:center}
     .tg-stock-item:last-child{border-bottom:none}
     .tg-stock-name{font-size:14px;font-weight:600;color:#333}
@@ -267,20 +267,20 @@ function nalkkul_stock_render() {
     .tg-stock-up .tg-stock-price,.tg-stock-up .tg-stock-change{color:#d32f2f}
     .tg-stock-down .tg-stock-price,.tg-stock-down .tg-stock-change{color:#1565c0}
     .tg-stock-flat .tg-stock-price,.tg-stock-flat .tg-stock-change{color:#757575}
-    .tg-stock-section{padding:8px 20px 4px;font-size:12px;font-weight:700;color:#999;background:#fafafa}
-    .tg-stock-footer{padding:8px 20px;font-size:11px;color:#bbb;text-align:center;border-top:1px solid #f0f0f0}
-    .tg-stock-loading{padding:32px 20px;text-align:center;color:#999;font-size:14px}
+    .tg-stock-section{padding:8px 20px 4px;font-size:12px;font-weight:700;color:#475569;background:#fafafa}
+    .tg-stock-footer{padding:8px 20px;font-size:11px;color:#475569;text-align:center;border-top:1px solid #f0f0f0}
+    .tg-stock-loading{padding:32px 20px;text-align:center;color:#475569;font-size:14px}
     /* Dark mode */
     body.dark-mode .tg-stock{background:#1f2937;box-shadow:0 2px 12px rgba(0,0,0,.3)}
     body.dark-mode .tg-stock-header{border-bottom-color:#374151}
     body.dark-mode .tg-stock-title,body.dark-mode .tg-stock-name{color:#e4e4e7}
     body.dark-mode .tg-stock-item{border-bottom-color:#2d3748}
-    body.dark-mode .tg-stock-section{background:#16213e;color:#71717a}
-    body.dark-mode .tg-stock-footer{color:#52525b;border-top-color:#374151}
+    body.dark-mode .tg-stock-section{background:#16213e;color:#cbd5e1}
+    body.dark-mode .tg-stock-footer{color:#cbd5e1;border-top-color:#374151}
     body.dark-mode .tg-stock-flat .tg-stock-price,body.dark-mode .tg-stock-flat .tg-stock-change{color:#a1a1aa}
-    body.dark-mode .tg-stock-status.open{background:#1b3d2f;color:#66bb6a}
-    body.dark-mode .tg-stock-status.pre{background:#3e3516;color:#fbc02d}
-    body.dark-mode .tg-stock-status.closed{background:#2d3748;color:#71717a}
+    body.dark-mode .tg-stock-status.open{background:#14532d;color:#bbf7d0}
+    body.dark-mode .tg-stock-status.pre{background:#713f12;color:#fde68a}
+    body.dark-mode .tg-stock-status.closed{background:#334155;color:#e2e8f0}
     body.dark-mode .tg-stock-loading{color:#71717a}
     </style>
     <div class="tg-stock">

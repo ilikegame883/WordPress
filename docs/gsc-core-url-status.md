@@ -1,6 +1,6 @@
 # Search Console Core URL Status
 
-Last updated: 2026-07-16 20:05 KST
+Last updated: 2026-07-17 08:52 KST
 
 Purpose: track evidence for the core nalkkul.com URLs without treating Search Console indexing requests as the main lever.
 
@@ -12,6 +12,7 @@ Official references:
 
 ## Summary
 
+- 2026-07-17 live-site change note (not new GSC evidence): the sitemap surface was narrowed from 27 to 21 URLs, and the homepage/tool hub/About/air-quality cluster was materially updated. All 21 live URLs pass 200, index/follow, self-canonical, rendered-H1, metadata, and JSON-LD checks. The GSC counts below remain the 2026-07-16 pre-change snapshot; wait for a fresh crawl rather than resubmitting the already-accepted sitemap.
 - GSC OAuth MCP access works through `npx -y gsc-mcp-server`.
 - Property checked: `https://nalkkul.com/`; domain property `sc-domain:nalkkul.com` was also checked for performance data.
 - 2026-07-16 current-sitemap inspection: 27 URLs total, with 1 `Submitted and indexed`, 15 `Crawled - currently not indexed`, and 11 `URL is unknown to Google`.

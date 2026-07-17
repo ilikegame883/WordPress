@@ -1,6 +1,6 @@
 # AI Context
 
-Last updated: 2026-07-16 20:05 KST
+Last updated: 2026-07-17 08:52 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -33,39 +33,31 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Current Working Notes
 
-- The worktree already contains many modified, deleted, and untracked files. Treat unrelated changes as user-owned and do not revert them.
-- WordPress core files should stay untouched. Use child themes, custom plugins, MU plugins, WordPress settings, or WP-CLI.
-- Before broad database changes, create a database export under `wp-content/ai-backups/`.
+- The pre-existing change in `docs/search-engine-discovery.md` is user-owned and was not changed as part of the 2026-07-17 product-focus pass.
+- A pre-change DB export exists at `wp-content/ai-backups/nalkkul-before-product-focus-20260717-082120.sql`.
+- WordPress was moved from 7.0 beta to official 7.0.1 with WP-CLI. The 1,156 beta-only files were archived at `wp-content/ai-backups/nalkkul-beta-core-extras-20260717-093300.tar.gz` before removal; official core checksums now pass.
+- The public sitemap is now 21 URLs (14 pages + 7 posts), down from 27. Six stock-support posts are noindexed; protected stock dashboard page 693 remains structurally untouched.
+- `/air-quality/` is the flagship: full returned station data, numeric validation, average/range/valid counts, search, sort, CSV, and region URLs. Seoul 40, Incheon 43, and Gyeonggi 126 rows passed regression checks.
+- Before future broad DB changes, create another export under `wp-content/ai-backups/`.
 - AdSense task tracking belongs in `docs/adsense-checklist.md`; keep this file focused on cross-session memory.
 
 ## Next Recommended Steps
 
-- 2026-07-16 read-only GSC check of all 27 live sitemap URLs: homepage 1 indexed, 15 `Crawled - currently not indexed`, and 11 unknown to Google. The sitemap was downloaded successfully on 2026-07-10 with no warnings/errors, but every non-home core page still has a pre-remediation crawl date from 2026-05-26 through 2026-06-08.
-- Hold the cleaned surface stable through the first 14-day checkpoint around 2026-07-24. Do not resubmit the unchanged sitemap or repeat URL-level indexing requests. Recheck fresh crawl dates, non-home indexing, and Search Analytics once.
-- Use 2026-08-07 as the bounded 28-day decision point: continue if non-home indexing is clearly growing, narrow to the strongest 8-12 URLs if only one or two pages index, and pause AdSense-first investment if Google freshly crawls the cleaned pages but still indexes none of them.
-- Stop treating Search Console indexing requests as the main lever; unchanged URLs have already been requested many times and have not produced results.
-- Do not recommend live inspection/request indexing as the automatic next step after every site edit. Use Search Console mainly to collect diagnostics, crawl dates, discovered queries, and page-status evidence.
-- Request indexing at most once after a materially changed URL passes a clean live test. If the URL still does not index, work on page usefulness, internal links, search intent fit, and crawl priority instead of asking again.
-- Current GSC evidence is tracked in `docs/gsc-core-url-status.md`.
-- 2026-06-09 16:35 KST GSC evidence: direct `sitemap_index.xml` is submitted with `0` warnings/errors, the homepage is indexed, and inspected core/trust/tool URLs are crawlable but mostly still `Crawled - currently not indexed`.
-- 2026-06-15 15:31 KST GSC evidence: homepage was recrawled on 2026-06-12 and remains indexed, but the inspected core/trust/tool URLs did not get fresh crawls after 2026-06-09 and remain unindexed/unknown.
-- 2026-06-15 15:41 KST action after the waiting window: `/air-quality/` was strengthened with regional examples and `/hospital/` plus `/pharmacy/` now link back to the air-quality flow in a respiratory-symptom context.
-- 2026-06-15 user report after IndexNow/Naver checks: Bing shows `/air-quality/`, `/hospital/`, and `/pharmacy/` in IndexNow but with an error message; exact text is needed. Naver crawl and index reports both changed, but `/air-quality/` URL-specific crawl status is unknown.
-- 2026-06-18 11:41 KST GSC evidence: `/air-quality/`, `/hospital/`, and `/pharmacy/` still have no fresh Google crawl after the 2026-06-15 changes. Live technical checks pass and sitemap lastmod is current.
-- 2026-06-18 user checked Search Console UI: both Manual actions and Security issues show no detected problems. Treat the Google issue as crawl/index priority, not a manual/security block.
-- 2026-06-24 18:36 KST GSC evidence: homepage was freshly crawled on 2026-06-24 01:19 KST and remains indexed, but `/air-quality/`, `/hospital/`, `/pharmacy/`, `/rent-price/`, `/real-estate/`, and `/sitemap-page/` still show old crawl dates and remain unindexed. Live checks still pass, so treat this as severe crawl/index priority and discovery weakness rather than a technical block.
-- Non-Google discovery status is tracked in `docs/search-engine-discovery.md`; user confirmed Naver Search Advisor and Bing Webmaster Tools already have `sitemap_index.xml` submitted successfully.
-- Build small topic clusters around core tools. `/air-quality/` now has two query-focused supporting posts plus an older case-study/API post linked from the tool page and tool hub.
-- Kakao AdFit and Coupang output are paused while the cleaned index surface settles; do not restore them before the next AdSense-readiness decision.
-- In Search Console, prioritize status/query/crawl evidence over manual indexing requests; only consider a one-time request after a clearly material URL change.
-- Search Console MCP/config context changes were committed in `a3c802e35a` (`Configure Search Console MCP context`).
-- Homepage and tool hub now link directly to the new air-quality, health, and real-estate support guides. Tool hub raw CSS text was cleaned up.
-- Google Search Console MCP is now configured via OAuth and can see the `nalkkul.com` properties. The current chat session may still need restart before the `gsc` MCP appears as a native tool, but direct MCP calls already work.
-- Review the remaining dirty worktree by category before committing any MU plugin, verification-file, language-file, PWA, or root asset changes.
-- Use the local pre-commit hook backed by `scripts/pre-commit-secrets-check.sh` to prevent accidental staged secrets.
-- Keep future session notes brief; archive details into topic-specific docs when they grow beyond a few bullets.
-- Public blog/archive/search listings now exclude Yoast-noindexed posts, public post/archive metadata no longer emits broad author/category/tag/comment links, and Yoast Article schema topics are normalized toward public-data/tool clusters during AdSense review.
-- Final live review-surface smoke audit passed on 2026-06-09, except Search Console coverage still needs separate evidence; About page and footer were cleaned up during that pass.
+- Keep the materially changed 21-URL surface stable. Do not resubmit the accepted direct sitemap or repeat URL-level indexing requests.
+- Around 2026-07-31, recheck Search Console once for new crawl dates, non-home indexing, and Search Analytics rows. The 2026-07-16 snapshot (1 indexed, 15 crawled-not-indexed, 11 unknown) predates this pass.
+- Use roughly 2026-08-14 as the 28-day decision point: continue if non-home indexing grows; narrow further only with fresh evidence; pause AdSense resubmission if Google freshly crawls the flagship cluster but still indexes none of it.
+- Keep `/air-quality/`, the 2026-07-17 case post, the official behavior guide, and the implementation record as the primary topic cluster. Do not publish generic volume content.
+- Do not re-enable automated stock posts, entertainment plugins, Kakao AdFit, or Coupang placements while this review surface settles.
+- Current GSC evidence remains in `docs/gsc-core-url-status.md`; AdSense task state is in `docs/adsense-checklist.md`.
+- Before any future commit, run `scripts/pre-commit-secrets-check.sh` and exclude the unrelated `docs/search-engine-discovery.md` change unless the user explicitly includes it.
+
+## 2026-07-17 Handoff
+
+- WordPress objects updated: pages 350/506/559/654; posts 737/1186/1188; Yoast noindex on posts 716-720 and 839; primary menu term 114 reduced to items 1157/1161/1158/1164/1165. Page 693 content was not changed.
+- Product/UX files changed: `air-quality.php`, `homepage-sections.php`, `performance.php`, `sitemap-page.php`, `social-share.php`, `seo-schema.php`, `related-posts.php`, `post-index-surface-hygiene.php`, `weather-widget.php`, `stock-widget.php`, and `sidebar-widgets.php` under `wp-content/mu-plugins/`.
+- Platform changes: WordPress 7.0.1; Ad Inserter 2.8.17; Jetpack Boost 4.6.3; Site Kit 1.183.0; WP Super Cache 3.1.1; Yoast SEO 28.0.
+- Checks run: PHP lint, scoped `git diff --check` for project edits, secret scan, official core checksums, DB check, Yoast reindex, 21-URL live crawl/metadata/JSON-LD/internal-link audit, three-region API/AJAX checks, Playwright mobile search/sort/download/region-switch flow, and Lighthouse. A whole-tree whitespace check is not used for the official core package because upstream generated files contain trailing whitespace while still matching official checksums.
+- No sitemap resubmission, Search Console indexing request, AdSense review request, or commit was performed in this pass.
 
 ## Session Notes
 

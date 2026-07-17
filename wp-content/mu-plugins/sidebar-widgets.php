@@ -220,7 +220,7 @@ class Thisgun_Popular_Posts_Widget extends WP_Widget {
             }
             .nalkkul-popular-list .tpl-meta {
                 font-size: 0.75em;
-                color: #999;
+                color: #475569;
                 margin-top: 2px;
             }
         </style>
@@ -310,7 +310,7 @@ class Thisgun_Auth_Widget extends WP_Widget {
             }
             .tg-auth-widget .tg-aw-register:hover { background: #c0392b; }
             .tg-auth-widget .tg-aw-desc {
-                font-size: 12px; color: #999; margin-top: 10px;
+                font-size: 12px; color: #475569; margin-top: 10px;
             }
             /* 로그인 후 프로필 */
             .tg-auth-widget .tg-aw-profile { display: flex; align-items: center; gap: 12px; text-align: left; }
@@ -324,7 +324,7 @@ class Thisgun_Auth_Widget extends WP_Widget {
                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
             .tg-auth-widget .tg-aw-email {
-                font-size: 11px; color: #999; margin-top: 2px;
+                font-size: 11px; color: #475569; margin-top: 2px;
                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             }
             .tg-auth-widget .tg-aw-links {
