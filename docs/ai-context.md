@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-21 - Requested commit and API transport diagnosis
+
+- Committed the completed air-quality fix, isolated tests, AGENTS strategy rules and related diagnostic docs as `8724ffc609` (`Fix air quality freshness and document AdSense recovery plan`). PHP regression tests (42), lint, staged whitespace and `scripts/pre-commit-secrets-check.sh` passed. Pre-existing `custom-auth.php` and `docs/search-engine-discovery.md` changes were excluded and preserved.
+- Continued read-only API diagnosis: authenticated AirKorea native cURL completed DNS/TCP/TLS (~0.021s TLS) but received zero bytes and timed out at 25s. Same key/host pharmacy service succeeded in ~0.349s with HTTP 200/API code 00; AirKorea forecast also timed out. This narrows the failure without proving AirKorea authorization or assigning a provider/network/account cause.
+- Official service metadata/error guidance and current AirKorea notices checked. An old 2025 restoration notice and individual station maintenance do not establish the present failure cause. Actual fresh collection remains unresolved.
+- No connected document/browser session was available; plugin discovery did not establish a portal-account connector. Added `docs/air-quality-api-diagnosis-2026-10-21.md` with sanitized evidence, decision branches and a read-only prompt for the user's browser Codex to inspect service approval/expiry/quota and at most one portal test. No key, key-bearing URL, cookie or raw response stored.
+- Follow-up documentation is recorded separately under commit message `Document AirKorea timeout diagnosis and browser handoff`: this file, `docs/adsense-checklist.md`, and the new API diagnosis document only. No further production code/content/configuration changes, broad DB writes, submissions or external messages. Next: run the prepared portal-account inspection in the authenticated browser and use its actual result to select the recovery action; do not repeat the Google live test or rotate keys without evidence/approval.
+
 ### 2026-10-21 - Evidence-based AdSense strategy and agent rules
 
 - At the user's request, audited current live pages and Google official policies and revised `AGENTS.md`. Search indexing is no longer treated as a universal AdSense eligibility prerequisite; noindex is explicitly separated from unpublishing and review exclusion.
@@ -70,7 +78,7 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Next Recommended Steps
 
-- Air-quality freshness/cache-warning implementation is deployed; see the implementation note below and `docs/adsense-strategy-2026-10-21.md`. Actual upstream calls still time out. Check portal service approval/quota/notices and network-path evidence without exposing keys, then verify a real successful collection and advancing measurement time. Do not confuse mocked recovery or HTTP 200 fallback with fresh collection.
+- Air-quality freshness/cache-warning implementation is deployed and committed as `8724ffc609`. Actual AirKorea calls still time out while the same key's pharmacy request succeeds. Use the read-only browser prompt in `docs/air-quality-api-diagnosis-2026-10-21.md` to inspect portal service approval/expiry/quota; no connected authenticated browser session is available here. Then verify real server collection and advancing measurement time. Do not confuse mocked recovery or HTTP 200 fallback with fresh collection.
 - Continue the remaining content/code contradictions, public URL inventory, and flagship real-user task verification in `docs/adsense-checklist.md`. These broader content changes have not been implemented in the current pass.
 - Obtain fresh authenticated GSC evidence before making statements about current indexing. Do not resubmit the accepted direct sitemap or repeat URL-level indexing requests. July results and expired August checkpoints do not establish October status.
 - Use the working `/air-quality/` cluster as a starting asset and verify its usefulness with real tasks. Do not publish generic volume content or invent operator experience.
