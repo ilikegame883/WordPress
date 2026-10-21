@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Air Quality (미세먼지)
  * Description: 에어코리아 대기오염정보 실시간 조회 (shortcode: [nalkkul_airquality])
  * Author: Nalkkul
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -51,17 +51,54 @@ function nalkkul_aq_overall_grade( $pm10_level, $pm25_level ) {
     return isset( $map[ $max ] ) ? $map[ $max ] : $map[0];
 }
 
+// API measurement times are Korean local time, independent of WordPress timezone.
+function nalkkul_aq_measurement_timestamp( $value ) {
+    if ( ! is_string( $value ) || ! preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/D', $value ) ) {
+        return 0;
+    }
+    $date = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $value, new DateTimeZone( 'Asia/Seoul' ) );
+    return $date && $date->format( 'Y-m-d H:i' ) === $value ? $date->getTimestamp() : 0;
+}
+
 function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason = '' ) {
     if ( ! is_array( $data ) ) {
         return $data;
     }
 
-    $data['is_stale']   = (bool) $is_stale;
+    // Re-evaluate age on cache hits too; a successful download can itself contain old data.
+    $times = array();
+    $unknown_time = false;
+    foreach ( $data['stations'] ?? array() as $station ) {
+        $timestamp = nalkkul_aq_measurement_timestamp( $station['dataTime'] ?? '' );
+        if ( $timestamp ) {
+            $times[] = $timestamp;
+        } else {
+            $unknown_time = true;
+        }
+    }
+    $oldest = $times ? min( $times ) : 0;
+    $newest = $times ? max( $times ) : 0;
+    $age_reason = '';
+    if ( ! $oldest || $unknown_time ) {
+        $age_reason = '일부 측정 시각을 확인할 수 없어 최신성을 보장할 수 없습니다.';
+    } elseif ( $newest > time() + 300 ) {
+        $age_reason = '제공기관 측정 시각이 현재보다 미래로 표시되어 확인이 필요합니다.';
+    } elseif ( time() - $oldest > 7200 ) {
+        // Site warning threshold, not an official AirKorea freshness guarantee.
+        $age_reason = '2시간이 지난 측정값이 포함되어 있습니다. 현재 상황과 다를 수 있습니다.';
+    }
+
+    $data['measurement_at_ts'] = $oldest;
+    $data['measurement_label'] = $oldest ? wp_date( 'Y-m-d H:i', $oldest, new DateTimeZone( 'Asia/Seoul' ) ) : '';
+    if ( $newest > $oldest ) {
+        $data['measurement_label'] .= ' ~ ' . wp_date( 'Y-m-d H:i', $newest, new DateTimeZone( 'Asia/Seoul' ) );
+    }
+    $data['is_stale'] = $is_stale || ! empty( $data['is_stale'] ) || '' !== $age_reason;
     $data['source_name'] = '한국환경공단 에어코리아 대기오염정보 API';
     $data['source_url']  = 'https://www.airkorea.or.kr/';
 
-    if ( $is_stale ) {
-        $data['stale_reason'] = $stale_reason;
+    if ( $data['is_stale'] ) {
+        $data['stale_reason'] = $stale_reason ?: ( $data['stale_reason'] ?? $age_reason );
     } else {
         unset( $data['stale_reason'] );
     }
@@ -69,14 +106,36 @@ function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason =
     return $data;
 }
 
+// Dynamic HTML must not outlive the 30-minute data cache or hide an outage notice.
+add_action( 'template_redirect', 'nalkkul_aq_disable_page_cache', 0 );
+function nalkkul_aq_disable_page_cache() {
+    $post = get_queried_object();
+    if ( ! is_singular() || ! $post || ! has_shortcode( $post->post_content ?? '', 'nalkkul_airquality' ) ) {
+        return;
+    }
+    if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+        define( 'DONOTCACHEPAGE', true );
+    }
+    nocache_headers();
+    header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
+    header( 'X-Accel-Expires: 0' );
+}
+
 function nalkkul_aq_get_last_success( $sido, $stale_reason ) {
     $fallback = get_option( 'nalkkul_aq_fallback_' . md5( $sido ) );
 
-    if ( ! is_array( $fallback ) || empty( $fallback ) ) {
+    if ( ! is_array( $fallback ) || empty( $fallback['stations'] ) ) {
         return null;
     }
 
     return nalkkul_aq_apply_data_status( $fallback, true, $stale_reason );
+}
+
+function nalkkul_aq_unavailable( $sido, $code, $reason ) {
+    // Back off for five minutes instead of waiting on the same failing API for every visitor.
+    set_transient( 'nalkkul_aq_retry_' . md5( $sido ), $reason, 300 );
+    $fallback = nalkkul_aq_get_last_success( $sido, $reason );
+    return null !== $fallback ? $fallback : new WP_Error( $code, $reason . ' 현재 표시할 저장 자료가 없습니다. 잠시 후 다시 확인해 주세요.' );
 }
 
 /* ──────────────────────────────────────────────
@@ -84,10 +143,6 @@ function nalkkul_aq_get_last_success( $sido, $stale_reason ) {
  * ────────────────────────────────────────────── */
 
 function nalkkul_aq_fetch_data( $sido = '서울' ) {
-    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
-        return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
-    }
-
     $valid = nalkkul_aq_sido_list();
     if ( ! in_array( $sido, $valid, true ) ) {
         $sido = '서울';
@@ -95,8 +150,18 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
 
     $cache_key = 'nalkkul_aq_' . md5( $sido );
     $cached = get_transient( $cache_key );
-    if ( false !== $cached ) {
+    if ( is_array( $cached ) && ! empty( $cached['stations'] ) ) {
         return nalkkul_aq_apply_data_status( $cached );
+    }
+
+    $retry_key = 'nalkkul_aq_retry_' . md5( $sido );
+    $retry_reason = get_transient( $retry_key );
+    if ( is_string( $retry_reason ) && '' !== $retry_reason ) {
+        $fallback = nalkkul_aq_get_last_success( $sido, $retry_reason );
+        return null !== $fallback ? $fallback : new WP_Error( 'api_backoff', $retry_reason . ' 현재 표시할 저장 자료가 없습니다. 잠시 후 다시 확인해 주세요.' );
+    }
+    if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
+        return nalkkul_aq_unavailable( $sido, 'no_key', '공공데이터 연결 설정을 확인 중입니다.' );
     }
 
     $url = 'https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty'
@@ -107,36 +172,25 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
          . '&sidoName=' . rawurlencode( $sido )
          . '&ver=1.0';
 
-    $resp = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
+    // Brief in-flight guard also lets concurrent visitors use the labeled saved result.
+    set_transient( $retry_key, '제공기관의 새 자료를 확인 중입니다.', 30 );
+    $resp = wp_remote_get( $url, array( 'timeout' => 8, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
 
     if ( is_wp_error( $resp ) || wp_remote_retrieve_response_code( $resp ) !== 200 ) {
-        $fallback = nalkkul_aq_get_last_success( $sido, '현재 공공데이터 API에 연결하지 못했습니다.' );
-        if ( null !== $fallback ) {
-            return $fallback;
-        }
-        return new WP_Error( 'api_fail', '대기오염 정보를 불러올 수 없습니다.' );
+        return nalkkul_aq_unavailable( $sido, 'api_fail', '현재 공공데이터 API에 연결하지 못했습니다.' );
     }
 
     $body = json_decode( wp_remote_retrieve_body( $resp ), true );
     $result_code = isset( $body['response']['header']['resultCode'] ) ? (string) $body['response']['header']['resultCode'] : '';
     if ( '00' !== $result_code ) {
-        $fallback = nalkkul_aq_get_last_success( $sido, '현재 공공데이터 API가 정상 응답을 반환하지 않았습니다.' );
-        if ( null !== $fallback ) {
-            return $fallback;
-        }
-        return new WP_Error( 'api_response', '대기오염 정보 제공기관이 정상 응답을 반환하지 않았습니다.' );
+        return nalkkul_aq_unavailable( $sido, 'api_response', '현재 공공데이터 API가 정상 응답을 반환하지 않았습니다.' );
     }
 
     $items = $body['response']['body']['items'] ?? array();
-    $total_count = isset( $body['response']['body']['totalCount'] ) ? intval( $body['response']['body']['totalCount'] ) : count( $items );
-
-    if ( empty( $items ) ) {
-        $fallback = nalkkul_aq_get_last_success( $sido, '현재 공공데이터 API 응답에 측정값이 없습니다.' );
-        if ( null !== $fallback ) {
-            return $fallback;
-        }
-        return new WP_Error( 'no_data', '데이터가 없습니다.' );
+    if ( ! is_array( $items ) || empty( $items ) ) {
+        return nalkkul_aq_unavailable( $sido, 'no_data', '현재 공공데이터 API 응답에 측정값이 없습니다.' );
     }
+    $total_count = isset( $body['response']['body']['totalCount'] ) ? intval( $body['response']['body']['totalCount'] ) : count( $items );
 
     // Parse stations
     $stations = array();
@@ -146,6 +200,9 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
     $pm25_cnt = 0;
 
     foreach ( $items as $item ) {
+        if ( ! is_array( $item ) || empty( $item['stationName'] ) || ! is_string( $item['stationName'] ) ) {
+            continue;
+        }
         $pm10 = isset( $item['pm10Value'] ) && is_numeric( $item['pm10Value'] ) && floatval( $item['pm10Value'] ) >= 0 ? intval( $item['pm10Value'] ) : null;
         $pm25 = isset( $item['pm25Value'] ) && is_numeric( $item['pm25Value'] ) && floatval( $item['pm25Value'] ) >= 0 ? intval( $item['pm25Value'] ) : null;
         $o3   = isset( $item['o3Value'] )   && is_numeric( $item['o3Value'] )   && floatval( $item['o3Value'] ) >= 0 ? floatval( $item['o3Value'] ) : null;
@@ -162,6 +219,10 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
             'pm25_grade' => nalkkul_aq_pm25_grade( $pm25 ),
             'dataTime'   => $item['dataTime'] ?? '',
         );
+    }
+
+    if ( empty( $stations ) ) {
+        return nalkkul_aq_unavailable( $sido, 'invalid_data', '현재 공공데이터 API의 측정소 자료를 해석할 수 없습니다.' );
     }
 
     $avg_pm10 = $pm10_cnt > 0 ? round( $pm10_sum / $pm10_cnt ) : null;
@@ -204,7 +265,8 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
             nalkkul_aq_pm25_grade( $avg_pm25 )['level']
         ),
         'dataTime'   => ! empty( $stations ) ? $stations[0]['dataTime'] : '',
-        'fetched_at' => current_time( 'mysql' ),
+        'fetched_at' => current_time( 'mysql' ), // Retain legacy field for existing integrations.
+        'fetched_at_ts' => time(),
         'count'      => count( $stations ),
         'total_count'=> $total_count,
         'stats'      => $stats,
@@ -212,8 +274,10 @@ function nalkkul_aq_fetch_data( $sido = '서울' ) {
 
     $data = nalkkul_aq_apply_data_status( $data );
 
-    $ttl = defined('NALKKUL_CACHE_AIR') ? NALKKUL_CACHE_AIR : 1800; set_transient( $cache_key, $data, $ttl );
+    $ttl = defined( 'NALKKUL_CACHE_AIR' ) ? max( 1, min( 1800, (int) NALKKUL_CACHE_AIR ) ) : 1800;
+    set_transient( $cache_key, $data, $ttl );
     update_option( 'nalkkul_aq_fallback_' . md5( $sido ), $data, false );
+    delete_transient( $retry_key );
 
     return $data;
 }
@@ -226,6 +290,7 @@ add_action( 'wp_ajax_nalkkul_aq_fetch',        'nalkkul_aq_ajax_handler' );
 add_action( 'wp_ajax_nopriv_nalkkul_aq_fetch',  'nalkkul_aq_ajax_handler' );
 
 function nalkkul_aq_ajax_handler() {
+    nocache_headers();
     $sido = isset( $_GET['sido'] ) ? sanitize_text_field( wp_unslash( $_GET['sido'] ) ) : '서울';
     $data = nalkkul_aq_fetch_data( $sido );
 
@@ -245,11 +310,21 @@ function nalkkul_aq_ajax_handler() {
  * ────────────────────────────────────────────── */
 
 function nalkkul_aq_render_content( $data ) {
+    $data = nalkkul_aq_apply_data_status( $data );
     $overall         = $data['overall'];
     $stats           = isset( $data['stats'] ) && is_array( $data['stats'] ) ? $data['stats'] : array();
     $is_stale       = ! empty( $data['is_stale'] );
-    $measurement_at = $data['dataTime'] ?? '';
-    $fetched_at     = $data['fetched_at'] ?? '';
+    $measurement_at = $data['measurement_label'] ?? '';
+    $fetched_at_ts = $data['fetched_at_ts'] ?? 0;
+    if ( ! $fetched_at_ts && ! empty( $data['fetched_at'] ) ) {
+        // Older snapshots used current_time('mysql'), i.e. the WordPress site timezone.
+        try {
+            $fetched_at_ts = ( new DateTimeImmutable( $data['fetched_at'], wp_timezone() ) )->getTimestamp();
+        } catch ( Exception $e ) {
+            $fetched_at_ts = 0;
+        }
+    }
+    $fetched_at = $fetched_at_ts ? wp_date( 'Y-m-d H:i:s', $fetched_at_ts, new DateTimeZone( 'Asia/Seoul' ) ) : '';
     $source_name    = $data['source_name'] ?? '한국환경공단 에어코리아 대기오염정보 API';
     $source_url     = $data['source_url'] ?? 'https://www.airkorea.or.kr/';
     $table_title_id = wp_unique_id( 'taq-stations-title-' );
@@ -257,23 +332,28 @@ function nalkkul_aq_render_content( $data ) {
     $filter_id      = wp_unique_id( 'taq-station-filter-' );
     $status_id      = wp_unique_id( 'taq-tool-status-' );
     ?>
+    <div class="taq-age-warning taq-data-notice taq-data-notice--stale" role="status" hidden data-measured-at="<?php echo esc_attr( $data['measurement_at_ts'] ); ?>">
+        <strong>최신 데이터 아님</strong>
+        <span>표시 중인 측정값이 2시간 이상 경과했습니다. 페이지를 다시 열어 갱신 여부를 확인해 주세요.</span>
+    </div>
     <?php if ( $is_stale ) : ?>
     <div class="taq-data-notice taq-data-notice--stale" role="status">
         <strong>최신 데이터 아님</strong>
         <span><?php echo esc_html( $data['stale_reason'] ?? '현재 API에서 새 측정값을 확인하지 못했습니다.' ); ?> 마지막으로 정상 수집한 측정값을 표시합니다.</span>
         <span>자료 출처: <a href="<?php echo esc_url( $source_url ); ?>"><?php echo esc_html( $source_name ); ?></a></span>
-        <span>측정 시각: <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
+        <span>측정 시각 (한국시간 KST): <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
         <?php if ( $fetched_at ) : ?>
-            <span>마지막 저장 시각: <?php echo esc_html( $fetched_at ); ?></span>
+            <span>마지막 수집 시각 (한국시간 KST): <?php echo esc_html( $fetched_at ); ?></span>
         <?php endif; ?>
     </div>
     <?php else : ?>
     <div class="taq-data-notice">
         <span>자료 출처: <a href="<?php echo esc_url( $source_url ); ?>"><?php echo esc_html( $source_name ); ?></a></span>
-        <span>측정 시각: <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
+        <span>측정 시각 (한국시간 KST): <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
         <span>API 측정소: <?php echo esc_html( $data['count'] ); ?>곳<?php if ( ! empty( $data['total_count'] ) && intval( $data['total_count'] ) !== intval( $data['count'] ) ) : ?> / 전체 <?php echo esc_html( $data['total_count'] ); ?>곳<?php endif; ?></span>
     </div>
     <?php endif; ?>
+    <p class="taq-selector-help">측정·수집 시각은 한국시간(KST)입니다. 조회 결과는 최대 30분간 재사용하며, 측정 후 2시간이 지난 값이 있으면 지연 자료로 표시합니다. 연결 실패 시 마지막 수집 자료를 표시하고 5분 뒤 다음 조회부터 재시도합니다.</p>
 
     <!-- Hero -->
     <div class="taq-hero">
@@ -407,6 +487,7 @@ function nalkkul_aq_styles() {
     .taq-data-notice--stale{align-items:flex-start;border-color:#f59e0b;background:#fffbeb;color:#78350f}
     .taq-data-notice--stale strong{font-size:13px;color:#b45309}
     .taq-data-notice--stale a{color:#92400e}
+    .taq-age-warning[hidden]{display:none}
 
     /* Hero */
     .taq-hero{display:flex;align-items:center;gap:24px;padding:28px 32px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.05);margin-bottom:16px}
@@ -583,6 +664,19 @@ function nalkkul_aq_shortcode( $atts ) {
         var box = document.getElementById('taq-content');
         var spinner = document.getElementById('taq-spinner');
         if(!wrap||!sel||!box) return;
+        var displayedSido = sel.value;
+
+        // An open tab can outlive its data. Warn locally without auto-refreshing ads/API calls.
+        function checkAge(){
+            var notice = box.querySelector('.taq-age-warning');
+            if(!notice) return;
+            var measured = Number(notice.dataset.measuredAt);
+            var alreadyStale = box.querySelector('.taq-data-notice--stale:not(.taq-age-warning)');
+            notice.hidden = !!alreadyStale || !measured || Date.now()/1000 - measured <= 7200;
+        }
+        checkAge();
+        setInterval(checkAge, 60000);
+        document.addEventListener('visibilitychange', checkAge);
 
         function setStatus(message){
             var status = box.querySelector('.taq-tool-status');
@@ -694,39 +788,48 @@ function nalkkul_aq_shortcode( $atts ) {
 
             var xhr = new XMLHttpRequest();
             xhr.open('GET', '<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>?action=nalkkul_aq_fetch&sido=' + encodeURIComponent(sido));
-            xhr.onload = function(){
+            xhr.timeout = 15000;
+            function finish(){
                 spinner.style.display = 'none';
                 box.style.opacity = '1';
                 box.setAttribute('aria-busy', 'false');
                 sel.disabled = false;
+            }
+            function showError(message){
+                finish();
+                // Keep the previous result, selector and CSV region consistent after a failed switch.
+                sel.value = displayedSido;
+                var oldError = box.querySelector('.taq-request-error');
+                if(oldError) oldError.remove();
+                var error = document.createElement('div');
+                error.className = 'taq-error taq-request-error';
+                error.setAttribute('role', 'alert');
+                error.textContent = message + (box.querySelector('.taq-table') ? ' 이전 지역의 자료를 유지합니다.' : '');
+                box.prepend(error);
+                checkAge();
+            }
+            xhr.onload = function(){
+                finish();
                 try {
                     var res = JSON.parse(xhr.responseText);
-                    if(res.success && res.data.html){
+                    if(xhr.status === 200 && res.success && res.data && res.data.html){
                         box.innerHTML = res.data.html;
+                        displayedSido = sido;
                         updateRegionUrl();
+                        checkAge();
                         setStatus(sido + ' 측정소 데이터를 불러왔습니다.');
                     } else {
-                        var apiError = document.createElement('div');
-                        apiError.className = 'taq-error';
-                        apiError.textContent = typeof res.data === 'string' ? res.data : '데이터를 불러올 수 없습니다.';
-                        box.replaceChildren(apiError);
+                        showError(typeof res.data === 'string' ? res.data : '데이터를 불러올 수 없습니다.');
                     }
                 } catch(e){
-                    var parseError = document.createElement('div');
-                    parseError.className = 'taq-error';
-                    parseError.textContent = '응답을 처리하는 중 오류가 발생했습니다.';
-                    box.replaceChildren(parseError);
+                    showError('응답을 처리하는 중 오류가 발생했습니다.');
                 }
             };
             xhr.onerror = function(){
-                spinner.style.display = 'none';
-                box.style.opacity = '1';
-                box.setAttribute('aria-busy', 'false');
-                sel.disabled = false;
-                var networkError = document.createElement('div');
-                networkError.className = 'taq-error';
-                networkError.textContent = '네트워크 오류가 발생했습니다.';
-                box.replaceChildren(networkError);
+                showError('네트워크 오류가 발생했습니다.');
+            };
+            xhr.ontimeout = function(){
+                showError('응답 대기 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.');
             };
             xhr.send();
         });

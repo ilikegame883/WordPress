@@ -1,6 +1,33 @@
 # AI Context
 
-Last updated: 2026-07-17 08:52 KST
+### 2026-10-21 - Evidence-based AdSense strategy and agent rules
+
+- At the user's request, audited current live pages and Google official policies and revised `AGENTS.md`. Search indexing is no longer treated as a universal AdSense eligibility prerequisite; noindex is explicitly separated from unpublishing and review exclusion.
+- All 21 live sitemap URLs passed HTTP 200/meta index-follow/self-canonical checks. WordPress currently has 112 published posts/pages, including 91 explicitly noindexed objects; this is a public-scope inventory, not a finding that all 91 are low quality.
+- Found concrete accuracy issues: post 738's region codes and fallback/API explanation contradict deployed pharmacy code; `/rent-price/` contains unsourced tax/legal assertions requiring a current primary-source review; `/test.php` is an empty 200. The flagship air-quality page still serves measured data and useful range/completeness output.
+- Owner's 2026-10-21 screenshots show GSC All known pages, updated 2026-10-12: 46 crawled-not-indexed, 3 redirects, 3 not found, 2 noindex, 0 other 4xx; 54 not indexed / 1 indexed. AdSense wording remains `가치가 별로 없는 콘텐츠`. Review date/restrictions and indexed URL remain unknown. Core screenshot crawl dates are May/June, before July changes; do not assume Google evaluated improved versions.
+- Screenshots show validation passed 2026-09-15 but 46 affected URLs remain; never equate validation passed with indexing. Live rechecks found the four June-8 tool/hub URLs still 200/index-follow/self canonical, while `/safety/` and `/real-estate-dashboard/` are 404 and `/blog/` is noindex. Local Nginx access logs were unreadable, so recent verified crawler requests remain unconfirmed.
+- The subsequently supplied `/air-quality/` inspection confirms June 8 14:03:17, smartphone, successful fetch, crawl/index allowed and Google selecting the inspected URL as canonical. It is saved crawl data, not a live test. `No referring sitemap` and `/blog/` referral do not establish a block; fresh live page sitemap includes `/air-quality/` and July lastmod. Added this interpretation to AGENTS and diagnostic docs; do not ask again for the same screenshot or recommend another sitemap submission.
+- Owner relayed browser Codex's completed Google live inspection around 18:12-18:13 KST: HTTP 200, allowed, all resources loaded, no console error, rendered table and controls. Treat current manual access/rendering check as completed; do not repeat it. Actual indexing and ordinary crawler recrawl remain separate. Referenced Windows screenshot files were not directly accessible here.
+- Freshness follow-up around 18:23 KST reproduced 10:00 air data with no warning on the ordinary page, but API-failure/last-success stale warnings on query-bypass and AJAX. TTL is 1,800s; Seoul transient absent; API failure cause unconfirmed. Next priority is data refresh plus ordinary-page fallback/cache-warning consistency, followed by documented content defects. No production code/content was changed by this diagnostic.
+- Added `docs/adsense-strategy-2026-10-21.md` with evidence, hypotheses, priorities, completion criteria, and official sources. Updated the checklist's current rules and removed routine indexing-request tasks.
+- Checks: live sitemap/page/robots/ads responses, WordPress read-only object counts and source-content comparison, official policy browsing, and documentation diff review. No live content/settings/visibility, code, DB, indexing submissions, or AdSense requests changed.
+- Preserved the pre-existing September context note, `docs/search-engine-discovery.md`, and `custom-auth.php` changes. Next: fix reproduced freshness/fallback-warning and content/code contradictions; audit public URLs; track ordinary crawl/index evidence as available. URL inspection, live test and exclusion breakdown are already supplied; do not ask for them again without a new diagnostic reason.
+
+### 2026-09-10 - Administrator password reset
+
+- Reset the WordPress password for administrator account `nalkkul` (user ID 1) at the user's explicit request.
+- No password or credential was written to this context file.
+- Verified the account still has the `administrator` role with WP-CLI after the reset.
+- Diagnosed the reported custom-login error as a stale nonce from Nginx FastCGI caching `/login/`.
+- Updated `wp-content/mu-plugins/custom-auth.php` so login, registration, password-reset, and profile pages set WordPress/no-store cache headers and `DONOTCACHEPAGE`.
+- Ran PHP lint, flushed the WordPress object cache, and verified a fresh public login page can authenticate `nalkkul` successfully through the AJAX endpoint.
+- The pre-existing cache entry for the queryless `/login/` URL may remain for up to its configured 30-minute TTL; use a cache-busting query once, then change the password to a private value stored in a password manager.
+- Performed a read-only compromise triage: WordPress core checksums pass; no PHP files exist under uploads; only the two known administrator accounts exist; Wordfence recorded automated login failures but no security/audit/file-modification events; Wordfence is currently inactive, so its logs stop at 2026-04-22.
+- The two `curl` sessions created by diagnostic login tests were removed; one Chrome session remains for the administrator account.
+- A legacy root `test.php` contains only `exit; phpinfo();` and returns an empty 200 response; it is not an active backdoor based on its contents but should be removed as unnecessary public PHP after user confirmation.
+
+Last updated: 2026-10-21 KST
 
 This file is the short handoff memory for AI assistants working on nalkkul.com. It exists because chat history may disappear, compact, or fail to carry across tools.
 
@@ -43,12 +70,13 @@ It is okay to link to this page from menus, hub pages, and related content.
 
 ## Next Recommended Steps
 
-- Keep the materially changed 21-URL surface stable. Do not resubmit the accepted direct sitemap or repeat URL-level indexing requests.
-- Around 2026-07-31, recheck Search Console once for new crawl dates, non-home indexing, and Search Analytics rows. The 2026-07-16 snapshot (1 indexed, 15 crawled-not-indexed, 11 unknown) predates this pass.
-- Use roughly 2026-08-14 as the 28-day decision point: continue if non-home indexing grows; narrow further only with fresh evidence; pause AdSense resubmission if Google freshly crawls the flagship cluster but still indexes none of it.
-- Keep `/air-quality/`, the 2026-07-17 case post, the official behavior guide, and the implementation record as the primary topic cluster. Do not publish generic volume content.
-- Do not re-enable automated stock posts, entertainment plugins, Kakao AdFit, or Coupang placements while this review surface settles.
-- Current GSC evidence remains in `docs/gsc-core-url-status.md`; AdSense task state is in `docs/adsense-checklist.md`.
+- Air-quality freshness/cache-warning implementation is deployed; see the implementation note below and `docs/adsense-strategy-2026-10-21.md`. Actual upstream calls still time out. Check portal service approval/quota/notices and network-path evidence without exposing keys, then verify a real successful collection and advancing measurement time. Do not confuse mocked recovery or HTTP 200 fallback with fresh collection.
+- Continue the remaining content/code contradictions, public URL inventory, and flagship real-user task verification in `docs/adsense-checklist.md`. These broader content changes have not been implemented in the current pass.
+- Obtain fresh authenticated GSC evidence before making statements about current indexing. Do not resubmit the accepted direct sitemap or repeat URL-level indexing requests. July results and expired August checkpoints do not establish October status.
+- Use the working `/air-quality/` cluster as a starting asset and verify its usefulness with real tasks. Do not publish generic volume content or invent operator experience.
+- Consider AdSense review after material corrections, functional/policy checks, publisher review, and account restrictions are satisfied. Search indexing is an acquisition goal, not a hard eligibility gate.
+- Automated stock posts and unrelated entertainment remain outside the current utility strategy; monetization must follow the site's public-content/policy audit.
+- Historical GSC evidence remains in `docs/gsc-core-url-status.md`; current readiness tasks are at the top of `docs/adsense-checklist.md`.
 - Before any future commit, run `scripts/pre-commit-secrets-check.sh` and exclude the unrelated `docs/search-engine-discovery.md` change unless the user explicitly includes it.
 
 ## 2026-07-17 Handoff
@@ -60,6 +88,15 @@ It is okay to link to this page from menus, hub pages, and related content.
 - No sitemap resubmission, Search Console indexing request, or AdSense review request was performed. Product changes were committed as `de6a5107e0`; the official WordPress 7.0.1 core update was committed separately as `d1a7b7543c`.
 
 ## Session Notes
+
+### 2026-10-21 - Air-quality freshness and cache-warning implementation
+
+- User authorized implementation after diagnosis. Updated `wp-content/mu-plugins/air-quality.php` to 1.2.0: KST measurement/collection times, age-aware cached results, retained outage warnings, scoped no-store HTML, bounded upstream wait, five-minute per-region backoff, malformed-response handling, and previous-result preservation on failed region switches. Open-tab age checks do not refresh API requests or ads.
+- Added isolated `tests/air-quality-freshness.php`: 42 assertions passed without touching production data or making network requests. PHP lint and scoped whitespace checks passed. Real browser mobile/desktop search/sort/CSV/region switch/error preservation/age warning checks passed; no JS exceptions or page overflow. Diagnostic ad/analytics requests were blocked.
+- Purged the air page's existing WP Super Cache via its API. Ordinary/query-bypass/AJAX now consistently show the same stale warning and correct KST times; Seoul 40 and Incheon 43 saved rows remain usable. HTTP 200, index/follow, self canonical, and sitemap inclusion remain intact.
+- Real API diagnostic: cURL 28/no response, including reduced row counts and a different API version. Root gateway reachability is not service health; authentication/quota/provider/network cause remains unconfirmed. Actual fresh collection is NOT restored. Initial failing request can still wait up to eight seconds; backoff requests avoid that delay.
+- WordPress post content/status, core, global timezone, Nginx configuration, protected page 693 and pre-existing `custom-auth.php` / `docs/search-engine-discovery.md` changes were untouched. Normal cache/transient operations only; no broad DB/content mutation. No indexing/sitemap/AdSense submission and no commit.
+- Updated strategy, readiness checklist and GSC evidence notes to separate this product fix from indexing/approval and preserve the unresolved live API task. Next: service/account/network evidence and actual collection recovery, then remaining documented content corrections.
 
 ### 2026-05-22 - AI context persistence setup
 
