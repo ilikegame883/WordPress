@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-22 - Retirement commit and annual-leave539 correction
+
+- User asked commit then next. Committed retirement415 as e6ef456100 after164/35 checks, staged whitespace and secret scan; auth/discovery changes excluded. Then audited539/ignored legacy code against current Article60/MOEL changed interpretation. Reproduced negative used−2=>5granted/7remaining and parseInt2.9 truncation; body falsely said first-year usage reduces next15.
+- New tracked MU annual-leave-calculator.php2.0.0 + asset override only annual shortcode. Explicit KST-default as-of/UTC grant periods, confirmed first-year full-month count or80% annual branch, whole-input/hundredth-day math, current-grant-only usage, scope gates, safe month-end limits, date-change evidence reset, nameless initially-disabled form/JS failure guidance and539-only no-store. Not an HR balance/expiry/settlement engine; part-time/fiscal-year/termination/low-attendance branches not guessed.
+- Private SQL+539WXR600/ignored before original-hash guarded body/description/targeted Yoast/cache update; title/URL/publish/noindex unchanged. Source content/pages/539-annual-leave-calculator.php; removed duplicateH1/deleted deduction/blanket compensation and wage advice. Sources/evidence/limits docs/annual-leave-correction-2026-10-22.md; human publisher/legal-payroll review pending.
+- Tests annual189 (132 independent calendar/grant boundary cases, also NY/Seoul), content37/browser61 passed; regression PHP653/calculator JS642. Lint/syntax/scoped whitespace clean. Ordinary/bypass200/new/noindex-follow/no-store, source/scripts/tests404/SQL403; sitemap14+7, protected693 hash unchanged. No agents/push/GSC/indexing/sitemap/AdSense requests.
+- Annual follow-up deployed but uncommitted; auth/discovery user edits untouched. Next technical candidate medicine683 source/response/health-scope review; publisher reviews, real-user flagship task and authenticated review date/restrictions remain pending. Readiness changes required.
+
 ### 2026-10-22 - Retirement415 formula and scope corrected
 
 - User requested next work, no commit. Added tracked MU retirement-calculator.php2.0.0/assets JS overriding only retirement shortcode; ignored legacy/core/protected693 untouched. Actual UTC period/service days, strict inputs, exact rational math, ordinary-wage floor/unknown provisional mode, explicit already-apportioned bonus/leave amounts, hours/adjustment gates and safe month-end refusal. Result lifecycle/reset, responsive controls, nameless/initial-disabled form and415-only no-store. No calculator input submission/storage.
