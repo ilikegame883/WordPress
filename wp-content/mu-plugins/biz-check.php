@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Biz Check (사업자등록 상태조회)
  * Description: 국세청 사업자등록정보 상태조회 및 진위확인 (shortcode: [nalkkul_bizcheck])
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -19,9 +19,17 @@ define( 'NALKKUL_BIZ_API_VALIDATE_URL', 'https://api.odcloud.kr/api/nts-business
 if ( ! defined( 'NALKKUL_CACHE_BIZ' ) ) { define( 'NALKKUL_CACHE_BIZ', 600 ); }
 define( 'NALKKUL_BIZ_RATE_LIMIT', 30 );
 
+add_action( 'template_redirect', function () {
+    if ( is_page( 665 ) ) {
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) { define( 'DONOTCACHEPAGE', true ); }
+        nocache_headers();
+        header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
+    }
+}, 0 );
+
 function nalkkul_biz_stt_map() {
     return array(
-        '01' => array( 'label' => '계속사업자', 'desc' => '정상 영업 중', 'color' => '#16a34a', 'bg' => '#dcfce7', 'icon' => '&#10003;' ),
+        '01' => array( 'label' => '계속사업자', 'desc' => '등록 상태이며 실제 영업·신용 보증 아님', 'color' => '#16a34a', 'bg' => '#dcfce7', 'icon' => '&#10003;' ),
         '02' => array( 'label' => '휴업자',     'desc' => '휴업 상태',    'color' => '#ea580c', 'bg' => '#fff7ed', 'icon' => '&#9888;' ),
         '03' => array( 'label' => '폐업자',     'desc' => '폐업 상태',    'color' => '#dc2626', 'bg' => '#fef2f2', 'icon' => '&#10007;' ),
     );
@@ -43,7 +51,87 @@ function nalkkul_biz_tax_type_map() {
  * Sanitize business number to 10 digits only.
  */
 function nalkkul_biz_sanitize_bno( $input ) {
-    return preg_replace( '/[^0-9]/', '', $input );
+    if ( ! is_string( $input ) ) { return ''; }
+    $input = trim( $input );
+    return preg_match( '/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/D', $input ) ? str_replace( '-', '', $input ) : '';
+}
+
+function nalkkul_biz_valid_date( $date ) {
+    return is_string( $date ) && preg_match( '/^[0-9]{8}$/D', $date )
+        && checkdate( (int) substr( $date, 4, 2 ), (int) substr( $date, 6, 2 ), (int) substr( $date, 0, 4 ) );
+}
+
+/** Reject the whole input on an invalid fragment; never silently drop it. */
+function nalkkul_biz_parse_bnos( $raw ) {
+    if ( ! is_string( $raw ) || strlen( $raw ) > 200 || '' === trim( $raw ) ) {
+        return new WP_Error( 'bad_input', '사업자등록번호를 입력해주세요. (최대 5개)' );
+    }
+    $parts = preg_split( '/[\s,]+/', trim( $raw ), -1, PREG_SPLIT_NO_EMPTY );
+    if ( count( $parts ) > 5 ) { return new WP_Error( 'bad_input', '한 번에 최대 5개까지 조회할 수 있습니다.' ); }
+    $b_nos = array();
+    foreach ( $parts as $part ) {
+        $digits = nalkkul_biz_sanitize_bno( $part );
+        if ( '' === $digits ) { return new WP_Error( 'bad_input', '입력한 모든 번호를 확인해주세요. 숫자 10자리 또는 000-00-00000 형식만 가능합니다.' ); }
+        $b_nos[] = $digits;
+    }
+    return array_values( array_unique( $b_nos ) );
+}
+
+/** Validate the provider envelope before interpreting or caching any row. No raw errors/echoed personal fields. */
+function nalkkul_biz_read_response( $resp, $b_nos, $validate = false ) {
+    if ( is_wp_error( $resp ) ) {
+        return new WP_Error( 'api_fail', '국세청 조회 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.' );
+    }
+    $code = wp_remote_retrieve_response_code( $resp );
+    if ( 200 !== $code ) {
+        return new WP_Error( 'api_fail', '국세청 조회 서비스 응답 오류 (HTTP ' . (int) $code . '). 조회 결과 없음이나 진위 불일치가 아닙니다.' );
+    }
+    $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+    if ( ! is_array( $body ) || 'OK' !== ( $body['status_code'] ?? null ) ) {
+        return new WP_Error( 'api_error', '국세청 조회 서비스에서 정상 응답을 받지 못했습니다. 조회 결과 없음이나 진위 불일치가 아닙니다.' );
+    }
+    $data = $body['data'] ?? null;
+    if ( ! is_array( $data ) || ! array_is_list( $data ) || count( $data ) !== count( $b_nos ) ) {
+        return new WP_Error( 'bad_response', '국세청 응답 건수와 요청이 일치하지 않아 결과를 확인할 수 없습니다.' );
+    }
+    foreach ( array( 'request_cnt', $validate ? 'valid_cnt' : 'match_cnt' ) as $field ) {
+        if ( isset( $body[ $field ] ) && ( ! is_int( $body[ $field ] ) || $body[ $field ] < 0 || $body[ $field ] > count( $b_nos ) ) ) {
+            return new WP_Error( 'bad_response', '국세청 응답의 건수 형식을 확인할 수 없습니다.' );
+        }
+    }
+    if ( isset( $body['request_cnt'] ) && $body['request_cnt'] !== count( $b_nos ) ) {
+        return new WP_Error( 'bad_response', '국세청 응답의 요청 건수가 일치하지 않습니다.' );
+    }
+    $rows = array();
+    foreach ( $data as $row ) {
+        $bno = $row['b_no'] ?? null;
+        if ( ! is_array( $row ) || ! is_string( $bno ) || ! in_array( $bno, $b_nos, true ) || isset( $rows[ $bno ] ) ) {
+            return new WP_Error( 'bad_response', '국세청 응답의 사업자번호가 요청과 일치하지 않습니다.' );
+        }
+        $fields = $validate ? array( 'b_no', 'valid', 'valid_msg' )
+            : array( 'b_no', 'b_stt', 'b_stt_cd', 'tax_type', 'tax_type_cd', 'end_dt', 'utcc_yn' );
+        $clean = array();
+        foreach ( $fields as $field ) {
+            if ( isset( $row[ $field ] ) && ! is_string( $row[ $field ] ) ) {
+                return new WP_Error( 'bad_response', '국세청 응답 항목의 형식이 올바르지 않습니다.' );
+            }
+            $clean[ $field ] = $row[ $field ] ?? '';
+        }
+        if ( $validate ) {
+            if ( '' === $clean['valid'] || ( '01' === $clean['valid'] && ( $row['status']['b_no'] ?? null ) !== $bno ) ) {
+                return new WP_Error( 'bad_response', '국세청 진위 응답의 필수 항목을 확인할 수 없습니다.' );
+            }
+        } elseif ( ! isset( $row['b_stt_cd'], $row['tax_type'] ) || ( '' === $clean['b_stt_cd'] && '' === trim( $clean['tax_type'] ) ) ) {
+            return new WP_Error( 'bad_response', '국세청 상태 응답의 필수 항목을 확인할 수 없습니다.' );
+        }
+        // Only validated, allowlisted fields leave this helper; request_param is deliberately discarded.
+        $clean['_nalkkul_fetched_at'] = gmdate( 'Y-m-d H:i:s', time() + 9 * 3600 ) . ' KST';
+        $rows[ $bno ] = $clean;
+    }
+    if ( $validate && isset( $body['valid_cnt'] ) && $body['valid_cnt'] !== count( array_filter( $rows, fn( $row ) => '01' === $row['valid'] ) ) ) {
+        return new WP_Error( 'bad_response', '국세청 진위 응답의 확인 건수가 일치하지 않습니다.' );
+    }
+    return array_map( fn( $bno ) => $rows[ $bno ], $b_nos );
 }
 
 /**
@@ -83,13 +171,20 @@ function nalkkul_biz_check_rate_limit() {
  * ────────────────────────────────────────────── */
 
 function nalkkul_biz_fetch_status( $b_nos ) {
+    if ( ! is_array( $b_nos ) || ! array_is_list( $b_nos ) || ! $b_nos || count( $b_nos ) > 5
+        || count( array_unique( $b_nos, SORT_REGULAR ) ) !== count( $b_nos ) ) {
+        return new WP_Error( 'bad_input', '중복 없는 사업자번호를 1~5개 입력해주세요.' );
+    }
+    foreach ( $b_nos as $bno ) {
+        if ( ! is_string( $bno ) || ! preg_match( '/^[0-9]{10}$/D', $bno ) ) { return new WP_Error( 'bad_input', '사업자번호는 숫자 10자리여야 합니다.' ); }
+    }
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Check cache for single queries
     if ( count( $b_nos ) === 1 ) {
-        $cache_key = 'nalkkul_biz_st_' . $b_nos[0];
+        $cache_key = 'nalkkul_biz_st_v2_' . md5( $b_nos[0] );
         $cached = get_transient( $cache_key );
         if ( false !== $cached ) {
             return $cached;
@@ -100,34 +195,19 @@ function nalkkul_biz_fetch_status( $b_nos ) {
 
     $resp = wp_remote_post( $url, array(
         'timeout' => 15,
+        'redirection' => 0,
+        'limit_response_size' => 1048576,
         'headers' => array( 'Content-Type' => 'application/json' ),
         'body'    => wp_json_encode( array( 'b_no' => $b_nos ) ),
     ) );
 
-    if ( is_wp_error( $resp ) ) {
-        return new WP_Error( 'api_fail', 'API 요청 실패: ' . $resp->get_error_message() );
-    }
-
-    $code = wp_remote_retrieve_response_code( $resp );
-    $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-
-    if ( $code !== 200 || empty( $body ) ) {
-        // Check for auth key error
-        $raw = wp_remote_retrieve_body( $resp );
-        if ( strpos( $raw, '등록되지 않은 인증키' ) !== false || $code === 401 || $code === 403 ) {
-            return new WP_Error( 'auth_error', 'API 인증키가 유효하지 않습니다. data.go.kr에서 해당 API 활용 신청을 확인해주세요.' );
-        }
-        return new WP_Error( 'api_fail', 'API 응답 오류 (HTTP ' . $code . ')' );
-    }
-
-    $data = $body['data'] ?? array();
+    $data = nalkkul_biz_read_response( $resp, $b_nos );
+    if ( is_wp_error( $data ) ) { return $data; }
 
     // Cache individual results
     foreach ( $data as $item ) {
         $bno = $item['b_no'] ?? '';
-        if ( strlen( $bno ) === 10 ) {
-            $ttl = defined('NALKKUL_CACHE_BIZ') ? NALKKUL_CACHE_BIZ : 600; set_transient( 'nalkkul_biz_st_' . $bno, array( $item ), $ttl );
-        }
+        set_transient( 'nalkkul_biz_st_v2_' . md5( $bno ), array( $item ), NALKKUL_CACHE_BIZ );
     }
 
     return $data;
@@ -138,6 +218,17 @@ function nalkkul_biz_fetch_status( $b_nos ) {
  * ────────────────────────────────────────────── */
 
 function nalkkul_biz_fetch_validate( $businesses ) {
+    if ( ! is_array( $businesses ) || ! array_is_list( $businesses ) || 1 !== count( $businesses ) ) {
+        return new WP_Error( 'bad_input', '진위확인은 한 번에 한 사업자만 지원합니다.' );
+    }
+    $input = $businesses[0];
+    if ( ! is_array( $input ) || ! is_string( $input['b_no'] ?? null ) || ! preg_match( '/^[0-9]{10}$/D', $input['b_no'] )
+        || ! nalkkul_biz_valid_date( $input['start_dt'] ?? null ) || ! is_string( $input['p_nm'] ?? null )
+        || '' === trim( $input['p_nm'] ) || mb_strlen( $input['p_nm'] ) > 100 ) {
+        return new WP_Error( 'bad_input', '사업자번호, 달력상 유효한 개업일자, 대표자 성명을 확인해주세요.' );
+    }
+    // The UI supports only the three required fields; unused optional filters are omitted.
+    $businesses = array( array_intersect_key( $input, array_flip( array( 'b_no', 'start_dt', 'p_nm' ) ) ) );
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
@@ -146,26 +237,13 @@ function nalkkul_biz_fetch_validate( $businesses ) {
 
     $resp = wp_remote_post( $url, array(
         'timeout' => 15,
+        'redirection' => 0,
+        'limit_response_size' => 1048576,
         'headers' => array( 'Content-Type' => 'application/json' ),
         'body'    => wp_json_encode( array( 'businesses' => $businesses ) ),
     ) );
 
-    if ( is_wp_error( $resp ) ) {
-        return new WP_Error( 'api_fail', 'API 요청 실패: ' . $resp->get_error_message() );
-    }
-
-    $code = wp_remote_retrieve_response_code( $resp );
-    $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-
-    if ( $code !== 200 || empty( $body ) ) {
-        $raw = wp_remote_retrieve_body( $resp );
-        if ( strpos( $raw, '등록되지 않은 인증키' ) !== false || $code === 401 || $code === 403 ) {
-            return new WP_Error( 'auth_error', 'API 인증키가 유효하지 않습니다. data.go.kr에서 해당 API 활용 신청을 확인해주세요.' );
-        }
-        return new WP_Error( 'api_fail', 'API 응답 오류 (HTTP ' . $code . ')' );
-    }
-
-    return $body['data'] ?? array();
+    return nalkkul_biz_read_response( $resp, array( $input['b_no'] ), true );
 }
 
 /* ──────────────────────────────────────────────
@@ -176,34 +254,17 @@ add_action( 'wp_ajax_nalkkul_biz_status',        'nalkkul_biz_ajax_status' );
 add_action( 'wp_ajax_nopriv_nalkkul_biz_status',  'nalkkul_biz_ajax_status' );
 
 function nalkkul_biz_ajax_status() {
-    check_ajax_referer( 'nalkkul_biz_nonce', 'nonce' );
+    if ( ! check_ajax_referer( 'nalkkul_biz_nonce', 'nonce', false ) ) {
+        wp_send_json_error( '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.', 403 );
+    }
 
     if ( ! nalkkul_biz_check_rate_limit() ) {
         wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . NALKKUL_BIZ_RATE_LIMIT . '회)' );
     }
 
-    $raw = isset( $_POST['b_nos'] ) ? sanitize_text_field( wp_unslash( $_POST['b_nos'] ) ) : '';
-    if ( empty( $raw ) ) {
-        wp_send_json_error( '사업자등록번호를 입력해주세요.' );
-    }
-
-    // Parse multiple numbers (comma or newline separated)
-    $parts = preg_split( '/[\s,]+/', $raw );
-    $b_nos = array();
-    foreach ( $parts as $part ) {
-        $digits = nalkkul_biz_sanitize_bno( $part );
-        if ( strlen( $digits ) === 10 ) {
-            $b_nos[] = $digits;
-        }
-    }
-
-    if ( empty( $b_nos ) ) {
-        wp_send_json_error( '유효한 사업자등록번호를 입력해주세요. (10자리 숫자)' );
-    }
-
-    if ( count( $b_nos ) > 5 ) {
-        wp_send_json_error( '한 번에 최대 5개까지 조회할 수 있습니다.' );
-    }
+    $raw = isset( $_POST['b_nos'] ) && is_string( $_POST['b_nos'] ) ? wp_unslash( $_POST['b_nos'] ) : '';
+    $b_nos = nalkkul_biz_parse_bnos( $raw );
+    if ( is_wp_error( $b_nos ) ) { wp_send_json_error( $b_nos->get_error_message() ); }
 
     $data = nalkkul_biz_fetch_status( $b_nos );
     if ( is_wp_error( $data ) ) {
@@ -222,24 +283,27 @@ add_action( 'wp_ajax_nalkkul_biz_validate',        'nalkkul_biz_ajax_validate' )
 add_action( 'wp_ajax_nopriv_nalkkul_biz_validate',  'nalkkul_biz_ajax_validate' );
 
 function nalkkul_biz_ajax_validate() {
-    check_ajax_referer( 'nalkkul_biz_nonce', 'nonce' );
+    if ( ! check_ajax_referer( 'nalkkul_biz_nonce', 'nonce', false ) ) {
+        wp_send_json_error( '보안 검증에 실패했습니다. 페이지를 새로고침해주세요.', 403 );
+    }
 
     if ( ! nalkkul_biz_check_rate_limit() ) {
         wp_send_json_error( '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요. (시간당 최대 ' . NALKKUL_BIZ_RATE_LIMIT . '회)' );
     }
 
-    $b_no     = nalkkul_biz_sanitize_bno( isset( $_POST['b_no'] ) ? sanitize_text_field( wp_unslash( $_POST['b_no'] ) ) : '' );
-    $start_dt = preg_replace( '/[^0-9]/', '', isset( $_POST['start_dt'] ) ? sanitize_text_field( wp_unslash( $_POST['start_dt'] ) ) : '' );
-    $p_nm     = isset( $_POST['p_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['p_nm'] ) ) : '';
+    $b_no = nalkkul_biz_sanitize_bno( isset( $_POST['b_no'] ) && is_string( $_POST['b_no'] ) ? wp_unslash( $_POST['b_no'] ) : '' );
+    $start_dt = isset( $_POST['start_dt'] ) && is_string( $_POST['start_dt'] ) ? trim( wp_unslash( $_POST['start_dt'] ) ) : '';
+    if ( preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $start_dt ) ) { $start_dt = str_replace( '-', '', $start_dt ); }
+    $p_nm = isset( $_POST['p_nm'] ) && is_string( $_POST['p_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['p_nm'] ) ) : '';
 
     if ( strlen( $b_no ) !== 10 ) {
         wp_send_json_error( '유효한 사업자등록번호를 입력해주세요. (10자리 숫자)' );
     }
-    if ( strlen( $start_dt ) !== 8 ) {
+    if ( ! nalkkul_biz_valid_date( $start_dt ) ) {
         wp_send_json_error( '개업일자를 올바르게 입력해주세요. (예: 2020-01-01)' );
     }
-    if ( empty( $p_nm ) ) {
-        wp_send_json_error( '대표자 성명을 입력해주세요.' );
+    if ( '' === $p_nm || mb_strlen( $p_nm ) > 100 ) {
+        wp_send_json_error( '대표자 성명을 1~100글자로 입력해주세요.' );
     }
 
     $businesses = array(
@@ -247,11 +311,6 @@ function nalkkul_biz_ajax_validate() {
             'b_no'     => $b_no,
             'start_dt' => $start_dt,
             'p_nm'     => $p_nm,
-            'p_nm2'    => '',
-            'b_nm'     => '',
-            'corp_no'  => '',
-            'b_sector' => '',
-            'b_type'   => '',
         ),
     );
 
@@ -264,7 +323,7 @@ function nalkkul_biz_ajax_validate() {
     nalkkul_biz_render_validate_results( $data, $b_no, $p_nm );
     $html = ob_get_clean();
 
-    wp_send_json_success( array( 'html' => $html, 'data' => $data ) );
+    wp_send_json_success( array( 'html' => $html ) );
 }
 
 /* ──────────────────────────────────────────────
@@ -291,11 +350,11 @@ function nalkkul_biz_render_status_results( $items ) {
         $end_dt   = $item['end_dt'] ?? '';
         $utcc_yn  = $item['utcc_yn'] ?? '';
 
-        $stt_info = $stt_map[ $b_stt_cd ] ?? array( 'label' => $b_stt, 'desc' => '', 'color' => '#6b7280', 'bg' => '#f3f4f6', 'icon' => '?' );
+        $stt_info = $stt_map[ $b_stt_cd ] ?? array( 'label' => '등록 상태 미확인', 'desc' => '', 'color' => '#6b7280', 'bg' => '#f3f4f6', 'icon' => '?' );
 
         $formatted_bno = nalkkul_biz_format_bno( $b_no );
         $formatted_end = '';
-        if ( ! empty( $end_dt ) && strlen( $end_dt ) === 8 ) {
+        if ( nalkkul_biz_valid_date( $end_dt ) ) {
             $formatted_end = substr( $end_dt, 0, 4 ) . '-' . substr( $end_dt, 4, 2 ) . '-' . substr( $end_dt, 6, 2 );
         }
 
@@ -322,6 +381,7 @@ function nalkkul_biz_render_status_results( $items ) {
         if ( $utcc_yn === 'Y' ) {
             echo '<div class="tgbiz-result-row"><span class="tgbiz-label">단위과세전환</span><span class="tgbiz-value">Y</span></div>';
         }
+        echo '<p>사이트 응답 수신: ' . esc_html( $item['_nalkkul_fetched_at'] ?? '시각 미확인' ) . ' · 국세청 갱신 시각이나 현재 영업 여부가 아닙니다. 결과는 최대 ' . esc_html( (string) NALKKUL_CACHE_BIZ ) . '초 재사용됩니다.</p>';
 
         echo '</div>';
         echo '</div>';
@@ -336,10 +396,13 @@ function nalkkul_biz_render_validate_results( $items, $b_no, $p_nm ) {
 
     $item   = $items[0];
     $valid  = $item['valid'] ?? '';
-    $msg    = $item['valid_msg'] ?? '';
+    // Use fixed explanations, not an arbitrary provider message/echo.
     $formatted_bno = nalkkul_biz_format_bno( $b_no );
 
     $is_match = ( $valid === '01' );
+    $known_no_match = ( $valid === '02' );
+    $label = $is_match ? '일치 (확인됨)' : ( $known_no_match ? '입력 정보 일치 확인 불가 (02)' : '진위 결과 미확인' );
+    $color = $is_match ? '#16a34a' : '#475569';
 
     echo '<div class="tgbiz-result-card">';
     echo '<div class="tgbiz-result-header">';
@@ -348,17 +411,15 @@ function nalkkul_biz_render_validate_results( $items, $b_no, $p_nm ) {
     if ( $is_match ) {
         echo '<span class="tgbiz-badge" style="background:#dcfce7;color:#16a34a;"><span class="tgbiz-badge-icon">&#10003;</span> 일치</span>';
     } else {
-        echo '<span class="tgbiz-badge" style="background:#fef2f2;color:#dc2626;"><span class="tgbiz-badge-icon">&#10007;</span> 불일치</span>';
+        echo '<span class="tgbiz-badge" style="background:#f1f5f9;color:#475569;">확인 불가</span>';
     }
 
     echo '</div>';
     echo '<div class="tgbiz-result-body">';
     echo '<div class="tgbiz-result-row"><span class="tgbiz-label">대표자</span><span class="tgbiz-value">' . esc_html( $p_nm ) . '</span></div>';
-    echo '<div class="tgbiz-result-row"><span class="tgbiz-label">진위확인 결과</span><span class="tgbiz-value" style="font-weight:700;color:' . ( $is_match ? '#16a34a' : '#dc2626' ) . ';">' . ( $is_match ? '일치 (확인됨)' : '불일치' ) . '</span></div>';
-
-    if ( ! empty( $msg ) ) {
-        echo '<div class="tgbiz-result-row"><span class="tgbiz-label">상세</span><span class="tgbiz-value">' . esc_html( $msg ) . '</span></div>';
-    }
+    echo '<div class="tgbiz-result-row"><span class="tgbiz-label">진위확인 결과</span><span class="tgbiz-value" style="font-weight:700;color:' . $color . ';">' . esc_html( $label ) . '</span></div>';
+    echo '<p>' . esc_html( $is_match ? '보낸 세 항목의 일치 확인입니다. 거래 안전성이나 현재 영업 여부의 보증은 아닙니다.' : ( $known_no_match ? '국세청 응답은 ‘확인할 수 없습니다’입니다. 입력 오류·미반영·삭제 등 원인을 이 결과만으로 구분할 수 없으며 사기나 허위 사업자라는 뜻이 아닙니다.' : '알려진 진위 결과 코드가 아닙니다. 일치나 불일치로 판정하지 않았습니다.' ) ) . '</p>';
+    echo '<p>사이트 응답 수신: ' . esc_html( $item['_nalkkul_fetched_at'] ?? '시각 미확인' ) . ' · 진위 결과는 서버에 캐시하지 않습니다.</p>';
 
     echo '</div>';
     echo '</div>';
@@ -387,7 +448,7 @@ function nalkkul_biz_render_page() {
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></svg>
             </div>
             <h2 class="tgbiz-hero-title">사업자등록 상태조회</h2>
-            <p class="tgbiz-hero-desc">국세청 사업자등록정보를 실시간으로 조회합니다</p>
+            <p class="tgbiz-hero-desc">국세청 등록 상태 및 입력 정보의 일치 여부를 확인합니다</p>
         </div>
 
         <!-- Tabs -->
@@ -425,7 +486,7 @@ function nalkkul_biz_render_page() {
             </div>
             <div class="tgbiz-form-group">
                 <label class="tgbiz-form-label" for="tgbiz-v-name">대표자 성명</label>
-                <input type="text" id="tgbiz-v-name" class="tgbiz-input" placeholder="홍길동" autocomplete="off">
+                <input type="text" id="tgbiz-v-name" class="tgbiz-input" placeholder="대표자 성명" maxlength="100" autocomplete="off">
             </div>
             <button type="button" id="tgbiz-btn-validate" class="tgbiz-btn-primary">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
@@ -440,12 +501,13 @@ function nalkkul_biz_render_page() {
         </div>
 
         <!-- Results -->
-        <div id="tgbiz-results" class="tgbiz-results"></div>
+        <div id="tgbiz-results" class="tgbiz-results" role="status" aria-live="polite"></div>
 
         <!-- Recent Queries -->
         <div id="tgbiz-recent" class="tgbiz-recent" style="display:none;">
             <h4 class="tgbiz-recent-title">최근 조회</h4>
             <div id="tgbiz-recent-list" class="tgbiz-recent-list"></div>
+            <button type="button" id="tgbiz-clear-recent">이 탭의 조회 기록 지우기</button>
         </div>
 
         <!-- Info -->
@@ -453,8 +515,10 @@ function nalkkul_biz_render_page() {
             <h4>안내</h4>
             <ul>
                 <li>국세청 사업자등록정보 진위확인 및 상태조회 서비스를 이용합니다.</li>
-                <li>조회 결과는 국세청 데이터 기준이며, 실시간과 약간의 차이가 있을 수 있습니다.</li>
-                <li>입력하신 정보는 조회 목적으로만 사용되며 별도 저장되지 않습니다.</li>
+                <li>제공기관 갱신과 신규 등록 반영에 지연이 있습니다. 상태 결과는 서버에서 최대 <?php echo esc_html( (string) NALKKUL_CACHE_BIZ ); ?>초 재사용하므로 ‘실시간’ 결과가 아닙니다.</li>
+                <li>번호, 진위확인의 개업일자·대표자명은 사이트 서버를 거쳐 국세청 API에 전달됩니다. 진위 결과·대표자명·개업일자를 이 도구가 서버 캐시나 최근 목록에 저장하지는 않습니다.</li>
+                <li>상태조회 번호·응답은 위 시간 동안 서버 캐시에, 최근 조회 번호 최대 10개는 이 탭의 sessionStorage에 남습니다. 기록 지우기는 브라우저 목록만 지우며 서버 캐시는 지우지 않습니다. 탭을 닫으면 보통 사라지지만 브라우저의 세션 복원으로 복구될 수 있으니 공용 기기에서는 직접 지우세요.</li>
+                <li>진위확인은 사업자등록증의 세 필수 항목만 지원합니다. 선택 항목을 추가 검증하거나 서류를 발급하지 않습니다. <a href="/개인정보처리방침/">정보 처리 안내</a></li>
             </ul>
         </div>
     </div>
@@ -638,6 +702,7 @@ function nalkkul_biz_render_page() {
         /* ── Auto-dash formatting ── */
         function autoDash(input){
             input.addEventListener('input', function(e){
+                if (/[^0-9-]/.test(this.value)) return;
                 var v = this.value.replace(/[^0-9]/g, '');
                 if (v.length > 10) v = v.substring(0, 10);
                 if (v.length > 5) {
@@ -683,20 +748,25 @@ function nalkkul_biz_render_page() {
         /* ── Collect all business numbers ── */
         function collectBnos(){
             var nums = [];
-            var v = mainInput.value.replace(/[^0-9]/g, '');
-            if (v.length === 10) nums.push(v);
-            var extras = extraBox.querySelectorAll('.tgbiz-input');
-            extras.forEach(function(inp){
+            var inputs = [mainInput].concat(Array.from(extraBox.querySelectorAll('.tgbiz-input')));
+            var invalid = false;
+            inputs.forEach(function(inp){
+                if (!inp.value.trim()) return;
+                if (!/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/.test(inp.value.trim())) { invalid = true; return; }
                 var d = inp.value.replace(/[^0-9]/g, '');
-                if (d.length === 10) nums.push(d);
+                if (d.length !== 10) invalid = true;
+                else if (nums.indexOf(d) === -1) nums.push(d);
             });
-            return nums;
+            return invalid ? null : nums;
         }
 
         /* ── Session storage for recent queries ── */
         var STORAGE_KEY = 'tgbiz_recent';
         function getRecent(){
-            try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) || []; } catch(e){ return []; }
+            try {
+                var list = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+                return Array.isArray(list) ? list.filter(function(n){return typeof n==='string' && /^[0-9]{10}$/.test(n);}).slice(0,10) : [];
+            } catch(e){ return []; }
         }
         function addRecent(bno){
             var list = getRecent();
@@ -714,7 +784,8 @@ function nalkkul_biz_render_page() {
             wrap.style.display = 'block';
             box.innerHTML = '';
             list.forEach(function(bno){
-                var el = document.createElement('span');
+                var el = document.createElement('button');
+                el.type = 'button';
                 el.className = 'tgbiz-recent-item';
                 el.textContent = bno.replace(/(\d{3})(\d{2})(\d{5})/, '$1-$2-$3');
                 el.addEventListener('click', function(){
@@ -726,10 +797,19 @@ function nalkkul_biz_render_page() {
             });
         }
         renderRecent();
+        document.getElementById('tgbiz-clear-recent').addEventListener('click', function(){
+            try { sessionStorage.removeItem(STORAGE_KEY); } catch(e){}
+            renderRecent();
+        });
 
         /* ── Show error ── */
         function showError(msg){
             results.innerHTML = '<div class="tgbiz-error">' + escapeHtml(msg) + '</div>';
+        }
+        function setBusy(busy){
+            document.getElementById('tgbiz-btn-status').disabled = busy;
+            document.getElementById('tgbiz-btn-validate').disabled = busy;
+            results.setAttribute('aria-busy', busy ? 'true' : 'false');
         }
         function escapeHtml(s){
             var d = document.createElement('div');
@@ -740,13 +820,13 @@ function nalkkul_biz_render_page() {
         /* ── Status query ── */
         document.getElementById('tgbiz-btn-status').addEventListener('click', function(){
             var nums = collectBnos();
+            if (nums === null) { showError('입력한 모든 번호를 확인해주세요. 일부 번호를 생략하고 조회하지 않습니다.'); return; }
             if (!nums.length) { showError('유효한 사업자등록번호를 입력해주세요. (10자리 숫자)'); return; }
             if (nums.length > 5) { showError('한 번에 최대 5개까지 조회할 수 있습니다.'); return; }
 
             loading.style.display = 'flex';
             results.innerHTML = '';
-            this.disabled = true;
-            var btn = this;
+            setBusy(true);
 
             var fd = new FormData();
             fd.append('action', 'nalkkul_biz_status');
@@ -757,7 +837,7 @@ function nalkkul_biz_render_page() {
                 .then(function(r){ return r.json(); })
                 .then(function(resp){
                     loading.style.display = 'none';
-                    btn.disabled = false;
+                    setBusy(false);
                     if (resp.success) {
                         results.innerHTML = resp.data.html;
                         nums.forEach(function(n){ addRecent(n); });
@@ -767,7 +847,7 @@ function nalkkul_biz_render_page() {
                 })
                 .catch(function(){
                     loading.style.display = 'none';
-                    btn.disabled = false;
+                    setBusy(false);
                     showError('네트워크 오류가 발생했습니다.');
                 });
         });
@@ -783,11 +863,12 @@ function nalkkul_biz_render_page() {
         /* ── Validate query ── */
         document.getElementById('tgbiz-btn-validate').addEventListener('click', function(){
             var bno    = document.getElementById('tgbiz-v-bno').value.replace(/[^0-9]/g, '');
+            if (!/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/.test(document.getElementById('tgbiz-v-bno').value.trim())) { showError('사업자등록번호 형식을 확인해주세요.'); return; }
             var dateEl = document.getElementById('tgbiz-v-date');
             var nameEl = document.getElementById('tgbiz-v-name');
 
             if (bno.length !== 10) { showError('유효한 사업자등록번호를 입력해주세요. (10자리 숫자)'); return; }
-            if (!dateEl.value) { showError('개업일자를 선택해주세요.'); return; }
+            if (!dateEl.value || !dateEl.checkValidity()) { showError('달력상 유효한 개업일자를 선택해주세요.'); return; }
             if (!nameEl.value.trim()) { showError('대표자 성명을 입력해주세요.'); return; }
 
             var startDt = dateEl.value.replace(/-/g, '');
@@ -795,8 +876,7 @@ function nalkkul_biz_render_page() {
 
             loading.style.display = 'flex';
             results.innerHTML = '';
-            this.disabled = true;
-            var btn = this;
+            setBusy(true);
 
             var fd = new FormData();
             fd.append('action', 'nalkkul_biz_validate');
@@ -809,7 +889,7 @@ function nalkkul_biz_render_page() {
                 .then(function(r){ return r.json(); })
                 .then(function(resp){
                     loading.style.display = 'none';
-                    btn.disabled = false;
+                    setBusy(false);
                     if (resp.success) {
                         results.innerHTML = resp.data.html;
                         addRecent(bno);
@@ -819,7 +899,7 @@ function nalkkul_biz_render_page() {
                 })
                 .catch(function(){
                     loading.style.display = 'none';
-                    btn.disabled = false;
+                    setBusy(false);
                     showError('네트워크 오류가 발생했습니다.');
                 });
         });

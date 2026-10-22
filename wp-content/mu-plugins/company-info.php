@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Company Info (기업정보 조회)
  * Description: 금융위원회 기업기본정보 API를 이용한 기업개요 조회 (shortcode: [nalkkul_company])
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -16,6 +16,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'NALKKUL_COMPANY_API_URL', 'https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2' );
 define( 'NALKKUL_COMPANY_RATE_LIMIT', 30 );
+
+add_action( 'template_redirect', function () {
+    if ( is_page( 667 ) ) {
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) { define( 'DONOTCACHEPAGE', true ); }
+        nocache_headers();
+        header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
+    }
+}, 0 );
 
 /**
  * Rate limiting per IP (using transients).
@@ -93,27 +101,23 @@ function nalkkul_company_is_empty( $val ) {
  * ────────────────────────────────────────────── */
 
 function nalkkul_company_fetch( $corp_nm ) {
+    if ( ! is_string( $corp_nm ) || mb_strlen( trim( $corp_nm ) ) < 2 || mb_strlen( $corp_nm ) > 50 ) {
+        return new WP_Error( 'bad_input', '회사명을 2~50글자로 입력해주세요.' );
+    }
+    $corp_nm = trim( $corp_nm );
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Check cache
     $ttl = defined( 'NALKKUL_CACHE_COMPANY' ) ? NALKKUL_CACHE_COMPANY : 3600;
-    $cache_key = 'nalkkul_co_' . md5( $corp_nm );
+    $cache_key = 'nalkkul_co_v2_' . md5( $corp_nm );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
     }
 
-    $url = NALKKUL_COMPANY_API_URL . '?' . http_build_query( array(
-        'serviceKey' => rawurlencode( NALKKUL_DATA_GO_KR_KEY ),
-        'pageNo'     => 1,
-        'numOfRows'  => 20,
-        'resultType' => 'json',
-        'corpNm'     => $corp_nm,
-    ) );
-
-    // serviceKey must NOT be double-encoded, so we build manually
+    // Encode original parameter values once; never log the key-bearing URL.
     $url = NALKKUL_COMPANY_API_URL
         . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
         . '&pageNo=1'
@@ -123,11 +127,13 @@ function nalkkul_company_fetch( $corp_nm ) {
 
     $resp = wp_remote_get( $url, array(
         'timeout' => 15,
+        'redirection' => 0,
+        'limit_response_size' => 1048576,
         'headers' => array( 'Accept' => 'application/json' ),
     ) );
 
     if ( is_wp_error( $resp ) ) {
-        return new WP_Error( 'api_fail', 'API 요청 실패: ' . $resp->get_error_message() );
+        return new WP_Error( 'api_fail', '기업정보 제공기관에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.' );
     }
 
     $code = wp_remote_retrieve_response_code( $resp );
@@ -141,15 +147,36 @@ function nalkkul_company_fetch( $corp_nm ) {
     }
 
     $body = json_decode( $raw, true );
-
-    // data.go.kr wraps response in response > body > items > item
-    $items = array();
-    if ( isset( $body['response']['body']['items']['item'] ) ) {
-        $items = $body['response']['body']['items']['item'];
-        // Ensure it's always a list
-        if ( isset( $items['crno'] ) ) {
-            $items = array( $items );
+    $result_code = $body['response']['header']['resultCode'] ?? null;
+    if ( ! is_string( $result_code ) || ! in_array( $result_code, array( '00', '000' ), true ) ) {
+        return new WP_Error( 'api_error', '기업정보 제공기관에서 정상 자료를 받지 못했습니다. 검색 결과 없음과는 다릅니다.' );
+    }
+    $payload = $body['response']['body'] ?? null;
+    $total = $payload['totalCount'] ?? null;
+    if ( ! is_array( $payload ) || ! ( is_int( $total ) || is_string( $total ) )
+        || ! preg_match( '/^\d+$/', (string) $total ) ) {
+        return new WP_Error( 'bad_response', '기업정보 응답 형식을 확인할 수 없습니다.' );
+    }
+    $items = $payload['items']['item'] ?? null;
+    // An explicit zero with the provider's empty container is a genuine empty result.
+    if ( 0 === (int) $total && in_array( $payload['items'] ?? null, array( '', array(), null ), true ) ) {
+        $items = array();
+    }
+    if ( is_array( $items ) && isset( $items['corpNm'] ) ) { $items = array( $items ); }
+    if ( ! is_array( $items ) || ! array_is_list( $items ) || count( $items ) > 20
+        || count( $items ) !== min( 20, (int) $total ) ) {
+        return new WP_Error( 'bad_response', '기업정보 응답 건수와 자료가 일치하지 않습니다.' );
+    }
+    foreach ( $items as $index => $item ) {
+        if ( ! is_array( $item ) || ! isset( $item['corpNm'] ) || ! is_string( $item['corpNm'] ) || '' === trim( $item['corpNm'] ) ) {
+            return new WP_Error( 'bad_response', '기업정보 응답의 필수 항목을 확인할 수 없습니다.' );
         }
+        foreach ( $item as $value ) {
+            if ( ! is_scalar( $value ) && null !== $value ) {
+                return new WP_Error( 'bad_response', '기업정보 응답의 항목 형식이 올바르지 않습니다.' );
+            }
+        }
+        $items[ $index ] = array_map( fn( $value ) => null === $value ? '' : (string) $value, $item );
     }
 
     // 중복 제거: 같은 법인명은 대표 1건만 표시 (상장사 우선, 종업원수 많은 순)
@@ -195,6 +222,9 @@ function nalkkul_company_fetch( $corp_nm ) {
     $result = array(
         'totalCount' => count( $filtered ),
         'items'      => $filtered,
+        'providerTotal' => (int) $total,
+        'sourceCount' => count( $items ),
+        'fetchedAt' => gmdate( 'Y-m-d H:i:s', time() + 9 * 3600 ) . ' KST',
     );
 
     set_transient( $cache_key, $result, $ttl );
@@ -219,9 +249,9 @@ function nalkkul_company_ajax_search() {
         wp_send_json_error( array( 'message' => '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.' ), 429 );
     }
 
-    $corp_nm = isset( $_POST['corp_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['corp_nm'] ) ) : '';
-    if ( empty( $corp_nm ) || mb_strlen( $corp_nm ) < 2 ) {
-        wp_send_json_error( array( 'message' => '회사명을 2글자 이상 입력해주세요.' ) );
+    $corp_nm = isset( $_POST['corp_nm'] ) && is_string( $_POST['corp_nm'] ) ? sanitize_text_field( wp_unslash( $_POST['corp_nm'] ) ) : '';
+    if ( mb_strlen( $corp_nm ) < 2 || mb_strlen( $corp_nm ) > 50 ) {
+        wp_send_json_error( array( 'message' => '회사명을 2~50글자로 입력해주세요.' ) );
     }
 
     $result = nalkkul_company_fetch( $corp_nm );
@@ -387,6 +417,7 @@ add_shortcode( 'nalkkul_company', function () {
             <div class="tg-company-recent" id="tgCompanyRecent">
                 <div class="tg-company-recent-label">최근 검색</div>
                 <div class="tg-company-recent-items" id="tgCompanyRecentItems"></div>
+                <button type="button" id="tgCompanyClearRecent">이 탭의 검색 기록 지우기</button>
             </div>
 
             <!-- Popular tags -->
@@ -423,6 +454,7 @@ add_shortcode( 'nalkkul_company', function () {
             <span class="tg-company-results-count" id="tgCompanyResultsCount"></span>
         </div>
         <div class="tg-company-grid" id="tgCompanyGrid"></div>
+        <p>첫 20개 행을 회사명별로 묶은 표시 후보이며 전체 법인 목록이나 최신순 결과가 아닙니다. 기업 결과는 최대 <?php echo esc_html( (string) ( defined( 'NALKKUL_CACHE_COMPANY' ) ? NALKKUL_CACHE_COMPANY : 3600 ) ); ?>초 재사용합니다. 검색어는 금융위원회 API로 전달되며, 이 탭의 최근 검색 최대 8개는 sessionStorage에 저장됩니다. 기록 지우기는 브라우저 목록만 지웁니다. <a href="/개인정보처리방침/">정보 처리 안내</a></p>
     </div>
 
     <script>
@@ -450,7 +482,8 @@ add_shortcode( 'nalkkul_company', function () {
         function getRecent(){
             try{
                 var r = sessionStorage.getItem('tg_company_recent');
-                return r ? JSON.parse(r) : [];
+                var list = r ? JSON.parse(r) : [];
+                return Array.isArray(list) ? list.filter(function(q){return typeof q==='string' && q.length>=2 && q.length<=50;}).slice(0,8) : [];
             }catch(e){return [];}
         }
         function addRecent(q){
@@ -466,7 +499,8 @@ add_shortcode( 'nalkkul_company', function () {
             recentWrap.style.display='block';
             recentItems.innerHTML='';
             arr.forEach(function(q){
-                var el=document.createElement('span');
+                var el=document.createElement('button');
+                el.type='button';
                 el.className='tg-company-recent-item';
                 el.textContent=q;
                 el.addEventListener('click',function(){input.value=q;doSearch(q);});
@@ -474,6 +508,10 @@ add_shortcode( 'nalkkul_company', function () {
             });
         }
         renderRecent();
+        document.getElementById('tgCompanyClearRecent').addEventListener('click',function(){
+            try{sessionStorage.removeItem('tg_company_recent');}catch(e){}
+            renderRecent();
+        });
 
         /* ── Tag clicks ── */
         tags.addEventListener('click',function(e){
@@ -568,7 +606,7 @@ add_shortcode( 'nalkkul_company', function () {
             }
 
             resHeader.style.display='flex';
-            resCount.innerHTML='<strong>"'+escHtml(query)+'"</strong> 검색 결과 <strong>'+total.toLocaleString()+'</strong>건';
+            resCount.innerHTML='<strong>"'+escHtml(query)+'"</strong> 표시 후보 <strong>'+total.toLocaleString()+'</strong>건 (응답 '+escHtml(data.sourceCount)+'행 / API 전체 '+escHtml(data.providerTotal)+'건)<br>사이트 응답 수신: '+escHtml(data.fetchedAt)+' · 자료 기준일 아님';
 
             grid.innerHTML='';
             items.forEach(function(item, idx){

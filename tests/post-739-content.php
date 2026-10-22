@@ -30,8 +30,8 @@ $assert(str_contains($biz,"sessionStorage.setItem")&&str_contains($plain,'sessio
 $assert(str_contains($biz,"list.length > 10")&&str_contains($plain,'최대 10개'),'Recent-history cap documented.');
 $assert(NALKKUL_COMPANY_RATE_LIMIT===30&&NALKKUL_BIZ_RATE_LIMIT===30&&str_contains($plain,'1시간 TTL을 다시 부여'),'Request counter scope/expiry caveat matches implementation.');
 $assert(str_contains($plain,'nonce 검사는 로그인 인증')&&str_contains($plain,'API 호출량 보증이 아닙니다'),'Nonce limits stated without promising authentication.');
-$assert(str_contains($plain,'같은 번호의 중복을 제거하지 않습니다')&&str_contains($plain,'8자리 길이 확인'),'Input limitations not presented as complete validation.');
-$assert(str_contains($plain,'모든 HTTP 200 오류 코드')&&str_contains($plain,'불일치로 표시'),'Error/unknown-result limitations remain visible.');
+$assert(str_contains($plain,'같은 번호는 중복 제거')&&str_contains($plain,'checkdate()'),'Input and calendar validation match corrected implementation.');
+$assert(str_contains($plain,'status_code=OK')&&str_contains($plain,'진위 결과 미확인'),'Provider errors and unknown outcomes distinguished.');
 foreach(array('이 삽질','처음에 그렇게 짰다가','자동 승인이니 시간은 안 걸리지만','빈 필드도 보내야 한다. 누락하면 API가 에러','fss.or.kr','실제 운영하면서 얻은 노하우')as$obsolete){$assert(!str_contains($plain,$obsolete),'Unsupported/obsolete assertion removed.');}
 $assert(str_contains($plain,'표시 후보는 5개와 3개')&&str_contains($plain,'basDt')&&str_contains($plain,'개인의 대표자명'),'Measured scope and unperformed personal-data verification explicit.');
 $assert($xpath->query('//script|//iframe|//h1')->length===0&&has_blocks($body),'Safe native block structure without extra H1.');
