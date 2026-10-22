@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Rent Price
  * Description: 전월세 실거래가 조회 (국토교통부 실거래가 공개시스템 API)
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -35,7 +35,8 @@ function nalkkul_rent_fetch( $lawd_cd, $deal_ymd ) {
     if ( ! isset( $regions[ $lawd_cd ] ) ) {
         return new WP_Error( 'bad_region', '유효하지 않은 지역코드입니다.' );
     }
-    if ( ! preg_match( '/^\d{6}$/', $deal_ymd ) ) {
+    if ( ! preg_match( '/^\d{6}$/', $deal_ymd )
+        || ! checkdate( (int) substr( $deal_ymd, 4, 2 ), 1, (int) substr( $deal_ymd, 0, 4 ) ) ) {
         return new WP_Error( 'bad_date', '유효하지 않은 계약년월입니다.' );
     }
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
@@ -203,11 +204,19 @@ function nalkkul_rent_ajax_search() {
         wp_send_json_error( array( 'message' => $data->get_error_message() ) );
     }
 
+    // Response-check time is not the provider's update time or the original collection time.
+    $query = array(
+        'region'         => nalkkul_rent_regions()[ $lawd_cd ],
+        'deal_ymd'       => $deal_ymd,
+        'checked_at_kst' => wp_date( 'Y-m-d H:i:s', time(), new DateTimeZone( 'Asia/Seoul' ) ),
+    );
+
     if ( empty( $data ) ) {
         wp_send_json_success( array(
             'items'   => array(),
             'summary' => null,
-            'message' => '해당 기간에 전월세 거래 내역이 없습니다.',
+            'message' => '이번 조회 응답에 표시할 전월세 거래가 없습니다.',
+            'query'   => $query,
         ) );
     }
 
@@ -247,6 +256,7 @@ function nalkkul_rent_ajax_search() {
     wp_send_json_success( array(
         'items'   => $formatted,
         'summary' => $summary,
+        'query'   => $query,
     ) );
 }
 add_action( 'wp_ajax_nalkkul_rent_search', 'nalkkul_rent_ajax_search' );
@@ -258,8 +268,9 @@ add_action( 'wp_ajax_nopriv_nalkkul_rent_search', 'nalkkul_rent_ajax_search' );
 add_shortcode( 'nalkkul_rentprice', function() {
     $regions = nalkkul_rent_regions();
     $months = array();
-    $cur_year  = (int) date( 'Y' );
-    $cur_month = (int) date( 'n' );
+    $now = new DateTimeImmutable( 'now', new DateTimeZone( 'Asia/Seoul' ) );
+    $cur_year  = (int) $now->format( 'Y' );
+    $cur_month = (int) $now->format( 'n' );
     for ( $i = 0; $i < 6; $i++ ) {
         $m = $cur_month - $i;
         $y = $cur_year;
@@ -320,12 +331,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
     @keyframes tgRpSpin{to{transform:rotate(360deg)}}
     .tg-rp-loading p{margin:12px 0 0;font-size:13px;color:#888}
 
-    /* SEO */
-    .tg-rp-seo{background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 8px rgba(0,0,0,.06);border:1px solid #f0f0f0;margin-top:24px;font-size:14px;line-height:1.8;color:#444}
-    .tg-rp-seo h3{font-size:18px;font-weight:700;color:#7c3aed;margin:0 0 16px}
-    .tg-rp-seo h4{font-size:15px;font-weight:700;color:#333;margin:16px 0 8px}
-    .tg-rp-seo ul{margin:8px 0;padding-left:20px}
-    .tg-rp-seo li{margin-bottom:4px}
+    .tg-rp-help,.tg-rp-query-note{font-size:13px;line-height:1.7;color:#475569;margin:12px 0 18px}
 
     @media(max-width:600px){
         .tg-rp-hero{padding:24px 18px}
@@ -349,9 +355,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
     body.dark-mode .tg-rp-table tbody td{color:#d1d5db;border-bottom-color:#2d3748}
     body.dark-mode .tg-rp-type-badge.j{background:#3b0764;color:#c4b5fd}
     body.dark-mode .tg-rp-type-badge.w{background:#451a03;color:#fcd34d}
-    body.dark-mode .tg-rp-seo{background:#1f2937;border-color:#374151;color:#d1d5db}
-    body.dark-mode .tg-rp-seo h3{color:#c4b5fd}
-    body.dark-mode .tg-rp-seo h4{color:#e4e4e7}
+    body.dark-mode .tg-rp-help,body.dark-mode .tg-rp-query-note{color:#cbd5e1}
     body.dark-mode .tg-rp-msg{color:#71717a}
     body.dark-mode .tg-rp-loading .spinner{border-color:#374151;border-top-color:#c4b5fd}
     </style>
@@ -361,13 +365,13 @@ add_shortcode( 'nalkkul_rentprice', function() {
             <h2>전월세 실거래가 조회</h2>
             <p>국토교통부 전월세 실거래 신고 데이터</p>
             <div class="tg-rp-controls">
-                <select id="tg-rp-region">
+                <select id="tg-rp-region" aria-label="조회할 서울 자치구">
                     <option value="">지역을 선택하세요</option>
                     <?php foreach ( $regions as $code => $name ) : ?>
                     <option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( $name ); ?></option>
                     <?php endforeach; ?>
                 </select>
-                <select id="tg-rp-month">
+                <select id="tg-rp-month" aria-label="조회할 계약월">
                     <?php foreach ( $months as $m ) : ?>
                     <option value="<?php echo esc_attr( $m['value'] ); ?>"><?php echo esc_html( $m['label'] ); ?></option>
                     <?php endforeach; ?>
@@ -381,31 +385,8 @@ add_shortcode( 'nalkkul_rentprice', function() {
             <p>전월세 거래 내역을 조회하고 있습니다...</p>
         </div>
 
-        <div id="tg-rp-results"></div>
-
-        <div class="tg-rp-seo">
-            <h3>전월세 가이드 - 알아야 할 모든 것</h3>
-            <p>전세와 월세는 대한민국의 대표적인 임대차 형태입니다. 전세는 큰 금액의 보증금을 맡기고 월세 없이 거주하는 방식이고, 월세는 비교적 적은 보증금과 매월 일정 금액의 월세를 지불하는 방식입니다. 최근 금리 변동과 부동산 시장 상황에 따라 전세와 월세의 비중이 변화하고 있어, 실거래가 데이터를 통해 시세를 정확히 파악하는 것이 중요합니다.</p>
-
-            <h4>전세 vs 월세 장단점</h4>
-            <ul>
-                <li><strong>전세 장점</strong>: 월 고정 지출 없음, 보증금 반환 시 목돈 회수 가능, 전세자금대출 이자가 월세보다 저렴한 경우 많음</li>
-                <li><strong>전세 단점</strong>: 목돈이 필요, 전세 사기 위험, 보증금 미반환 리스크</li>
-                <li><strong>월세 장점</strong>: 초기 자금 부담 적음, 거주 유연성 높음, 세액공제 혜택(연 최대 750만원 한도, 공제율 15~17%)</li>
-                <li><strong>월세 단점</strong>: 매월 고정 지출, 장기적으로는 비용 누적</li>
-            </ul>
-
-            <h4>전세보증보험</h4>
-            <p>전세보증보험은 임대인이 보증금을 반환하지 못할 경우 보험사가 대신 반환해주는 제도입니다. HUG(주택도시보증공사), SGI서울보증, HF(한국주택금융공사) 등에서 가입할 수 있으며, 보증료는 연 0.1~0.3% 수준입니다. 전세 계약 시 반드시 가입을 권장합니다.</p>
-
-            <h4>임대차보호법 핵심</h4>
-            <ul>
-                <li><strong>전입신고 + 확정일자</strong>: 대항력과 우선변제권 확보를 위해 입주 즉시 전입신고하고 확정일자를 받으세요.</li>
-                <li><strong>계약갱신청구권</strong>: 2년 계약 후 1회에 한해 2년 갱신을 청구할 수 있습니다(총 4년 거주 보장).</li>
-                <li><strong>전월세상한제</strong>: 갱신 시 임대료 인상은 직전 대비 5% 이내로 제한됩니다.</li>
-                <li><strong>소액임차인 보호</strong>: 일정 금액 이하의 보증금은 최우선변제를 받을 수 있습니다.</li>
-            </ul>
-        </div>
+        <p class="tg-rp-help">서울 아파트 · 선택한 계약월 · API 첫 100건 범위입니다. 건수와 평균은 불러온 자료만 기준으로 계산하며, 전세·월세 버튼은 그 자료 안에서만 표시를 바꿉니다.</p>
+        <div id="tg-rp-results" aria-live="polite" aria-busy="false"></div>
     </div>
 
     <script>
@@ -420,6 +401,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
         var allItems=[];
         var currentFilter='all';
         var summary=null;
+        var resultQuery=null;
 
         btnSearch.addEventListener('click',function(){
             var region=selRegion.value;
@@ -431,6 +413,16 @@ add_shortcode( 'nalkkul_rentprice', function() {
             loading.style.display='block';
             resultsDiv.innerHTML='';
             btnSearch.disabled=true;
+            selRegion.disabled=true;
+            selMonth.disabled=true;
+            resultsDiv.setAttribute('aria-busy','true');
+            function finish(){
+                loading.style.display='none';
+                btnSearch.disabled=false;
+                selRegion.disabled=false;
+                selMonth.disabled=false;
+                resultsDiv.setAttribute('aria-busy','false');
+            }
             var fd=new FormData();
             fd.append('action','nalkkul_rent_search');
             fd.append('nonce',nonce);
@@ -439,14 +431,14 @@ add_shortcode( 'nalkkul_rentprice', function() {
             fetch(ajaxUrl,{method:'POST',body:fd,credentials:'same-origin'})
             .then(function(r){return r.json();})
             .then(function(res){
-                loading.style.display='none';
-                btnSearch.disabled=false;
+                finish();
                 if(!res.success){
-                    resultsDiv.innerHTML='<div class="tg-rp-msg error">'+(res.data&&res.data.message?res.data.message:'오류가 발생했습니다.')+'</div>';
+                    resultsDiv.innerHTML='<div class="tg-rp-msg error">'+esc(res.data&&res.data.message?res.data.message:'오류가 발생했습니다.')+'</div>';
                     return;
                 }
+                resultQuery=res.data.query||{region:region,deal_ymd:month,checked_at_kst:''};
                 if(!res.data.items||res.data.items.length===0){
-                    resultsDiv.innerHTML='<div class="tg-rp-msg">'+(res.data.message||'거래 내역이 없습니다.')+'</div>';
+                    resultsDiv.innerHTML=queryNote()+'<div class="tg-rp-msg">'+esc(res.data.message||'이번 조회 응답에 표시할 거래가 없습니다.')+'</div>';
                     return;
                 }
                 allItems=res.data.items;
@@ -455,8 +447,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
                 renderAll();
             })
             .catch(function(){
-                loading.style.display='none';
-                btnSearch.disabled=false;
+                finish();
                 resultsDiv.innerHTML='<div class="tg-rp-msg error">네트워크 오류가 발생했습니다.</div>';
             });
         }
@@ -466,14 +457,14 @@ add_shortcode( 'nalkkul_rentprice', function() {
             if(currentFilter==='jeonse')filtered=allItems.filter(function(i){return i.rent_type==='전세';});
             else if(currentFilter==='wolse')filtered=allItems.filter(function(i){return i.rent_type==='월세';});
 
-            var html='';
+            var html=queryNote();
             if(summary){
                 html+='<div class="tg-rp-summary">';
-                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">총 거래건수</div><div class="tg-rp-card-value">'+summary.total+'<span style="font-size:14px;font-weight:400;color:#888"> 건</span></div></div>';
+                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">불러온 거래 수</div><div class="tg-rp-card-value">'+summary.total+'<span style="font-size:14px;font-weight:400;color:#888"> 건</span></div></div>';
                 html+='<div class="tg-rp-card"><div class="tg-rp-card-label">전세 건수</div><div class="tg-rp-card-value jeonse">'+summary.jeonse_cnt+'건</div></div>';
                 html+='<div class="tg-rp-card"><div class="tg-rp-card-label">월세 건수</div><div class="tg-rp-card-value wolse">'+summary.wolse_cnt+'건</div></div>';
-                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">전세 평균 보증금</div><div class="tg-rp-card-value jeonse">'+summary.jeonse_avg+'</div></div>';
-                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">월세 평균</div><div class="tg-rp-card-value wolse">'+summary.wolse_avg+'</div></div>';
+                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">불러온 전세의 평균 보증금</div><div class="tg-rp-card-value jeonse">'+summary.jeonse_avg+'</div></div>';
+                html+='<div class="tg-rp-card"><div class="tg-rp-card-label">불러온 월세의 평균 월세액</div><div class="tg-rp-card-value wolse">'+summary.wolse_avg+'</div></div>';
                 html+='</div>';
             }
 
@@ -488,7 +479,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
             html+='<div class="tg-rp-table-wrap"><table class="tg-rp-table"><thead><tr>';
             html+='<th>유형</th><th>아파트명</th><th>전용면적</th><th>보증금</th><th>월세</th><th>층</th><th>거래일</th><th>건축년도</th>';
             html+='</tr></thead><tbody>';
-            var ym=selMonth.value;
+            var ym=resultQuery.deal_ymd;
             var dealY=ym.substring(0,4);
             var dealM=ym.substring(4,6);
             for(var i=0;i<filtered.length;i++){
@@ -502,7 +493,7 @@ add_shortcode( 'nalkkul_rentprice', function() {
                 html+='<td style="font-weight:700;color:#7c3aed">'+esc(r.deposit_fmt)+'</td>';
                 html+='<td style="font-weight:600;color:'+(r.monthly>0?'#d97706':'#888')+'">'+esc(r.monthly_fmt)+'</td>';
                 html+='<td>'+esc(r.floor)+'층</td>';
-                html+='<td>'+dealDate+'</td>';
+                html+='<td>'+esc(dealDate)+'</td>';
                 html+='<td>'+esc(r.build_year)+'</td>';
                 html+='</tr>';
             }
@@ -520,7 +511,15 @@ add_shortcode( 'nalkkul_rentprice', function() {
 
         function filterBtn(key,label){
             var cls=currentFilter===key?' active':'';
-            return '<button data-filter="'+key+'" class="'+cls+'">'+label+'</button>';
+            return '<button type="button" aria-pressed="'+(currentFilter===key?'true':'false')+'" data-filter="'+key+'" class="'+cls+'">'+label+'</button>';
+        }
+
+        function queryNote(){
+            if(!resultQuery)return '';
+            var ym=resultQuery.deal_ymd;
+            var text=resultQuery.region+' · 계약월 '+ym.substring(0,4)+'-'+ym.substring(4,6)+' · API 첫 100건 범위';
+            if(resultQuery.checked_at_kst)text+=' · 응답 확인 시각(KST): '+resultQuery.checked_at_kst;
+            return '<p class="tg-rp-query-note">'+esc(text)+'</p>';
         }
 
         function esc(s){if(!s)return'';var d=document.createElement('div');d.appendChild(document.createTextNode(String(s)));return d.innerHTML;}
