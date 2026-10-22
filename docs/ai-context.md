@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-22 - Recovery notes committed; nutrition658 source/units corrected
+
+- User requested commit then next. Committed medicine recovery notes as97b881d000 after staged whitespace/secret scan; auth/discovery user edits excluded. No agents/push/GSC/indexing/sitemap/AdSense request. Nutrition follow-up deployed but uncommitted.
+- Old nutrition endpoint returned400/NO_OPENAPI_SERVICE_ERROR; unsourced builtin fallback, missing=>0, confused serving units and personal daily% diagnosed. Replaced food-nutrition.php2.0.0/local asset with official HTTPS03 contract, validated success/cache/date/identity/pages, raw missing/qualifier preservation, exact same-unit g/mL intake fractions and unknown-propagating totals. Current-memory selections, no intake transmission/storage, explicit legacy-tab clear, safe cancellation/JS-off/UI and658-only no-store. No speculative key/account/TLS fix.
+- Private SQL+658/297WXR600/ignored before original-hash guarded658 body/description+one297 disclosure/targeted Yoast/cache. Titles/URLs/publish/indexing preserved (658noindex); source content/pages/658-nutrition.php. Ordinary/bypass current200/oneH1/noindex/no-store, privacy current, source/scripts/tests404/SQL403, sitemap14+7 and693 hash unchanged.
+- Actual 김치 first/second20/6730, 우유20/2872 (returned100g basis), true empty0/0 observed23:37–23:41KST. Browser82 passes at390/1440 (initial actual/cache, remaining interaction/error fixtures browser-only); extra actual/cache-only mobile8 passes pagination/empty. Contract78/content37/math159 (120 independent Fraction cases); all regression PHP925/calculator-math801 pass, lint/syntax/scoped whitespace clean. Details docs/nutrition-correction-2026-10-22.md; no fabricated meals/clinical review.
+- Next: human nutrition/editorial and real-user flagship review; select one remaining P1 tool from inventory (tax777/778/779 or rent-safety784) for implementation/source review. Sustained API health/authenticated AdSense date/restrictions still unresolved. Readiness changes required; no repeated Google tests or approval claim.
+
 ### 2026-10-22 - Medicine commit and observed live recovery
 
 - User requested commit then next. Committed medicine683 correction as12163ad0a6 after122 contract/35 content checks, staged whitespace/secret scan; auth/discovery user changes excluded. No further code/config/TLS/key/timeout/content/visibility changes or agent delegation.
