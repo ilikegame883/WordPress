@@ -1,6 +1,6 @@
 # Nutrition658 source, units and failure correction — 2026-10-22
 
-The requested previous-work commit is `97b881d000` (`Record observed medicine API recovery`), after staged whitespace and secret checks. This subsequent nutrition implementation is deployed but uncommitted. Existing edits in `custom-auth.php` and `docs/search-engine-discovery.md` are excluded and untouched. No push, Google indexing/sitemap request or AdSense submission.
+The previous-work commit is `97b881d000` (`Record observed medicine API recovery`), after staged whitespace and secret checks. Nutrition was subsequently committed at the owner's request as `0ccbfdc857` (`Correct nutrition source units and missing-data handling`), after78 contract/159 math/37 content checks, JS syntax/staged whitespace/secrets checks. Existing edits in `custom-auth.php` and `docs/search-engine-discovery.md` are excluded and untouched. No push, Google indexing/sitemap request or AdSense submission.
 
 ## Diagnosed defects
 
