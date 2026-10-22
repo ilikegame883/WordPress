@@ -1,5 +1,12 @@
 # AI Context
 
+### 2026-10-22 - Retirement415 formula and scope corrected
+
+- User requested next work, no commit. Added tracked MU retirement-calculator.php2.0.0/assets JS overriding only retirement shortcode; ignored legacy/core/protected693 untouched. Actual UTC period/service days, strict inputs, exact rational math, ordinary-wage floor/unknown provisional mode, explicit already-apportioned bonus/leave amounts, hours/adjustment gates and safe month-end refusal. Result lifecycle/reset, responsive controls, nameless/initial-disabled form and415-only no-store. No calculator input submission/storage.
+- Isolated old90-day divisor reproduced; new actual92-day reference differs as expected. Private SQL+415WXR600/ignored before hash-guarded415 body/description/targeted Yoast/cache updates; title/URL/publish/noindex retained. Source content/pages/415-retirement-calculator.php. Removed unsupported tax/DC/entitlement advice, real guidance and attributed official/hypothetical examples. Initial wrong hub link caught and corrected to published559. Sources/limitations: docs/retirement-correction-2026-10-22.md; not full2026-law or human publisher certification.
+- New calculator164 assertions (108 independent datetime/Fraction cases), content35 and mobile390/desktop1440 browser51 passed; initial no-JS navigation timeout passed complete rerun. Existing PHP581 +35=616; salary/loan/retirement JS453. Ordinary/bypass200/current/noindex-follow/no-store, source/scripts/tests404/SQL403, sitemap14+7 unchanged and693 hash same. Lint/syntax/scoped whitespace checks passed.
+- Existing auth/discovery changes preserved; no agents/commit/push/GSC/indexing/sitemap/AdSense submission. Next technical candidate annual-leave calculator539; labor/payroll publisher review, real-user flagship task and authenticated review date/restrictions remain pending. Readiness changes required.
+
 ### 2026-10-22 - Salary commit and loan414 correction
 
 - User requested commit then next work. Committed previous salary work as4dd0eef045 after final-blank-line cleanup/staged whitespace/secret checks; auth/discovery user changes excluded. No agent delegation. Then reproduced loan legacy parsing/negative-rate/fractional-year/unknown-method defects, including negative first interest/payment from bad inputs. Body units/comparison/DSR/fee assertions did not match implementation.
