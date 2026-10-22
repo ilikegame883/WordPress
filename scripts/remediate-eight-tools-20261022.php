@@ -61,7 +61,16 @@ foreach ( $changes as $id => $data ) {
     }
     if ( function_exists( 'wp_cache_post_change' ) ) wp_cache_post_change( $id );
     // Post-status hooks can skip draft URLs; purge the former public permalink explicitly.
-    if ( function_exists( 'wpsc_delete_url_cache' ) ) wpsc_delete_url_cache( $old_urls[ $id ] );
+    if ( function_exists( 'prune_super_cache' ) && function_exists( 'get_supercache_dir' ) ) {
+        $path = wp_parse_url( $old_urls[ $id ], PHP_URL_PATH );
+        $variants = array( $path, rawurldecode( $path ), preg_replace_callback( '/%[a-f0-9]{2}/', fn( $m ) => strtoupper( $m[0] ), $path ) );
+        foreach ( array_unique( $variants ) as $variant ) {
+            if ( ! str_contains( $variant, '..' ) && '/' !== $variant ) {
+                // Exact path only. Rebuild helpers may retain stale files; a draft needs pruning.
+                prune_super_cache( get_supercache_dir() . ltrim( $variant, '/' ), true, true );
+            }
+        }
+    }
     WP_CLI::log( "Updated $id." );
 }
 WP_CLI::success( 'Scoped recovery applied. Check live responses and cached HTML separately.' );

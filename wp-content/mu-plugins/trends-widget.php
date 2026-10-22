@@ -1,7 +1,8 @@
 <?php
 /**
  * Plugin Name: Thisgun Trends Widget
- * Description: Google Trends RSS 기반 실시간 인기 검색어 위젯
+ * Description: Google Trends 한국 RSS 스냅샷과 수집 시각·저장 자료 상태 표시
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -11,93 +12,119 @@ if ( ! defined( 'ABSPATH' ) ) {
 /* ──────────────────────────────────────────────
  *  1. Fetch trending data from Google Trends RSS
  * ────────────────────────────────────────────── */
-function nalkkul_get_trends_data() {
-    $cached = get_transient( 'nalkkul_trends_data' );
-    if ( false !== $cached ) {
-        return $cached;
-    }
+function nalkkul_trends_ttl() {
+    return min( 1800, max( 60, defined( 'NALKKUL_CACHE_TRENDS' ) ? (int) NALKKUL_CACHE_TRENDS : 1800 ) );
+}
 
-    $url      = 'https://trends.google.com/trending/rss?geo=KR';
-    $response = wp_remote_get( $url, array(
-        'timeout' => 15,
-        'headers' => array(
-            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        ),
-    ) );
-
-    if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-        $fallback = get_option( 'nalkkul_trends_backup' );
-        return $fallback ?: array();
-    }
-
-    $body = wp_remote_retrieve_body( $response );
-    if ( empty( $body ) ) {
-        $fallback = get_option( 'nalkkul_trends_backup' );
-        return $fallback ?: array();
-    }
-
-    // Suppress XML warnings
-    libxml_use_internal_errors( true );
-    $xml = simplexml_load_string( $body );
-    libxml_clear_errors();
-
-    if ( ! $xml || ! isset( $xml->channel->item ) ) {
-        $fallback = get_option( 'nalkkul_trends_backup' );
-        return $fallback ?: array();
-    }
-
-    $trends = array();
-    $count  = 0;
-
-    foreach ( $xml->channel->item as $item ) {
-        if ( $count >= 20 ) {
-            break;
-        }
-
-        $title   = (string) $item->title;
-        $traffic = '';
-        $link    = (string) $item->link;
-        $pubDate = (string) $item->pubDate;
-
-        // Try to get traffic number from ht namespace
-        $ht = $item->children( 'ht', true );
-        if ( $ht && isset( $ht->approx_traffic ) ) {
-            $traffic = (string) $ht->approx_traffic;
-        }
-
-        // Try to get news item titles
-        $newsItems = array();
-        if ( $ht && isset( $ht->news_item ) ) {
-            foreach ( $ht->news_item as $news ) {
-                $newsTitle = (string) $news->news_item_title;
-                $newsUrl   = (string) $news->news_item_url;
-                if ( $newsTitle ) {
-                    $newsItems[] = array(
-                        'title' => $newsTitle,
-                        'url'   => $newsUrl,
-                    );
-                }
+function nalkkul_trends_state( $snapshot, $failed = false ) {
+    $items = array();
+    foreach ( (array) ( $snapshot['items'] ?? array() ) as $item ) {
+        if ( ! is_array( $item ) || ! isset( $item['keyword'] ) || ! is_string( $item['keyword'] ) || '' === trim( $item['keyword'] ) ) { continue; }
+        $news = array();
+        foreach ( (array) ( $item['news'] ?? array() ) as $entry ) {
+            if ( is_array( $entry ) && isset( $entry['title'], $entry['url'] ) && is_string( $entry['title'] ) && is_string( $entry['url'] )
+                && in_array( parse_url( $entry['url'], PHP_URL_SCHEME ), array( 'http', 'https' ), true ) ) {
+                $news[] = array( 'title' => wp_strip_all_tags( $entry['title'] ), 'url' => $entry['url'] );
             }
         }
-
-        $trends[] = array(
-            'rank'    => $count + 1,
-            'keyword' => $title,
-            'traffic' => $traffic,
-            'link'    => $link,
-            'pubDate' => $pubDate,
-            'news'    => array_slice( $newsItems, 0, 2 ),
+        $items[] = array(
+            'rank' => count( $items ) + 1, 'keyword' => wp_strip_all_tags( $item['keyword'] ),
+            'traffic' => isset( $item['traffic'] ) && is_scalar( $item['traffic'] ) ? (string) $item['traffic'] : '',
+            'pubDate' => isset( $item['pubDate'] ) && is_string( $item['pubDate'] ) ? $item['pubDate'] : '',
+            'news' => array_slice( $news, 0, 2 ),
         );
-        $count++;
+        if ( count( $items ) >= 20 ) { break; }
     }
-
-    if ( ! empty( $trends ) ) {
-        $ttl = defined('NALKKUL_CACHE_TRENDS') ? NALKKUL_CACHE_TRENDS : 1800; set_transient( 'nalkkul_trends_data', $trends, $ttl ); // 30 min cache
-        update_option( 'nalkkul_trends_backup', $trends, false );
-    }
-
-    return $trends;
+    $fetched_at = (int) ( $snapshot['fetched_at'] ?? 0 );
+    $age = time() - $fetched_at;
+    $stale = $failed || ! $items || ! $fetched_at || $age < -300 || $age > nalkkul_trends_ttl();
+    return array(
+        'items' => array_slice( $items, 0, 20 ),
+        'fetched_at' => $fetched_at,
+        'is_stale' => $stale,
+        'warning' => ! $items ? '현재 자료를 가져오지 못했습니다. 원본 Google Trends에서 확인해주세요.'
+            : ( $stale ? '저장된 자료입니다. 현재의 급상승 검색어나 검색량 순위로 해석하지 마세요.' : '' ),
+    );
 }
+
+function nalkkul_get_trends_snapshot() {
+    $cached = get_transient( 'nalkkul_trends_v2' );
+    if ( is_array( $cached ) && ! empty( $cached['items'] ) ) {
+        return nalkkul_trends_state( $cached );
+    }
+    $saved = get_option( 'nalkkul_trends_backup_v2', array() );
+    if ( ! is_array( $saved ) || empty( $saved['items'] ) ) {
+        // Legacy rows have no collection timestamp; never stamp them with the current time.
+        $legacy = get_option( 'nalkkul_trends_backup', array() );
+        $saved = array( 'items' => is_array( $legacy ) ? $legacy : array(), 'fetched_at' => 0 );
+    }
+    if ( get_transient( 'nalkkul_trends_retry_v2' ) ) {
+        return nalkkul_trends_state( $saved, true );
+    }
+    $response = wp_remote_get( 'https://trends.google.com/trending/rss?geo=KR', array(
+        'timeout' => 8,
+        'limit_response_size' => 1048576,
+        'headers' => array( 'User-Agent' => 'nalkkul.com public-data utility' ),
+    ) );
+    $items = array();
+    if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
+        $body = wp_remote_retrieve_body( $response );
+        $prior = libxml_use_internal_errors( true );
+        $xml = '' !== trim( $body ) && ! str_contains( strtoupper( $body ), '<!DOCTYPE' )
+            ? simplexml_load_string( $body, 'SimpleXMLElement', LIBXML_NONET ) : false;
+        libxml_clear_errors();
+        libxml_use_internal_errors( $prior );
+        if ( $xml && isset( $xml->channel->item ) ) {
+            foreach ( $xml->channel->item as $item ) {
+                $title = trim( wp_strip_all_tags( (string) $item->title ) );
+                if ( '' === $title ) { continue; }
+                $ht = $item->children( 'ht', true );
+                $news = array();
+                if ( $ht && isset( $ht->news_item ) ) {
+                    foreach ( $ht->news_item as $entry ) {
+                        $url = (string) $entry->news_item_url;
+                        if ( in_array( parse_url( $url, PHP_URL_SCHEME ), array( 'http', 'https' ), true ) ) {
+                            $news[] = array( 'title' => wp_strip_all_tags( (string) $entry->news_item_title ), 'url' => $url );
+                        }
+                        if ( count( $news ) >= 2 ) { break; }
+                    }
+                }
+                $items[] = array(
+                    'rank' => count( $items ) + 1, 'keyword' => $title,
+                    'traffic' => $ht ? (string) $ht->approx_traffic : '',
+                    'pubDate' => (string) $item->pubDate, 'news' => $news,
+                );
+                if ( count( $items ) >= 20 ) { break; }
+            }
+        }
+    }
+    if ( ! $items ) {
+        set_transient( 'nalkkul_trends_retry_v2', 1, 300 );
+        return nalkkul_trends_state( $saved, true );
+    }
+    $snapshot = array( 'items' => $items, 'fetched_at' => time() );
+    set_transient( 'nalkkul_trends_v2', $snapshot, nalkkul_trends_ttl() );
+    update_option( 'nalkkul_trends_backup_v2', $snapshot, false );
+    delete_transient( 'nalkkul_trends_retry_v2' );
+    return nalkkul_trends_state( $snapshot );
+}
+
+function nalkkul_get_trends_data() {
+    return nalkkul_get_trends_snapshot()['items'];
+}
+
+function nalkkul_trends_collection_label( $snapshot ) {
+    return empty( $snapshot['fetched_at'] ) ? '수집 시각 미확인'
+        : '사이트 수집: ' . wp_date( 'Y-m-d H:i:s', $snapshot['fetched_at'], new DateTimeZone( 'Asia/Seoul' ) ) . ' KST';
+}
+
+add_action( 'template_redirect', function () {
+    if ( is_page( 652 ) ) {
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) { define( 'DONOTCACHEPAGE', true ); }
+        nocache_headers();
+        header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
+    }
+}, 0 );
 
 /* ──────────────────────────────────────────────
  *  2. Time-ago helper (Korean)
@@ -114,7 +141,9 @@ function nalkkul_trends_time_ago( $pubDate ) {
 
     $diff = time() - $timestamp;
 
-    if ( $diff < 60 ) {
+    if ( $diff < -300 ) {
+        return '';
+    } elseif ( $diff < 60 ) {
         return '방금 전';
     } elseif ( $diff < 3600 ) {
         return intval( $diff / 60 ) . '분 전';
@@ -146,18 +175,21 @@ function nalkkul_trends_rank_class( $rank ) {
  *  4. Render sidebar (compact) version — top 10
  * ────────────────────────────────────────────── */
 function nalkkul_trends_render_widget() {
-    $trends = nalkkul_get_trends_data();
+    $snapshot = nalkkul_get_trends_snapshot();
+    $trends = $snapshot['items'];
 
     ob_start();
     nalkkul_trends_styles();
     ?>
     <div class="tg-trends-widget">
         <div class="tg-trends-header">
-            <span class="tg-trends-title">&#x1F525; &#xC2E4;&#xC2DC;&#xAC04; &#xC778;&#xAE30; &#xAC80;&#xC0C9;&#xC5B4;</span>
-            <span class="tg-trends-update"><?php echo esc_html( gmdate( 'H:i', time() + 9 * 3600 ) ); ?> &#xAE30;&#xC900;</span>
+            <span class="tg-trends-title">Google 급상승 검색어</span>
+            <span class="tg-trends-update"><?php echo esc_html( nalkkul_trends_collection_label( $snapshot ) ); ?></span>
         </div>
+        <p style="padding:8px 16px;margin:0;font-size:12px;">한국 RSS 스냅샷 · 아래 숫자는 RSS 표시 순서입니다. 현재 상태는 원본에서 확인하세요.</p>
+        <?php if ( $snapshot['warning'] ) : ?><p role="status" style="padding:8px 16px;"><?php echo esc_html( $snapshot['warning'] ); ?></p><?php endif; ?>
         <?php if ( empty( $trends ) ) : ?>
-            <div style="padding:24px 20px;text-align:center;color:#999;font-size:14px;">&#xC778;&#xAE30; &#xAC80;&#xC0C9;&#xC5B4;&#xB97C; &#xBD88;&#xB7EC;&#xC624;&#xB294; &#xC911;...</div>
+            <p style="padding:8px 16px;"><a href="https://trends.google.com/trending?geo=KR">Google Trends 원본</a></p>
         <?php else : ?>
             <ul class="tg-trends-list">
                 <?php
@@ -188,8 +220,8 @@ function nalkkul_trends_render_widget() {
  *  5. Render full page version — all 20 with news
  * ────────────────────────────────────────────── */
 function nalkkul_trends_render_full() {
-    $trends = nalkkul_get_trends_data();
-    $update_time = gmdate( 'H:i', time() + 9 * 3600 );
+    $snapshot = nalkkul_get_trends_snapshot();
+    $trends = $snapshot['items'];
 
     ob_start();
     nalkkul_trends_page_styles();
@@ -197,35 +229,37 @@ function nalkkul_trends_render_full() {
     <div class="tgtp-wrap">
         <div class="tgtp-hero">
             <div class="tgtp-hero-inner">
-                <h2 class="tgtp-hero-title">실시간 인기 검색어</h2>
-                <p class="tgtp-hero-sub">대한민국에서 지금 가장 많이 검색하는 키워드</p>
+                <h2 class="tgtp-hero-title">Google 급상승 검색어 스냅샷</h2>
+                <p class="tgtp-hero-sub">Google Trends 한국 RSS에서 가져온 최대 20개 항목 · 전국 검색량 순위 아님</p>
                 <div class="tgtp-hero-meta">
-                    <span class="tgtp-live-dot"></span> 실시간 &middot; <?php echo esc_html( $update_time ); ?> 기준 &middot; 30분마다 업데이트
+                    <?php echo esc_html( nalkkul_trends_collection_label( $snapshot ) ); ?> · 요청 시 수집/캐시 재사용 · 자동 갱신 아님
                 </div>
             </div>
         </div>
 
         <?php if ( empty( $trends ) ) : ?>
-            <div class="tgtp-empty">인기 검색어를 불러오는 중...</div>
+            <p class="tgtp-empty" role="status"><?php echo esc_html( $snapshot['warning'] ); ?> <a href="https://trends.google.com/trending?geo=KR">원본 확인</a></p>
         <?php else : ?>
+            <?php if ( $snapshot['warning'] ) : ?><p role="status"><?php echo esc_html( $snapshot['warning'] ); ?></p><?php endif; ?>
             <div class="tgtp-grid">
                 <?php foreach ( $trends as $item ) :
                     $search_url = 'https://www.google.com/search?q=' . rawurlencode( $item['keyword'] );
                     $rank = $item['rank'];
-                    $time_ago = nalkkul_trends_time_ago( $item['pubDate'] );
+                    $item_time = ! empty( $item['pubDate'] ) ? strtotime( $item['pubDate'] ) : false;
+                    $time_ago = $item_time ? wp_date( 'Y-m-d H:i', $item_time, new DateTimeZone( 'Asia/Seoul' ) ) . ' KST' : '';
                     $is_top3 = $rank <= 3;
                 ?>
-                <a class="tgtp-card <?php echo $is_top3 ? 'tgtp-card-top' : ''; ?>" href="<?php echo esc_url( $search_url ); ?>" target="_blank" rel="noopener noreferrer">
+                <article class="tgtp-card <?php echo $is_top3 ? 'tgtp-card-top' : ''; ?>">
                     <div class="tgtp-card-rank <?php echo esc_attr( nalkkul_trends_rank_class( $rank ) ); ?>"><?php echo esc_html( $rank ); ?></div>
                     <div class="tgtp-card-body">
-                        <div class="tgtp-card-keyword"><?php echo esc_html( $item['keyword'] ); ?></div>
+                        <a class="tgtp-card-keyword" href="<?php echo esc_url( $search_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $item['keyword'] ); ?></a>
                         <?php if ( ! empty( $item['news'] ) ) : ?>
                             <div class="tgtp-card-news">
                                 <?php foreach ( $item['news'] as $news ) : ?>
-                                    <div class="tgtp-news-item" onclick="event.preventDefault();event.stopPropagation();window.open('<?php echo esc_url( $news['url'] ); ?>','_blank');">
+                                    <a class="tgtp-news-item" href="<?php echo esc_url( $news['url'] ); ?>" target="_blank" rel="noopener noreferrer">
                                         <span class="tgtp-news-dot">&#8226;</span>
                                         <?php echo esc_html( mb_strimwidth( $news['title'], 0, 60, '...' ) ); ?>
-                                    </div>
+                                    </a>
                                 <?php endforeach; ?>
                             </div>
                         <?php endif; ?>
@@ -235,16 +269,16 @@ function nalkkul_trends_render_full() {
                             <div class="tgtp-card-traffic"><?php echo esc_html( $item['traffic'] ); ?></div>
                         <?php endif; ?>
                         <?php if ( $time_ago ) : ?>
-                            <div class="tgtp-card-time"><?php echo esc_html( $time_ago ); ?></div>
+                            <div class="tgtp-card-time">RSS 항목 시각: <?php echo esc_html( $time_ago ); ?></div>
                         <?php endif; ?>
                     </div>
-                </a>
+                </article>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
 
         <div class="tgtp-footer">
-            <p>데이터 출처: Google Trends (대한민국)</p>
+            <p>출처: <a href="https://trends.google.com/trending?geo=KR">Google Trends 한국</a>. 숫자는 RSS 순서, 검색량 표시는 제공자 추정치입니다. 사이트 방문자 수나 여러 포털 종합 순위가 아닙니다. 원본 자료 시각과 사이트 수집 시각은 다릅니다.</p>
         </div>
     </div>
     <?php
@@ -425,8 +459,8 @@ class Thisgun_Trends_Widget extends WP_Widget {
     public function __construct() {
         parent::__construct(
             'nalkkul_trends',
-            "\xEC\x8B\xA4\xEC\x8B\x9C\xEA\xB0\x84 \xEC\x9D\xB8\xEA\xB8\xB0 \xEA\xB2\x80\xEC\x83\x89\xEC\x96\xB4",
-            array( 'description' => 'Google Trends RSS \xEA\xB8\xB0\xEB\xB0\x98 \xEC\x8B\xA4\xEC\x8B\x9C\xEA\xB0\x84 \xEC\x9D\xB8\xEA\xB8\xB0 \xEA\xB2\x80\xEC\x83\x89\xEC\x96\xB4 \xEC\x9C\x84\xEC\xA0\xAF' )
+            'Google 급상승 검색어 스냅샷',
+            array( 'description' => 'Google Trends 한국 RSS와 사이트 수집 시각 표시' )
         );
     }
 
@@ -438,7 +472,7 @@ class Thisgun_Trends_Widget extends WP_Widget {
 
     public function form( $instance ) {
         ?>
-        <p>Google Trends RSS&#xB97C; &#xD1B5;&#xD574; &#xD55C;&#xAD6D; &#xC2E4;&#xC2DC;&#xAC04; &#xC778;&#xAE30; &#xAC80;&#xC0C9;&#xC5B4; &#xC0C1;&#xC704; 10&#xAC1C;&#xB97C; &#xD45C;&#xC2DC;&#xD569;&#xB2C8;&#xB2E4;.</p>
+        <p>Google Trends 한국 RSS의 첫 10개 항목을 표시합니다. 전체 검색량 순위가 아닙니다.</p>
         <p><small>API &#xD0A4;&#xAC00; &#xD544;&#xC694;&#xD558;&#xC9C0; &#xC54A;&#xC2B5;&#xB2C8;&#xB2E4;. 30&#xBD84; &#xCE90;&#xC2DC;.</small></p>
         <?php
     }
