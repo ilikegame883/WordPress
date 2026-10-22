@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Stock Price (주식시세 조회)
  * Description: 금융위원회 주식시세정보 API를 이용한 개별 종목 시세 조회 (shortcode: [nalkkul_stockprice])
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -120,13 +120,20 @@ function nalkkul_stockprice_format_date( $raw ) {
  * ────────────────────────────────────────────── */
 
 function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
+    if ( mb_strlen( trim( $itms_nm ) ) < 2 || mb_strlen( $itms_nm ) > 50 ) {
+        return new WP_Error( 'bad_name', '종목명을 2~50글자로 입력해주세요.' );
+    }
+    if ( '' !== $bas_dt && ( ! preg_match( '/^\d{8}$/', $bas_dt )
+        || ! checkdate( (int) substr( $bas_dt, 4, 2 ), (int) substr( $bas_dt, 6, 2 ), (int) substr( $bas_dt, 0, 4 ) ) ) ) {
+        return new WP_Error( 'bad_date', '유효한 기준일을 입력해주세요. (YYYYMMDD)' );
+    }
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }
 
     // Build cache key
     $ttl = defined( 'NALKKUL_CACHE_STOCKPRICE' ) ? NALKKUL_CACHE_STOCKPRICE : 1800;
-    $cache_key = 'nalkkul_sp_' . md5( $itms_nm . '_' . $bas_dt . '_' . $mrkt_cls );
+    $cache_key = 'nalkkul_sp_v2_' . md5( $itms_nm . '_' . $bas_dt . '_' . $mrkt_cls );
     $cached = get_transient( $cache_key );
     if ( false !== $cached ) {
         return $cached;
@@ -153,7 +160,7 @@ function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
     ) );
 
     if ( is_wp_error( $resp ) ) {
-        return new WP_Error( 'api_fail', 'API 요청 실패: ' . $resp->get_error_message() );
+        return new WP_Error( 'api_fail', '시세 제공기관에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.' );
     }
 
     $code = wp_remote_retrieve_response_code( $resp );
@@ -170,12 +177,14 @@ function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
 
     $body = json_decode( $raw, true );
 
-    // Check for error in response body (some data.go.kr APIs return 200 with error message)
-    if ( isset( $body['response']['header']['resultCode'] ) ) {
-        $result_code = $body['response']['header']['resultCode'];
-        if ( $result_code === 'SERVICE_ACCESS_DENIED' || $result_code === '30' ) {
-            return new WP_Error( 'not_approved', '이 서비스는 현재 준비 중입니다. data.go.kr에서 \'금융위원회_주식시세정보\' API 활용 신청 후 이용 가능합니다.' );
-        }
+    $result_code = (string) ( $body['response']['header']['resultCode'] ?? '' );
+    if ( ! in_array( $result_code, array( '00', '000' ), true ) ) {
+        return new WP_Error( 'api_error', '시세 제공기관에서 정상 자료를 받지 못했습니다. 잠시 후 다시 시도해주세요.' );
+    }
+    $response_body = $body['response']['body'] ?? null;
+    if ( ! is_array( $response_body ) || ! isset( $response_body['totalCount'] )
+        || ! is_numeric( $response_body['totalCount'] ) || (int) $response_body['totalCount'] < 0 ) {
+        return new WP_Error( 'bad_response', '시세 응답 형식을 확인할 수 없습니다.' );
     }
 
     // Parse response: response > body > items > item
@@ -189,6 +198,19 @@ function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
     }
 
     $total = $body['response']['body']['totalCount'] ?? 0;
+    if ( ! is_array( $items ) || ( (int) $total > 0 && empty( $items ) )
+        || ( 0 === (int) $total && ! empty( $items ) ) ) {
+        return new WP_Error( 'bad_response', '시세 응답의 건수와 자료가 일치하지 않습니다.' );
+    }
+    foreach ( $items as $item ) {
+        if ( ! is_array( $item ) || ! isset( $item['basDt'], $item['itmsNm'], $item['clpr'] )
+            || ! preg_match( '/^\d{8}$/', (string) $item['basDt'] )
+            || ! checkdate( (int) substr( $item['basDt'], 4, 2 ), (int) substr( $item['basDt'], 6, 2 ), (int) substr( $item['basDt'], 0, 4 ) )
+            || ! is_numeric( $item['clpr'] ) || (float) $item['clpr'] < 0 ) {
+            return new WP_Error( 'bad_response', '시세 응답의 필수 항목을 확인할 수 없습니다.' );
+        }
+    }
+    usort( $items, fn( $a, $b ) => strcmp( (string) $b['basDt'], (string) $a['basDt'] ) );
 
     $result = array(
         'totalCount' => (int) $total,
@@ -226,7 +248,8 @@ function nalkkul_stockprice_ajax_search() {
     }
 
     // Validate bas_dt format if provided
-    if ( ! empty( $bas_dt ) && ! preg_match( '/^\d{8}$/', $bas_dt ) ) {
+    if ( ! empty( $bas_dt ) && ( ! preg_match( '/^\d{8}$/', $bas_dt )
+        || ! checkdate( (int) substr( $bas_dt, 4, 2 ), (int) substr( $bas_dt, 6, 2 ), (int) substr( $bas_dt, 0, 4 ) ) ) ) {
         wp_send_json_error( array( 'message' => '날짜 형식이 올바르지 않습니다. (YYYYMMDD)' ) );
     }
 
@@ -410,17 +433,17 @@ add_shortcode( 'nalkkul_stockprice', function () {
                 </div>
             <?php else : ?>
                 <div class="tg-sp-search-box">
-                    <input type="text" id="tg-sp-input" placeholder="종목명을 입력하세요 (예: 삼성전자)" maxlength="50" autocomplete="off">
+                    <input type="text" id="tg-sp-input" aria-label="조회할 종목명" placeholder="종목명을 입력하세요 (예: 삼성전자)" maxlength="50" autocomplete="off">
                     <button type="button" id="tg-sp-btn" onclick="tgSpSearch()">검색</button>
                 </div>
 
                 <div class="tg-sp-tags">
-                    <a class="tg-sp-tag" onclick="tgSpQuick('삼성전자')">삼성전자</a>
-                    <a class="tg-sp-tag" onclick="tgSpQuick('SK하이닉스')">SK하이닉스</a>
-                    <a class="tg-sp-tag" onclick="tgSpQuick('네이버')">네이버</a>
-                    <a class="tg-sp-tag" onclick="tgSpQuick('카카오')">카카오</a>
-                    <a class="tg-sp-tag" onclick="tgSpQuick('현대차')">현대차</a>
-                    <a class="tg-sp-tag" onclick="tgSpQuick('LG에너지솔루션')">LG에너지솔루션</a>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('삼성전자')">삼성전자</button>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('SK하이닉스')">SK하이닉스</button>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('NAVER')">NAVER</button>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('카카오')">카카오</button>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('현대차')">현대차</button>
+                    <button type="button" class="tg-sp-tag" onclick="tgSpQuick('LG에너지솔루션')">LG에너지솔루션</button>
                 </div>
             <?php endif; ?>
         </div>
@@ -492,7 +515,7 @@ add_shortcode( 'nalkkul_stockprice', function () {
 
             <!-- History table -->
             <div class="tg-sp-history" id="tg-sp-history">
-                <h3>최근 시세 이력</h3>
+                <h3>불러온 시세 이력 (최대 20건)</h3>
                 <div class="tg-sp-table-wrap">
                     <table class="tg-sp-table">
                         <thead>
@@ -594,7 +617,7 @@ add_shortcode( 'nalkkul_stockprice', function () {
 
         function showMsg(icon, text) {
             document.getElementById('tg-sp-msg-icon').innerHTML = icon;
-            document.getElementById('tg-sp-msg-text').innerHTML = text;
+            document.getElementById('tg-sp-msg-text').textContent = text;
             showEl('tg-sp-message', true);
         }
 
@@ -633,11 +656,11 @@ add_shortcode( 'nalkkul_stockprice', function () {
 
                 var data = res.data;
                 if (!data.items || data.items.length === 0) {
-                    showMsg('&#x1F50D;', '검색 결과가 없습니다.<br><span style="font-size:13px;color:#94a3b8">종목명을 정확히 입력해주세요. 예: 삼성전자, 네이버, 카카오</span>');
+                    showMsg('&#x1F50D;', '이번 응답에 검색 결과가 없습니다. 종목명을 정확히 입력해주세요. 예: 삼성전자, NAVER, 카카오');
                     return;
                 }
 
-                // First item is the most recent
+                // Server sorts the returned first-page subset, not the complete market history.
                 var item = data.items[0];
 
                 // Name and code
@@ -661,7 +684,7 @@ add_shortcode( 'nalkkul_stockprice', function () {
                 // Price
                 document.getElementById('tg-sp-price').textContent = fmt(item.clpr) + '원';
                 document.getElementById('tg-sp-change').textContent = fmtChange(item.vs) + ' (' + fmtPct(item.fltRt) + ')';
-                document.getElementById('tg-sp-date').textContent = fmtDate(item.basDt) + ' 기준';
+                document.getElementById('tg-sp-date').textContent = fmtDate(item.basDt) + ' 기준 종가 · 장중 실시간 시세 아님';
 
                 // Details
                 document.getElementById('tg-sp-mkp').textContent = fmt(item.mkp);

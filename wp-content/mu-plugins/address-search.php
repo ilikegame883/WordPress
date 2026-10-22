@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: Thisgun Address Search
- * Description: 우편번호/주소 검색 (다음 우편번호 API)
+ * Description: 우편번호/주소 검색 (Kakao 우편번호 서비스)
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -84,7 +84,8 @@ add_shortcode( 'nalkkul_address', function () {
         </div>
 
         <!-- Result -->
-        <div class="tg-addr-result" id="tg-addr-result">
+        <p id="tg-addr-status" role="status" aria-live="polite"></p>
+        <div class="tg-addr-result" id="tg-addr-result" aria-live="polite">
             <div class="tg-addr-card">
                 <h3>검색 결과</h3>
                 <div class="tg-addr-row">
@@ -117,7 +118,7 @@ add_shortcode( 'nalkkul_address', function () {
         </div>
     </div>
 
-    <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+    <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
     <script>
     (function(){
         var btnOpen    = document.getElementById('tg-addr-open');
@@ -127,9 +128,16 @@ add_shortcode( 'nalkkul_address', function () {
         var elRoad     = document.getElementById('tg-addr-road');
         var elJibun    = document.getElementById('tg-addr-jibun');
         var elEng      = document.getElementById('tg-addr-eng');
+        var statusEl   = document.getElementById('tg-addr-status');
 
         btnOpen.addEventListener('click', function(){
-            new daum.Postcode({
+            var provider = window.kakao || window.daum;
+            if (!provider || !provider.Postcode) {
+                statusEl.textContent = '주소 검색 서비스를 불러오지 못했습니다. 연결을 확인하고 페이지를 새로고침해주세요.';
+                return;
+            }
+            statusEl.textContent = '검색창에서 주소를 선택해주세요. 창이 보이지 않으면 팝업 차단 설정을 확인해주세요.';
+            new provider.Postcode({
                 oncomplete: function(data) {
                     /* data fields from Daum Postcode API:
                        zonecode, roadAddress, jibunAddress, autoRoadAddress,
@@ -146,6 +154,7 @@ add_shortcode( 'nalkkul_address', function () {
 
                     resultDiv.classList.add('active');
                     emptyDiv.style.display = 'none';
+                    statusEl.textContent = '선택한 주소를 표시했습니다. 상세 동·호수는 별도로 확인해주세요.';
                 }
             }).open();
         });
@@ -161,6 +170,8 @@ add_shortcode( 'nalkkul_address', function () {
                 if(navigator.clipboard && navigator.clipboard.writeText){
                     navigator.clipboard.writeText(text).then(function(){
                         showCopied(btn);
+                    }).catch(function(){
+                        statusEl.textContent = '복사 권한이 없습니다. 표시된 주소를 직접 선택해 복사해주세요.';
                     });
                 } else {
                     /* Fallback */
@@ -169,9 +180,10 @@ add_shortcode( 'nalkkul_address', function () {
                     ta.style.cssText = 'position:fixed;left:-9999px';
                     document.body.appendChild(ta);
                     ta.select();
-                    document.execCommand('copy');
+                    var copied = document.execCommand('copy');
                     document.body.removeChild(ta);
-                    showCopied(btn);
+                    if (copied) showCopied(btn);
+                    else statusEl.textContent = '복사하지 못했습니다. 표시된 주소를 직접 선택해 복사해주세요.';
                 }
             });
         });
