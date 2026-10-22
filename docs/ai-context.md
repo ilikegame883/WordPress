@@ -1,5 +1,12 @@
 # AI Context
 
+### 2026-10-22 - Medicine commit and observed live recovery
+
+- User requested commit then next. Committed medicine683 correction as12163ad0a6 after122 contract/35 content checks, staged whitespace/secret scan; auth/discovery user changes excluded. No further code/config/TLS/key/timeout/content/visibility changes or agent delegation.
+- Unchanged fetch recovered at23:23:52KST: 타이레놀7rows/total7 in0.466s. 아스피린23:24:56 page1/page2 each8rows/49total/7pages,0.476/0.434s, disjoint IDs; true nonexistent query0rows/0total at23:24:57 in0.445s. Normal success caches only; no injected fixtures or broad DB writes. Earlier cURL28 cause not proven or fixed by us.
+- Full browser51 passed at390/1440 with both actual/cache product lookups successful; additional real mobile flow10 checks (actual49total/8visible, first/second pages/IDs/dates/cache/true-empty/status/no overflow), no mocks in extra flow. Existing full suite's error/pagination fixtures remain separate. Ads/analytics/RUM blocked, no patient inputs. Credential-free host HEAD400/TLS~0.050s, no TLS workaround. Protected693 hash same.
+- Updated only docs/medicine-correction-2026-10-22.md, checklist and this context after commit; these observation notes uncommitted. No push/GSC/indexing/sitemap/AdSense request. Point-in-time recovery verified, sustained availability/publisher medical review/real-user tasks/authenticated account restrictions still pending; readiness changes required. Next remaining tool candidate nutrition658 source/units/failure paths; do not force repeated recovery queries or restart unchanged Google tests.
+
 ### 2026-10-22 - Annual commit and medicine683 correction; API availability unresolved
 
 - User requested commit then next. Committed annual539 as86c4fe3912 after189/37 checks/staged whitespace/secret scan; auth/discovery edits excluded. Audited medicine683/medicine-info.php against official e약은요: OTC/ETC promise unsupported, HTTP credential transport/header-error-as-empty/cache/input/date/identity/interaction defects.

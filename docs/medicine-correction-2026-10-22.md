@@ -1,6 +1,17 @@
-# Medicine683 correction and unresolved availability — 2026-10-22
+# Medicine683 correction, earlier outage and observed recovery — 2026-10-22
 
-User requested commit then next. Annual-leave539 committed as `86c4fe3912` (`Correct annual leave periods and attendance scope`) after189 calculation/37 content checks, staged whitespace and secret scan. Existing auth/discovery user edits excluded. This medicine follow-up is deployed but not committed. No push, Google indexing/sitemap request or AdSense submission.
+Original correction pass: annual-leave539 committed as `86c4fe3912` after189 calculation/37 content checks, staged whitespace and secret scan; medicine was then deployed but left uncommitted. The subsequent requested commit is `12163ad0a6` (`Correct medicine lookup integrity and source scope`), after122 contract/35 content checks, staged whitespace and secret scan. Existing auth/discovery user edits excluded. No push, Google indexing/sitemap request or AdSense submission.
+
+## Subsequent recovery check — 2026-10-22 23:23–23:25 KST
+
+- No code, key, timeout, TLS mode, server, CDN, visibility or page-content change. The unchanged deployed fetch returned7/7 타이레놀 records at23:23:52KST in0.466s, fromCache=false; stored receipt timestamp is that time, not a provider modification date.
+- 아스피린 page1 at23:24:56 returned8/49 rows/7pages in0.476s; page2 returned8/49 in0.434s with no itemSeq overlap. All first8 records had provider open/modified dates. The intentional nonexistent query returned a genuine0rows/0total/0pages at23:24:57 in0.445s, rather than an error. Only ordinary successful-query caches were written; no fixture was injected and no database content/settings were modified.
+- Existing full browser suite now51 passed at390/1440, **both real/cache product lookups succeeded**. Its controlled failure/missing/pagination cases remain mocks, unchanged. An additional real mobile flow passed10 checks with no mocks: actual 아스피린1/7 then2/7,49total/8visible, disjoint item identities, provider date labels, normal cache reuse, real empty result/status and no overflow. No ads/analytics/RUM or patient inputs.
+- Credential-free host HEAD respondedHTTP400 in0.058s with TLS negotiation~0.050s. This proves only that host request completed then, not API eligibility or full service health. No TLS downgrade/workaround was applied. The previous cURL28 root cause remains unknown; recovery was observed without implementing a transport fix.
+-122 isolated contract/35 content checks rerun before commit; protected693 hash unchanged. No repeated GSC/AdSense test. This closes the **point-in-time recovery/normal-pagination-empty verification gap**, not sustained reliability, human medical/editorial review or a real-user task study.
+- Next: keep the current implementation stable, check a later normal cache expiry only when needed, and resume individually scoped remaining tool review (food nutrition658 source/units/failure paths). Do not repeatedly force the same query or label approval/reliability guaranteed.
+
+The sections below preserve the original failure observations. Statements there about no live recovery refer to the original correction pass, not the subsequent successful check above.
 
 ## Diagnosed defects
 
