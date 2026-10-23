@@ -8,7 +8,7 @@ Replaced car-cost-compare.php1.0.0 with2.0.0 plus local assets/car-cost-compare.
 
 Aligned only782 body/Yoast description/targeted Yoast indexable/cache after private backup and exact-original guard. Existing title/URL/publish/noindex1 retained. Removed duplicate bodyH1 and unsupported real-model presets/industry-average depreciation/payback/tax advice. Protected693 and corrected777/778/779/781/784 unchanged. Only782 embeds this shortcode among current post/page objects. Shared782 schema description remains inactive behind the noindex gate; recheck if indexing permission changes, not a global schema rewrite.
 
-Follow-up deployed **but uncommitted**. No Google inspection/index request/sitemap/AdSense request. Readiness remains **changes required**; mathematical/UI acceptance is not publisher/financial review, real-user research, actual pricing/tax approval, index inclusion or AdSense approval.
+Follow-up deployed, then committed as **6018b8d8c0** on the next owner commit-and-next request:12 scoped files, fresh4726 math/79 content/18 historical observations/three controls, seven PHP lints/JS syntax/staged whitespace/secrets checks. Auth/discovery excluded, no push. No Google inspection/index request/sitemap/AdSense request. Readiness remains **changes required**; mathematical/UI acceptance is not publisher/financial review, real-user research, actual pricing/tax approval, index inclusion or AdSense approval.
 
 ## Model and repaired behavior
 
