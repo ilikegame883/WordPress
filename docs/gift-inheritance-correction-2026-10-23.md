@@ -1,5 +1,7 @@
 # Gift/inheritance779 correction — 2026-10-23 KST
 
+Update: correction committed as `614d6631ae` after fresh277 calculation/59 content, PHP/JS syntax, staged whitespace/secrets checks. This supersedes the uncommitted checkpoint below. Auth/discovery edits excluded; no push. Follow-up: [jeonse784 diagnosis and correction](jeonse-correction-2026-10-23.md).
+
 ## Outcome and authority boundary
 
 On the owner's commit-then-next request, committed the preceding diagnosis as **`8a22283ca0`** (`Document reproducible gift and inheritance tax defects`) after its historical diagnostic/lint/staged whitespace/secrets checks. Auth/discovery user changes excluded. Then replaced `gift-inheritance-tax.php`2.0.0, added local `assets/gift-inheritance-tax.js`, and aligned published779 with `content/pages/779-gift-inheritance-tax.php`. Both gift and inheritance calculation tasks remain; neither was replaced with a statement-subtraction tool. Follow-up is deployed **but uncommitted**. No agents/push/Google inspection/indexing/sitemap submission/AdSense request.
