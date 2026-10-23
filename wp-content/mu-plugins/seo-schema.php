@@ -103,12 +103,6 @@ function nalkkul_tool_schema_markup() {
             'url' => '/?page_id=784',
             'category' => 'FinanceApplication',
         ),
-        764 => array(
-            'name' => '주유소 가격 비교',
-            'description' => '한국석유공사 오피넷 데이터 기반 전국 주유소 휘발유·경유 가격을 비교합니다.',
-            'url' => '/gas-price/',
-            'category' => 'UtilitiesApplication',
-        ),
         766 => array(
             'name' => '전기차 충전소 찾기',
             'description' => '한국환경공단 데이터로 지역·페이지별 충전기 위치·출력·보고 상태와 수신 시각을 대조합니다. 실제 충전 가능 여부는 보장하지 않습니다.',

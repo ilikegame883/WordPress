@@ -21,7 +21,6 @@ add_action( 'template_redirect', function () {
         '/qr-generator/',
         '/password-generator/',
         '/land-price/',
-        '/gas-price/',
         '/ev-charger/',
         '/parking/',
         '/highway/',

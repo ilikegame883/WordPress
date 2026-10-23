@@ -33,6 +33,12 @@ Prepare nalkkul.com for AdSense review by improving:
 6. Policy pages
 7. User experience
 
+## Withdrawn Service — Owner Decision 2026-10-24
+
+- The owner chose to withdraw the gas-price service instead of waiting for provider email/account clarification. Keep page764 (`/gas-price/`) and menu821 as drafts, preserve their originals/backups, and keep the old gas AJAX actions closed without returning prices or calling providers.
+- Do not automatically restore this service or resume the provider-inquiry workflow. A later restoration requires a new owner request and verified data integrity/applicable source-use conditions. This operational choice is not a finding that commercial use is legally prohibited or that Google rejected this specific page.
+- Do not stall unrelated site improvements on this withdrawn service. Evaluate any other service individually; this decision does not authorize bulk removal of other tools.
+
 ## Operating Rules
 
 - Prefer correcting real defects, consolidation, and task-specific improvements over publishing more posts. Use noindex for search hygiene, not as a substitute for fixing the public site.

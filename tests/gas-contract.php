@@ -126,4 +126,4 @@ eq(str_contains($source,'gas-contract.php'),false,'Offline module not linked int
 eq(str_contains($source,'Nalkkul\\Gas'),false,'Offline class not referenced by public plugin');
 eq(function_exists('get_option'),false,'WordPress/config not loaded');
 echo json_encode(['checks'=>$checks,'mode'=>'Offline synthetic contract preparation, NOT live service or deployed-tool acceptance',
-    'providerRequests'=>0,'wordpressLoaded'=>false,'productionWrites'=>0,'publicPluginUnchanged'=>true],JSON_UNESCAPED_SLASHES).PHP_EOL;
+    'providerRequests'=>0,'wordpressLoaded'=>false,'productionWrites'=>0,'offlineModuleConnected'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
