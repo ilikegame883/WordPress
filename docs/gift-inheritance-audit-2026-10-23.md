@@ -1,5 +1,7 @@
 # Gift/inheritance779 source and functional diagnosis — 2026-10-23 KST
 
+Update: diagnosis committed as `8a22283ca0`, then superseded by the [deployed supported-model correction](gift-inheritance-correction-2026-10-23.md). Unchanged-production and live-legacy-probe statements below describe the audit checkpoint. Historical test now runs only15 pinned-script diagnostics; the old16 browser observations are archived in8a22283ca0, not acceptance on the replaced UI.
+
 ## Commit and work boundary
 
 Owner requested commit then next. Committed the completed capital-gains778 correction as **`fe330c2907`** (`Correct scoped capital gains scenarios and input validation`) after fresh279 calculation/47 deployed-content assertions, JS syntax/PHP lint, staged whitespace and secrets scans. Included only the12 scoped correction files; existing auth/discovery changes were excluded. No push or agents.

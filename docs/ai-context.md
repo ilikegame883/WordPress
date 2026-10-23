@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-23 - Gift779 diagnosis committed; supported gift/inheritance restored
+
+- Owner requested commit then next. Committed diagnosis as8a22283ca0 after historical diagnostics/lint/staged whitespace/secrets checks; auth/discovery edits excluded. No agents/push/Google/indexing/sitemap/AdSense request. Follow-up deployed but uncommitted.
+- Replaced gift-inheritance-tax.php2.0.0/local assets/gift-inheritance-tax.js: both tasks retained,2026-01-02..2026-10-23 ordinary supported scope/unknown gates, strict BigInt money/calendar, prior-one-cash/age-band/group history + cumulative/prior calculated-tax cap, gross minor skip threshold, burdened debt bounds; inheritance family/actual child count, sole-spouse/basic/legal-share/min-cap, funeral/facility, financial and net-home deductions. Excludes unsupported complex regimes rather than claiming full-law eligibility; exact won/edit-reset/noscript/no input requests/storage. Overlapping financial/home debt classifications accepted, overall debt subtracted once.
+- Private ignored SQL+779WXR600 before exact-original/intermediate guarded779 body/description/targeted Yoast/cache update. Source content/pages/779-gift-inheritance-tax.php; final779 SHA739d934f32fa1f432b0f469b776ba8a22203e3222257596d37e30939afddbe75. Identity/publish/noindex/693/777/778 unchanged. Actual ordinary GET200/MISS/new/no-store/noindex-follow/oneH1 +bypass, source/tests/scripts404/SQL403, sitemap14+7 unchanged. No config/key/global/server/auth changes.
+- Tests277 math (66 gift +69 inheritance independent Fraction cases,18 tax boundaries),59 content,66 public390/1440 browser passed; total PHP/content1088/calculator-math1521. Fictitious inputs/no fixtures/API/submissions/ad interaction, ads/analytics blocked. Historical15 diagnostics pinnedfe330; old16 live probe archived8a22283, now retired. PHP lint/JS syntax/scoped whitespace checks. Full evidence/source/uncertainty docs/gift-inheritance-correction-2026-10-23.md.
+- Specific current Law53/55/58 article text retrieved; NTS deduction/Hometax help compared. Spouse division current9-month versus older explanatory6-month difference documented; no auto deadline. Empty NTS PDF fetch is not called a full review. Next publisher/independent tax review + real user; then specific remaining item784 diagnosis. Readiness changes required; authenticated account restrictions/flagship-user evidence pending. No tax/approval guarantee.
+
 ### 2026-10-23 - Capital778 correction committed; gift/inheritance779 diagnosis
 
 - Owner requested commit then next. Committed778 correction asfe330c2907 after fresh279 calculation/47 content/PHP+JS syntax/staged whitespace/secrets checks; auth/discovery user changes excluded. No agents/push/Google/indexing/sitemap/AdSense request.
