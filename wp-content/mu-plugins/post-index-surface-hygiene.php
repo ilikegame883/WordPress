@@ -70,10 +70,6 @@ function nalkkul_post_index_surface_schema_topic_for_post( $post_id ) {
 			'section'  => '주식 분석 도구 운영 노트',
 			'keywords' => array( '주식 분석 대시보드', 'MACD', '종목 비교', 'AI 분석', '무료 금융 도구' ),
 		),
-		1069 => array(
-			'section'  => '대기질 생활 데이터',
-			'keywords' => array( '미세먼지', '초미세먼지', '대기질', '에어코리아', '공공데이터 생활 도구' ),
-		),
 		1186 => array(
 			'section'  => '대기질 생활 데이터',
 			'keywords' => array( '미세먼지 조회', 'PM10', 'PM2.5', '대기질', '공공데이터 생활 도구' ),
