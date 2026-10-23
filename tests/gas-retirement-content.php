@@ -13,7 +13,7 @@ $ok(do_shortcode('[nalkkul_gasstation]')==='<p role="status">주유소 가격 �
 foreach(['nalkkul_gas_fetch_avg_all','nalkkul_gas_fetch_low10','nalkkul_gas_demo_avg_data','nalkkul_gas_demo_low10_data']as$f)$ok(!function_exists($f),'Removed active fetch/demo '.$f);
 $ok(!class_exists('Nalkkul\\Gas\\Contract',false),'Offline preparation remains disconnected');
 $posts=get_posts(['post_type'=>['page','post'],'post_status'=>'publish','numberposts'=>-1,'suppress_filters'=>true]);
-$ok(count($posts)===104&&get_post_status(1069)==='draft','Current public inventory after separate1069 withdrawal');$ok(count(array_filter($posts,fn($p)=>get_post_meta($p->ID,'_yoast_wpseo_meta-robots-noindex',true)==='1'))===83,'Current noindex inventory after separate1069 withdrawal');
+$ok(count($posts)===103&&get_post_status(1069)==='draft'&&get_post_status(1068)==='draft','Current public inventory after separate1069/1068 withdrawals');$ok(count(array_filter($posts,fn($p)=>get_post_meta($p->ID,'_yoast_wpseo_meta-robots-noindex',true)==='1'))===82,'Current noindex inventory after separate1069/1068 withdrawals');
 $references=[];
 foreach($posts as$post){if(str_contains($post->post_content,'[nalkkul_gasstation'))$references[]=[$post->ID,'embed'];
     $d=new DOMDocument();$old=libxml_use_internal_errors(true);$d->loadHTML('<?xml encoding="UTF-8">'.$post->post_content,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);libxml_clear_errors();libxml_use_internal_errors($old);

@@ -1,5 +1,7 @@
 # Search Console 안내 글16 정정 — 2026-10-24 KST
 
+후속: 글16 수정9개 파일은 **b5d141d29e**로 커밋했다. 직전44/69/19/36/30 검사,4PHP lint/staged whitespace·시크릿 검사 통과; 이전71브라우저는 커밋 직전에 다시 실행하지 않았다. 사용자 auth/discovery 변경 제외/no push. 아래 ‘미커밋’은 최초 적용 당시 상태이며 이 기록이 우선한다.
+
 ## 선행 커밋
 
 이전1069 공개 중단 작업11개 파일을 **0f8cb504c7** (`Withdraw misleading legacy air-quality article`)로 커밋했다. 커밋 직전 editorial19/surface69/gas36/parking62/EV48/eight-tool30/air77,6PHP lint 및 staged whitespace·시크릿 검사가 통과했다. 이전71 브라우저 검사를 커밋 직전에 다시 실행하지는 않았다. 사용자 `custom-auth.php`30/0·`search-engine-discovery.md`5/1 변경 제외/no push. 아래 글16 작업은 커밋 이후의 별도 후속이며 아직 커밋하지 않았다.
