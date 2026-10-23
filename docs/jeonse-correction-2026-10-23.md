@@ -1,5 +1,7 @@
 # Jeonse784 diagnosis and correction — 2026-10-23 KST
 
+Update: correction committed as **`57bb7b7132`** after fresh996 math/57 content, syntax, staged whitespace and secrets checks. Supersedes the deployed/uncommitted checkpoint below. Next work is the [read-only compound781 diagnosis](compound-invest-audit-2026-10-23.md), not a claim that all remaining tools are repaired. No push or Google requests.
+
 ## Completed commit and follow-up scope
 
 Owner requested commit then next. Committed the completed gift/inheritance779 restoration as **`614d6631ae`** (`Restore scoped gift and inheritance tax calculations`) after fresh277 math/59 content checks, PHP/JS syntax, staged whitespace and secrets scans. Included only12 scoped correction files; existing auth/discovery user edits excluded. No push or agents.

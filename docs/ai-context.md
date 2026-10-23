@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-23 - Jeonse784 committed; compound781 diagnosis
+
+- Owner requested commit then next. Committed784 as57bb7b7132 after fresh996 math/57 content, PHP/JS syntax/staged whitespace/secrets checks; auth/discovery edits excluded. No agents/push/Google/indexing/sitemap/AdSense requests. Supersedes earlier784 uncommitted note.
+- Read-only production audit of compound-invest.php1.0.0/page781: paid dividends omitted from total gain/cash, positive foreign-share gain within model allowance taxed, explicit comparison0=>8/12%, native invalid/blank values used and zeroed inputs retain old result. Blanket ISA/pension0%, ambiguous growth/dividend/tax conventions and unsupported product/BEST/advice copy need correction; keyboard switches/FAQ and JS-off fallback also defective. Not all ordinary compounding wrong: three reference controls agree.
+- Added CLI-only tests/compound-invest-audit.php pinned57bb:13 isolated diagnostics +three controls, optional actual390/1440/JS-off19 diagnostic observations, NOT acceptance passes. Fictitious values, ads/analytics blocked, no fixtures/API/financial submissions/ad interaction. Prior jeonse996/57 and PHP lint/scoped whitespace pass; did not rerun all previous suites for docs-only work. Full evidence/primary-source limits docs/compound-invest-audit-2026-10-23.md; checklist and784 commit status updated.
+- 781 body c336e1ace6c6c929cf010f6e5c433b56f84dfb80bc28ca7433e4aff3267ad789/publish/noindex1 and production file unchanged;693/777/778/779/784 hashes unchanged. Ordinary/bypass200/noindex-follow/oneH1/no canonical, test404, legacy plugin direct empty200 (not source leak), sitemap14+7 unchanged. No DB/config/key/auth writes or cache purge; no backup needed. Follow-up tests/docs uncommitted.
+- Next restore781 accumulation/dividend cash ledger/yearly/three-assumption simulator with disclosed timing and supported separate tax scope, strict values/result lifecycle/keyboard/JS fallback; remove unsupported product/advice claims. Backup before guarded781 content/SEO/cache publication, independent schedules plus actual UI acceptance; publisher/financial review and real users separate. Readiness changes required, authenticated AdSense date/restrictions and flagship users still pending; no index/approval guarantee.
+
 ### 2026-10-23 - Gift779 committed; jeonse784 comparison corrected
 
 - Owner requested commit then next. Committed779 correction as614d6631ae after fresh277 math/59 content, PHP/JS syntax/staged whitespace/secrets checks; auth/discovery edits excluded. No agents/push/Google inspection/indexing/sitemap/AdSense request. Follow-up deployed but uncommitted.
