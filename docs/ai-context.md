@@ -1,5 +1,12 @@
 # AI Context
 
+### 2026-10-23 - Tax777 committed; capital-gains778 diagnosis
+
+- Latest user requested commit then next during restoration. Ordinary777 GET verified200/EXPIRED/current/no-store/oneH1; committed restoration+prior audit docs as1b11fd213b after164 calculation/57 content/54 browser, regression PHP982/calculator965, lint/syntax/staged whitespace/secrets checks. Auth/discovery edits excluded. No push/agents/GSC/indexing/sitemap/AdSense request.
+- Next inspected capital-gains-tax.php1.0.0/page778; production code/DB/content/indexing/visibility unchanged. New tests/capital-gains-audit.php reproduces historical parser nondigit stripping/unsafe integer and real public mobile negative-price rewrite, impossible2yearhold/10yearresidence full-exemption assertion, invalid24months,2.9year truncation and stale edited result; absence of calendar dates recorded. Not acceptance tests or proof every tax case is wrong.
+- Primary NTS overview/current-read + dated2026-03-01 suspension/transition release and annual share-tax scope show why household/acquisition/sale/contract/annual-deduction evidence matters. No complete October-law certification; don't silently transfer777's2025 scope to778. Details docs/capital-gains-audit-2026-10-23.md. Fictitious browser inputs, ads/analytics blocked; no API/submissions/DB writes, source404,778/693 hashes unchanged.
+- Next implement strict inputs/calendar coherence/result invalidation and a dated supported capital-gains scenario, removing unconditional legal eligibility/advice; validate scope/official examples before publication and back up before DB edits. Tax/publisher/real-user/AdSense account restrictions remain separate. Readiness changes required. New follow-up audit/docs uncommitted; no778 fix claimed.
+
 ### 2026-10-23 - Owner selected2025 tax777 simulator restoration
 
 - Owner chose salary/spending2025 restoration, not statement subtraction. Replaced year-end-tax.php2.0.0/local assets/year-end-tax.js: strict scope/year/input/eligible-cost acknowledgements, actual prepaid/premiums (blank !=0), BigInt model, deduction/earned-credit caps,2025 child/transit, consolidated card caps, per-person education and separate savings/IRP, correct medical threshold order and supported housing/donation types. Full standard/itemized tax-base comparison; national-only pre-filing-treatment differences, no generic tax-saving recommendations. Unsupported regimes explicitly gated/excluded; no full-law or human-review claim.
