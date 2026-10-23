@@ -111,7 +111,7 @@ function nalkkul_tool_schema_markup() {
         ),
         766 => array(
             'name' => '전기차 충전소 찾기',
-            'description' => '환경부 데이터 기반 전국 전기차 충전소 위치, 충전기 종류, 이용 가능 여부를 확인합니다.',
+            'description' => '한국환경공단 데이터로 지역·페이지별 충전기 위치·출력·보고 상태와 수신 시각을 대조합니다. 실제 충전 가능 여부는 보장하지 않습니다.',
             'url' => '/ev-charger/',
             'category' => 'UtilitiesApplication',
         ),

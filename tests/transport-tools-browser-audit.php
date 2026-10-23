@@ -1,5 +1,5 @@
 <?php
-/** Before-change public browser diagnosis. Retire live defect expectations after correction. */
+/** Parking772 before-change defects; other URLs are access-only controls. Retire after772 correction. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $code = <<<'JS'
 'use strict';
