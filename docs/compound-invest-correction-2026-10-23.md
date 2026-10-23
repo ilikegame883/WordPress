@@ -1,5 +1,7 @@
 # Compound-investment781 cash-flow correction — 2026-10-23 KST
 
+Update: correction committed as **`a204e5de0e`** after fresh9808 math/72 deployed-content, syntax, staged whitespace and secrets checks. Supersedes the deployed/uncommitted checkpoint below. Next work is the [read-only car-cost782 diagnosis](car-cost-audit-2026-10-23.md), not a claim all remaining tools are repaired. No push or Google requests.
+
 ## Commit and scope
 
 Owner requested commit then next. Committed the prior diagnosis as **`99812587ce`** (`Diagnose compound investment cash flow and tax defects`) after fresh historical13 diagnostics/three controls, PHP lint, staged whitespace and secrets checks. Only the five scoped audit/doc files were committed; existing `custom-auth.php` and discovery edits excluded. No push or agents.
