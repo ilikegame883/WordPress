@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-23 - Capital778 correction committed; gift/inheritance779 diagnosis
+
+- Owner requested commit then next. Committed778 correction asfe330c2907 after fresh279 calculation/47 content/PHP+JS syntax/staged whitespace/secrets checks; auth/discovery user changes excluded. No agents/push/Google/indexing/sitemap/AdSense request.
+- Read-only779/gift-inheritance-tax.php1.0.0 audit: actual historical JS handlers15 diagnostics + public390/1440 UI16 observations reproduce invalid/unsafe money rewriting, prior gifts missing from cumulative tax/credit, minor gross/net threshold, sole-spouse500M block, spouse legal-share min/max bug yielding0, funeral category conflation, automatic cohab600M without home value, dropped hero remainder/stale edited result. Not acceptance passes. No779 production code/content/metadata/indexing/visibility/DB write.
+- New CLI-only tests/gift-inheritance-audit.php pinnedGitfe330c2907; optional real browser uses fictitious inputs/no fixtures/API/submissions/ad interaction, ads/analytics blocked. Independent slices verify six qualified reference amounts, not all tax law. NTS gift/deduction/Hometax help read; dynamic statute extraction limits disclosed. Details docs/gift-inheritance-audit-2026-10-23.md; no complete2026-law claim or automatic adoption of777's2025 scope.
+- Ordinary/bypass779200/noindex-follow/oneH1/current2024 footer/no dates, source404;779 originalSHA a8b9035b1d68181ff4a52c84b4aeb73cf4e4aa7a188b1897ae33ab121add5b86 and693 unchanged,777/778 match corrected hashes. PHP lint/scoped whitespace checks. Diagnosis/docs uncommitted; only auth/discovery unrelated changes remain outside them.
+- Next implement a dated explicitly supported ordinary gift/inheritance scenario preserving both tasks, strict gates/calendar/group deduction/prior-tax and asset-specific inheritance limits, result lifecycle; back up before guarded779 body update, validate references/boundaries/current UI, separate publisher review. Readiness changes required; account restrictions/flagship real users still pending. No blind indexing/approval ritual.
+
 ### 2026-10-23 - Capital778 diagnosis committed; conditional correction deployed
 
 - Owner requested commit then next. Committed diagnosis as283ed72880 after staged whitespace/secrets checks; auth/discovery user edits excluded. No agents/push/Google/indexing/sitemap/AdSense request. Follow-up below deployed but uncommitted.

@@ -1,5 +1,7 @@
 # Capital-gains778 correction — 2026-10-23 KST
 
+Update: correction committed as `fe330c2907` after the owner's next commit request, fresh279 calculation/47 content checks, PHP/JS syntax, staged whitespace and secrets scans. This supersedes the deployed/uncommitted checkpoint below. No push; auth/discovery user edits excluded. Next read-only diagnosis: [gift/inheritance779](gift-inheritance-audit-2026-10-23.md).
+
 ## Outcome and scope
 
 On the owner's “commit then next” request, committed the preceding read-only diagnosis as `283ed72880` (`Document reproducible capital gains calculator defects`). Then corrected the confirmed defects in `capital-gains-tax.php`2.0.0 and local `assets/capital-gains-tax.js`, and aligned published page778 with `content/pages/778-capital-gains-tax.php`. This follow-up is deployed **but uncommitted**. Auth/discovery user changes are excluded. No agents, push, Search Console/indexing/sitemap submission or AdSense request.
