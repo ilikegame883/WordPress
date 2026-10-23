@@ -28,6 +28,7 @@ wp-content/uploads/
 
 # 캐시
 wp-content/cache/
+wp-content/nalkkul-data/
 wp-content/advanced-cache.php
 wp-content/wp-cache-config.php
 
