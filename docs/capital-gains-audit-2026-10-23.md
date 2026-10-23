@@ -1,5 +1,7 @@
 # Capital-gains778 functional/source diagnosis — 2026-10-23 KST
 
+Update: this historical diagnosis was committed as `283ed72880`, then superseded by the [deployed conditional-model correction and verification](capital-gains-correction-2026-10-23.md). Statements below that production was unchanged describe the audit checkpoint, not the later implementation. Run `php tests/capital-gains-audit.php --historical-only` for6 parser observations; the original legacy-browser probe is archived in283ed72880, not run against the new UI. Current acceptance uses the separate capital-gains math/content/browser tests.
+
 ## Completed commit and next scope
 
 Committed the supported2025 year-end-tax777 restoration as `1b11fd213b` (`Restore supported 2025 year-end income tax scenarios`) after164 calculation/57 content/54 browser checks, regression PHP982/calculator-math965, PHP lint/JS syntax, staged whitespace and secrets checks. Actual ordinary777 GET now200/EXPIRED/new body+asset/no-store/oneH1; cache-bypass success was not misreported as ordinary success. Auth/discovery user edits excluded. No push or Google/AdSense requests.

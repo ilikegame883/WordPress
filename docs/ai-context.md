@@ -1,5 +1,13 @@
 # AI Context
 
+### 2026-10-23 - Capital778 diagnosis committed; conditional correction deployed
+
+- Owner requested commit then next. Committed diagnosis as283ed72880 after staged whitespace/secrets checks; auth/discovery user edits excluded. No agents/push/Google/indexing/sitemap/AdSense request. Follow-up below deployed but uncommitted.
+- Replaced capital-gains-tax.php2.0.0 + local assets/capital-gains-tax.js: strict won/date/scope validation, coherent residence/holding, fixed2023–2026-10-23 support, externally verified housing regimes (not automatic exemption), exact high-price/LTHC/short-vs-surcharge comparisons, annual ordinary foreign-share KRW netting/single cap, snapshot scope and safe edits/reset/JS-off. Unsupported assets/rights/special rules/multi-transaction housing/domestic-shared stocks blocked; no tax-saving advice or full-law certification.
+- Private ignored SQL+778WXR600 before exact-original guarded body/description/targeted Yoast/cache update; source content/pages/778-capital-gains-tax.php. Identity/publish/noindex retained,777 and protected693 hashes unchanged. Actual ordinary GET200/MISS/new/no-store/oneH1 plus bypass verified, robotsnoindex-follow, source/tests/scripts404/SQL403, sitemap14+7 unchanged. No global/server/config/key/auth changes.
+- Tests279 math (114 housing +41 stock independent Fraction scenarios,23 bracket boundaries),47 content,60 mobile/desktop public browser passed; total PHP/content1029/calculator-math1244. Hypothetical inputs only, no fixtures/API/input transmission/ad interaction. Historical audit now6 parser-only observations; old browser probe archived283ed72880. Lint/JS syntax/scoped whitespace checks; evidence/official sources/limits docs/capital-gains-correction-2026-10-23.md.
+- Next: publisher/independent tax review + actual user task; then specific remaining tool source audit (779/784 candidates), not blind Google tests. Readiness changes required, authenticated account restrictions/flagship real-user evidence still pending. No automatic eligibility or approval claim.
+
 ### 2026-10-23 - Tax777 committed; capital-gains778 diagnosis
 
 - Latest user requested commit then next during restoration. Ordinary777 GET verified200/EXPIRED/current/no-store/oneH1; committed restoration+prior audit docs as1b11fd213b after164 calculation/57 content/54 browser, regression PHP982/calculator965, lint/syntax/staged whitespace/secrets checks. Auth/discovery edits excluded. No push/agents/GSC/indexing/sitemap/AdSense request.
