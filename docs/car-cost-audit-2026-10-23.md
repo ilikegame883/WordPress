@@ -1,5 +1,7 @@
 # Car-cost782 source and functional diagnosis — 2026-10-23 KST
 
+Update: diagnosis committed as **b6a86cc78f**, then superseded by the [deployed ownership-model correction](car-cost-correction-2026-10-23.md). Unchanged-production and27 live statements below describe that earlier checkpoint. Historical test now runs18 pinned-script observations/three controls only; legacy browser selectors are archived in b6a86cc78f, not acceptance on2.0.0.
+
 ## Commit and work boundary
 
 Owner requested commit then next. Committed the compound781 correction as **`a204e5de0e`** (`Correct compound investment cash flow and explicit tax assumptions`) after fresh9808 calculation/72 deployed-content checks, PHP lint/JS syntax, staged whitespace and secrets scans. Included only12 scoped files; existing auth/discovery edits excluded. No push or agents. Supersedes the preceding compound deployed/uncommitted checkpoint.
