@@ -3,7 +3,7 @@
  * Plugin Name: Thisgun Air Quality (미세먼지)
  * Description: 에어코리아 대기오염정보 실시간 조회 (shortcode: [nalkkul_airquality])
  * Author: Nalkkul
- * Version: 1.2.0
+ * Version: 1.2.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -53,11 +53,22 @@ function nalkkul_aq_overall_grade( $pm10_level, $pm25_level ) {
 
 // API measurement times are Korean local time, independent of WordPress timezone.
 function nalkkul_aq_measurement_timestamp( $value ) {
-    if ( ! is_string( $value ) || ! preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/D', $value ) ) {
+    if ( ! is_string( $value ) || ! preg_match( '/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/D', $value, $parts ) ) {
         return 0;
     }
-    $date = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $value, new DateTimeZone( 'Asia/Seoul' ) );
-    return $date && $date->format( 'Y-m-d H:i' ) === $value ? $date->getTimestamp() : 0;
+    // AirKorea can label the end of a day as24:00. Permit only that exact
+    // boundary, not PHP's general overflow of invalid dates/hours/minutes.
+    $hour = (int) $parts[4];
+    $minute = (int) $parts[5];
+    if ( ! checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) || $hour > 24 || $minute > 59 || ( 24 === $hour && 0 !== $minute ) ) {
+        return 0;
+    }
+    $normalized = 24 === $hour ? substr( $value, 0, 10 ) . ' 00:00' : $value;
+    $date = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $normalized, new DateTimeZone( 'Asia/Seoul' ) );
+    if ( ! $date || $date->format( 'Y-m-d H:i' ) !== $normalized ) {
+        return 0;
+    }
+    return ( 24 === $hour ? $date->modify( '+1 day' ) : $date )->getTimestamp();
 }
 
 function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason = '' ) {
@@ -67,25 +78,34 @@ function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason =
 
     // Re-evaluate age on cache hits too; a successful download can itself contain old data.
     $times = array();
-    $unknown_time = false;
+    $unknown_time_count = 0;
+    $day_end_count = 0;
     foreach ( $data['stations'] ?? array() as $station ) {
         $timestamp = nalkkul_aq_measurement_timestamp( $station['dataTime'] ?? '' );
         if ( $timestamp ) {
             $times[] = $timestamp;
+            if ( '24:00' === substr( $station['dataTime'], -5 ) ) {
+                $day_end_count++;
+            }
         } else {
-            $unknown_time = true;
+            $unknown_time_count++;
         }
     }
     $oldest = $times ? min( $times ) : 0;
     $newest = $times ? max( $times ) : 0;
+    $derived_reasons = array(
+        '일부 측정 시각을 확인할 수 없어 최신성을 보장할 수 없습니다.',
+        '제공기관 측정 시각이 현재보다 미래로 표시되어 확인이 필요합니다.',
+        '2시간이 지난 측정값이 포함되어 있습니다. 현재 상황과 다를 수 있습니다.',
+    );
     $age_reason = '';
-    if ( ! $oldest || $unknown_time ) {
-        $age_reason = '일부 측정 시각을 확인할 수 없어 최신성을 보장할 수 없습니다.';
+    if ( ! $oldest || $unknown_time_count ) {
+        $age_reason = $derived_reasons[0];
     } elseif ( $newest > time() + 300 ) {
-        $age_reason = '제공기관 측정 시각이 현재보다 미래로 표시되어 확인이 필요합니다.';
+        $age_reason = $derived_reasons[1];
     } elseif ( time() - $oldest > 7200 ) {
         // Site warning threshold, not an official AirKorea freshness guarantee.
-        $age_reason = '2시간이 지난 측정값이 포함되어 있습니다. 현재 상황과 다를 수 있습니다.';
+        $age_reason = $derived_reasons[2];
     }
 
     $data['measurement_at_ts'] = $oldest;
@@ -93,12 +113,22 @@ function nalkkul_aq_apply_data_status( $data, $is_stale = false, $stale_reason =
     if ( $newest > $oldest ) {
         $data['measurement_label'] .= ' ~ ' . wp_date( 'Y-m-d H:i', $newest, new DateTimeZone( 'Asia/Seoul' ) );
     }
-    $data['is_stale'] = $is_stale || ! empty( $data['is_stale'] ) || '' !== $age_reason;
+    // Derived age/parser warnings must be recalculated on existing snapshots.
+    // Preserve actual transport failures separately, including pre1.2.1 snapshots
+    // whose warning isn't one of our three known derived messages.
+    $legacy_failure = ! array_key_exists( 'is_fallback', $data ) && ! empty( $data['is_stale'] )
+        && ! in_array( $data['stale_reason'] ?? '', $derived_reasons, true );
+    $data['is_fallback'] = $is_stale || ! empty( $data['is_fallback'] ) || $legacy_failure;
+    $data['is_stale'] = $data['is_fallback'] || '' !== $age_reason;
+    $data['unknown_time_count'] = $unknown_time_count;
+    $data['day_end_count'] = $day_end_count;
     $data['source_name'] = '한국환경공단 에어코리아 대기오염정보 API';
     $data['source_url']  = 'https://www.airkorea.or.kr/';
 
     if ( $data['is_stale'] ) {
-        $data['stale_reason'] = $stale_reason ?: ( $data['stale_reason'] ?? $age_reason );
+        $data['stale_reason'] = $data['is_fallback']
+            ? ( $stale_reason ?: ( $data['stale_reason'] ?? '현재 API에서 새 측정값을 확인하지 못했습니다.' ) )
+            : $age_reason;
     } else {
         unset( $data['stale_reason'] );
     }
@@ -339,7 +369,7 @@ function nalkkul_aq_render_content( $data ) {
     <?php if ( $is_stale ) : ?>
     <div class="taq-data-notice taq-data-notice--stale" role="status">
         <strong>최신 데이터 아님</strong>
-        <span><?php echo esc_html( $data['stale_reason'] ?? '현재 API에서 새 측정값을 확인하지 못했습니다.' ); ?> 마지막으로 정상 수집한 측정값을 표시합니다.</span>
+        <span><?php echo esc_html( $data['stale_reason'] ?? '현재 API에서 새 측정값을 확인하지 못했습니다.' ); ?> <?php echo ! empty( $data['is_fallback'] ) ? '마지막으로 정상 수집한 측정값을 표시합니다.' : '제공기관 응답의 측정값을 표시합니다.'; ?></span>
         <span>자료 출처: <a href="<?php echo esc_url( $source_url ); ?>"><?php echo esc_html( $source_name ); ?></a></span>
         <span>측정 시각 (한국시간 KST): <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
         <?php if ( $fetched_at ) : ?>
@@ -352,6 +382,12 @@ function nalkkul_aq_render_content( $data ) {
         <span>측정 시각 (한국시간 KST): <?php echo $measurement_at ? esc_html( $measurement_at ) : '기록 없음'; ?></span>
         <span>API 측정소: <?php echo esc_html( $data['count'] ); ?>곳<?php if ( ! empty( $data['total_count'] ) && intval( $data['total_count'] ) !== intval( $data['count'] ) ) : ?> / 전체 <?php echo esc_html( $data['total_count'] ); ?>곳<?php endif; ?></span>
     </div>
+    <?php endif; ?>
+    <?php if ( $data['unknown_time_count'] ) : ?>
+        <p class="taq-selector-help">측정 시각을 확인할 수 없는 측정소: <?php echo esc_html( $data['unknown_time_count'] ); ?>곳. 해당 행은 ‘기록 없음’, CSV는 빈칸으로 표시하며 다른 측정소의 시각으로 대체하지 않습니다.</p>
+    <?php endif; ?>
+    <?php if ( $data['day_end_count'] ) : ?>
+        <p class="taq-selector-help">제공기관의 24:00은 다음 날 00:00(한국시간 KST)으로 해석하여 요약·표·CSV에 표시합니다. 원래 측정 시각 표기는 변경하지 않고 별도로 보존합니다.</p>
     <?php endif; ?>
     <p class="taq-selector-help">측정·수집 시각은 한국시간(KST)입니다. 조회 결과는 최대 30분간 재사용하며, 측정 후 2시간이 지난 값이 있으면 지연 자료로 표시합니다. 연결 실패 시 마지막 수집 자료를 표시하고 5분 뒤 다음 조회부터 재시도합니다.</p>
 
@@ -436,9 +472,11 @@ function nalkkul_aq_render_content( $data ) {
                 <tbody>
                     <?php foreach ( $data['stations'] as $st ) :
                         $st_overall = nalkkul_aq_overall_grade( $st['pm10_grade']['level'], $st['pm25_grade']['level'] );
-                        $station_time = ! empty( $st['dataTime'] ) ? $st['dataTime'] : $measurement_at;
+                        $station_ts = nalkkul_aq_measurement_timestamp( $st['dataTime'] ?? '' );
+                        $station_time = $station_ts ? wp_date( 'Y-m-d H:i', $station_ts, new DateTimeZone( 'Asia/Seoul' ) ) : '';
+                        $source_time = is_string( $st['dataTime'] ?? null ) ? $st['dataTime'] : '';
                     ?>
-                    <tr data-station="<?php echo esc_attr( $st['name'] ); ?>" data-pm10="<?php echo null !== $st['pm10'] ? esc_attr( $st['pm10'] ) : ''; ?>" data-pm25="<?php echo null !== $st['pm25'] ? esc_attr( $st['pm25'] ) : ''; ?>" data-o3="<?php echo null !== $st['o3'] ? esc_attr( $st['o3'] ) : ''; ?>" data-time="<?php echo esc_attr( $station_time ); ?>">
+                    <tr data-station="<?php echo esc_attr( $st['name'] ); ?>" data-pm10="<?php echo null !== $st['pm10'] ? esc_attr( $st['pm10'] ) : ''; ?>" data-pm25="<?php echo null !== $st['pm25'] ? esc_attr( $st['pm25'] ) : ''; ?>" data-o3="<?php echo null !== $st['o3'] ? esc_attr( $st['o3'] ) : ''; ?>" data-time="<?php echo esc_attr( $station_time ); ?>" data-source-time="<?php echo esc_attr( $source_time ); ?>">
                         <th scope="row"><?php echo esc_html( $st['name'] ); ?></th>
                         <td>
                             <span class="taq-status" style="background:<?php echo esc_attr( $st_overall['bg'] ); ?>;color:<?php echo esc_attr( $st_overall['color'] ); ?>">
@@ -720,7 +758,7 @@ function nalkkul_aq_shortcode( $atts ) {
         }
 
         function downloadCsv(){
-            var lines = [ ['지역','측정소','PM10(㎍/㎥)','PM2.5(㎍/㎥)','오존(ppm)','측정 시각'].map(csvCell).join(',') ];
+            var lines = [ ['지역','측정소','PM10(㎍/㎥)','PM2.5(㎍/㎥)','오존(ppm)','측정 시각(KST)'].map(csvCell).join(',') ];
             rows().filter(function(row){ return !row.hidden; }).forEach(function(row){
                 lines.push([sel.value,row.dataset.station,row.dataset.pm10,row.dataset.pm25,row.dataset.o3,row.dataset.time].map(csvCell).join(','));
             });

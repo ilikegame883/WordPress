@@ -150,4 +150,84 @@ check( is_wp_error( nalkkul_aq_fetch_data( '부산' ) ) && 1 === $GLOBALS['reque
 reset_fixture();
 $GLOBALS['response'] = api_response( array( station( '서울 측정소' ) ) );
 check( '서울' === nalkkul_aq_fetch_data( 'invalid city' )['sido'], 'invalid input safely defaults to supported city' );
+
+// Regression: the actual saved Seoul response on 2026-10-24 had40 instances of24:00.
+foreach ( array(
+    '2026-10-23 24:00' => '2026-10-23 15:00:00 UTC',
+    '2026-01-31 24:00' => '2026-01-31 15:00:00 UTC',
+    '2026-12-31 24:00' => '2026-12-31 15:00:00 UTC',
+    '2024-02-29 24:00' => '2024-02-29 15:00:00 UTC',
+    '2025-02-28 24:00' => '2025-02-28 15:00:00 UTC',
+) as $raw => $utc ) {
+    check( strtotime( $utc ) === nalkkul_aq_measurement_timestamp( $raw ), "KST day-end correctly normalized: $raw" );
+}
+foreach ( array( '2026-02-30 24:00', '2025-02-29 24:00', '0000-01-01 24:00', '2026-10-23 24:01', '2026-10-23 25:00', '2026-10-23 23:60', "2026-10-23 24:00\n", '', null, array(), '2026-10-23 24:00:00' ) as $invalid ) {
+    check( 0 === nalkkul_aq_measurement_timestamp( $invalid ), 'Malformed calendar/time is not normalized as day-end: ' . json_encode( $invalid ) );
+}
+$date_cases = 0;
+$dates_valid = true;
+foreach ( array( 2024, 2025, 2026 ) as $year ) {
+    for ( $month = 1; $month <= 12; $month++ ) {
+        for ( $day = 1; checkdate( $month, $day, $year ); $day++ ) {
+            $raw = sprintf( '%04d-%02d-%02d 24:00', $year, $month, $day );
+            // Independent UTC arithmetic: local day-end is15:00 UTC on that same date.
+            $dates_valid = $dates_valid && gmmktime( 15, 0, 0, $month, $day, $year ) === nalkkul_aq_measurement_timestamp( $raw );
+            $date_cases++;
+        }
+    }
+}
+check( 1096 === $date_cases && $dates_valid, 'All1096 day-end dates across leap/common years match independent UTC oracle' );
+
+reset_fixture();
+$GLOBALS['response'] = api_response( array( station( '캐시 측정소' ) ) );
+$clean = nalkkul_aq_fetch_data( '서울' );
+$legacy_unknown = $clean;
+unset( $legacy_unknown['is_fallback'] );
+$legacy_unknown['is_stale'] = true;
+$legacy_unknown['stale_reason'] = '일부 측정 시각을 확인할 수 없어 최신성을 보장할 수 없습니다.';
+set_transient( 'nalkkul_aq_' . md5( '서울' ), $legacy_unknown, 1800 );
+$requests_before = $GLOBALS['requests'];
+$rechecked = nalkkul_aq_fetch_data( '서울' );
+check( ! $rechecked['is_stale'], 'Previously derived unknown-time warning is recalculated, not sticky' );
+check( ! isset( $rechecked['stale_reason'] ), 'Resolved derived warning is removed' );
+check( $requests_before === $GLOBALS['requests'] && $clean['fetched_at_ts'] === $rechecked['fetched_at_ts'], 'Cache reinterpretation needs no new provider request or collection time' );
+check( $legacy_unknown === get_transient( 'nalkkul_aq_' . md5( '서울' ) ), 'Cache migration is read-time reinterpretation, not synthetic source replacement' );
+$preserved_failure = nalkkul_aq_apply_data_status( $clean, true, '현재 공공데이터 API에 연결하지 못했습니다.' );
+check( nalkkul_aq_apply_data_status( $preserved_failure )['is_stale'], 'Real retrieval failure stays labeled even with recent valid measurements' );
+check( nalkkul_aq_apply_data_status( $preserved_failure )['is_fallback'], 'Failure provenance is explicit and survives repeat rendering' );
+$legacy_failure = $legacy_unknown;
+$legacy_failure['stale_reason'] = '현재 공공데이터 API에 연결하지 못했습니다.';
+check( nalkkul_aq_apply_data_status( $legacy_failure )['is_stale'], 'Legacy failure warning is not mistaken for resolved parser warning' );
+
+$midnight_raw = wp_date( 'Y-m-d', strtotime( '-1 day', nalkkul_aq_measurement_timestamp( wp_date( 'Y-m-d', time(), new DateTimeZone( 'Asia/Seoul' ) ) . ' 00:00' ) ), new DateTimeZone( 'Asia/Seoul' ) ) . ' 24:00';
+$midnight_data = $clean;
+$midnight_data['stations'][0]['dataTime'] = $midnight_raw;
+$midnight_data['is_stale'] = true;
+$midnight_data['stale_reason'] = '일부 측정 시각을 확인할 수 없어 최신성을 보장할 수 없습니다.';
+unset( $midnight_data['is_fallback'] );
+$midnight_status = nalkkul_aq_apply_data_status( $midnight_data );
+check( nalkkul_aq_measurement_timestamp( $midnight_raw ) === $midnight_status['measurement_at_ts'], 'Midnight station contributes a real observation epoch' );
+check( ( time() - $midnight_status['measurement_at_ts'] > 7200 ) === $midnight_status['is_stale'], 'Midnight data freshness uses actual age, not receipt time or parser error' );
+ob_start(); nalkkul_aq_render_content( $midnight_data ); $midnight_html = ob_get_clean();
+check( str_contains( $midnight_html, 'data-source-time="' . $midnight_raw . '"' ), 'Original provider day-end notation retained separately' );
+check( str_contains( $midnight_html, 'data-time="' . $midnight_status['measurement_label'] . '"' ), 'Row and CSV use the same normalized KST observation time' );
+check( str_contains( $midnight_html, '24:00' ) && str_contains( $midnight_html, '다음 날 00:00' ), 'Day-end conversion is explained, not silently guessed' );
+check( ! str_contains( $midnight_html, '기록 없음' ), 'Valid midnight is not displayed as missing' );
+
+$mixed = $clean;
+$mixed['stations'][] = $clean['stations'][0];
+$mixed['stations'][1]['name'] = '시각 미제공 측정소';
+$mixed['stations'][1]['dataTime'] = '';
+$mixed['count'] = 2;
+ob_start(); nalkkul_aq_render_content( $mixed ); $mixed_html = ob_get_clean();
+$doc = new DOMDocument(); @$doc->loadHTML( $mixed_html ); $xpath = new DOMXPath( $doc );
+check( 1 === $xpath->query( '//tr[@data-time=""]' )->length, 'Missing station time remains blank; never borrows another station/global time' );
+check( str_contains( $mixed_html, '기록 없음' ) && str_contains( $mixed_html, '최신 데이터 아님' ), 'Truly missing measurement still has visible missing/freshness warning' );
+check( str_contains( $mixed_html, '측정 시각을 확인할 수 없는 측정소: 1곳' ), 'Unknown-time coverage is explicit' );
+check( ! str_contains( $mixed_html, '마지막으로 정상 수집한 측정값을 표시합니다.' ), 'Successful response with unknown times is not mislabeled as retrieval-failure fallback' );
+$legacy_future = $clean;
+unset( $legacy_future['is_fallback'] );
+$legacy_future['is_stale'] = true;
+$legacy_future['stale_reason'] = '제공기관 측정 시각이 현재보다 미래로 표시되어 확인이 필요합니다.';
+check( ! nalkkul_aq_apply_data_status( $legacy_future )['is_stale'], 'A formerly future measurement is re-evaluated when clock catches up' );
 echo $GLOBALS['passed'] . " assertions passed; no live database or API touched.\n";
