@@ -1,5 +1,7 @@
 # Compound-investment781 diagnosis — 2026-10-23 KST
 
+Update: diagnosis committed as **`99812587ce`**, then superseded by the [deployed cash-flow correction](compound-invest-correction-2026-10-23.md). Unchanged-production and19 live diagnostic statements below describe the audit checkpoint. Current historical test runs only13 pinned-script diagnostics/three controls; legacy browser selectors are archived in99812587ce, not acceptance on2.0.0.
+
 ## Commit and work boundary
 
 Owner requested commit then next. Committed the completed jeonse784 correction as **`57bb7b7132`** (`Replace unsupported jeonse safety judgments with scenario comparison`) after fresh996 calculation/57 deployed-content checks, PHP/JS syntax, staged whitespace and secrets scans. Existing auth/discovery user edits were excluded. No push or agents.

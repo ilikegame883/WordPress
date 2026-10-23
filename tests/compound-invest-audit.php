@@ -1,5 +1,5 @@
 <?php
-/** Historical diagnosis, NOT acceptance: php tests/compound-invest-audit.php [playwright-module-path]. */
+/** Historical diagnosis only. Before-change browser probe archived in99812587ce, not acceptance. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $code = <<<'JS'
 'use strict';
@@ -41,47 +41,7 @@ eq(source.includes('<option value="0">비과세 (ISA/연금저축)</option>'),tr
 eq(source.includes('.tg-ci-toggle input[type=checkbox]{display:none}'),true,'Both interactive switches removed from keyboard focus order');
 console.log(JSON.stringify({mode:'Historical defects, NOT correctness passes or full tax certification',revision,diagnosticObservations:observed.length,controls:controls.length,observed,referenceControls:controls,productionWrites:false},null,2));
 
-async function browserProbe(modulePath){
- const {chromium}=require(modulePath),browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']}),records=[];
- const url='https://nalkkul.com/'+encodeURIComponent('적립식-투자-복리-시뮬레이터')+'/';
- const blocked=/googlesyndication|doubleclick|google-analytics|googletagmanager|adfit|coupang|cdn-cgi\/rum/i;
- async function context(options){const c=await browser.newContext(options);await c.route('**/*',r=>blocked.test(r.request().url())?r.abort():r.continue());return c;}
- function diagnostic(width,label,value,expected){a.deepEqual(value,expected,label);records.push({width,label,observed:value});}
- try{
-  for(const width of[390,1440]){
-   const c=await context({viewport:{width,height:900}}),p=await c.newPage();
-   const response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:45000});a.equal(response.status(),200);
-   await p.waitForSelector('#tgCiResults.show');
-   async function setUI(values={},flags={}){
-    const all={tgCiInitial:'1000',tgCiMonthly:'0',tgCiRate:'0',tgCiYears:'2',tgCiDivRate:'0',tgCiTax:'0',...values};
-    for(const[id,val]of Object.entries(all)){const el=p.locator('#'+id),type=await el.getAttribute('type');if(type==='range')await el.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));},val);else if(id==='tgCiTax')await el.selectOption(val);else await el.fill(val);}
-    for(const[id,val]of Object.entries({tgCiDivReinvest:true,tgCiCompareToggle:false,...flags}))if(await p.locator('#'+id).isChecked()!==val)await p.locator('label[for="'+id+'"]').click();
-    await p.locator('#tgCiCalcBtn').click();await p.waitForTimeout(250);
-   }
-   await setUI({tgCiDivRate:'10'},{tgCiDivReinvest:false});
-   diagnostic(width,'Paid10% dividend/zero growth/two years shows0 profit',await p.locator('#tgCiTotalProfit').innerText(),'+0원');
-   diagnostic(width,'Paid dividend total remains initial1000manwon',await p.locator('#tgCiTotalAssetSub').innerText(),'(1,000만원)');
-   await setUI({tgCiRate:'12',tgCiYears:'1',tgCiTax:'0.22'});
-   diagnostic(width,'Below250manwon gain still shows tax',/세금: 28만원/.test(await p.locator('#tgCiAfterTaxSub').innerText()),true);
-   await setUI({}, {tgCiCompareToggle:true});await p.locator('#tgCiCompB').fill('0');await p.locator('#tgCiCompC').fill('0');await p.locator('#tgCiCalcBtn').click();
-   diagnostic(width,'Actual visible comparison rates0 are rendered as8/12',/ETF 적립 \(8%\)/.test(await p.locator('#tgCiCompareGrid').innerText())&&/자유 설정 \(12%\)/.test(await p.locator('#tgCiCompareGrid').innerText()),true);
-   await setUI({tgCiMonthly:'-10',tgCiYears:'1'});
-   diagnostic(width,'Native-invalid negative contribution nevertheless calculated',[await p.locator('#tgCiMonthly').evaluate(el=>el.validity.valid),await p.locator('#tgCiTotalPrincipal').innerText()],[false,'880만원']);
-   await setUI({tgCiInitial:'',tgCiMonthly:'50',tgCiYears:'1'});
-   diagnostic(width,'Blank initial treated as0',await p.locator('#tgCiTotalPrincipal').innerText(),'600만원');
-   await setUI();const old=await p.locator('#tgCiTotalAssetSub').innerText();await p.locator('#tgCiInitial').fill('0');await p.locator('#tgCiCalcBtn').click();await p.waitForTimeout(250);
-   diagnostic(width,'Both0 leave old result visible',await p.locator('#tgCiResults').isVisible()&&(await p.locator('#tgCiTotalAssetSub').innerText())===old,true);
-   diagnostic(width,'Dividend switch cannot receive keyboard focus',await p.locator('#tgCiDivReinvest').evaluate(el=>{el.focus();return document.activeElement===el;}),false);
-   diagnostic(width,'FAQ div lacks keyboard activation semantics',await p.locator('.tg-ci-faq-q').first().evaluate(el=>({tag:el.tagName,tab:el.tabIndex,role:el.getAttribute('role')})),{tag:'DIV',tab:-1,role:null});
-   records.push({width,ordinaryGET:response.status(),metaRobots:await p.locator('meta[name="robots"]').getAttribute('content'),h1:await p.locator('h1').count(),toolOverflow:await p.locator('#tgCiApp').evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth}))});
-   await c.close();
-  }
-  const c=await context({javaScriptEnabled:false,viewport:{width:390,height:900}}),p=await c.newPage();await p.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-  diagnostic('390 JS-off','Enabled dead button and no widget-local fallback',[await p.locator('#tgCiCalcBtn').isEnabled(),await p.locator('#tgCiApp noscript').count()],[true,0]);await c.close();
- }finally{await browser.close();}
- console.log(JSON.stringify({mode:'Before-change live diagnostic observations, NOT acceptance; fictitious input, no API/provider submission or ad interaction',browserDiagnostics:records.filter(x=>'label'in x).length,records},null,2));
-}
-if(process.argv[2])browserProbe(process.argv[2]).catch(e=>{console.error(e);process.exitCode=1;});
+// Old live selectors retired; before-change browser evidence archived in99812587ce.
 JS;
 $p = proc_open(['node', '-', ...array_slice($argv, 1)], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $pipes, dirname(__DIR__));
 if (!is_resource($p)) exit(1);
