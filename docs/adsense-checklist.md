@@ -6,6 +6,17 @@ This checklist tracks AdSense preparation separately from `docs/ai-context.md` s
 
 The current rules below and `AGENTS.md` supersede historical indexing prerequisites and expired July/August waiting dates later in this file. Historical checked boxes describe past work, not proof of present readiness. See [the dated diagnosis](adsense-strategy-2026-10-21.md) for observed defects and completion criteria.
 
+## 2026-10-23 Latest Handoff
+
+- [x] Commit the18 scoped780 home-buying/740 operating-article/public-surface corrections as **7e569b3049** (`Correct home buying ledger and public operating claims`), superseding their earlier uncommitted status below. Fresh780 math37237/content77, public-surface67, loan205/33 and syntax/staged whitespace/secrets checks passed. Existing auth/discovery changes excluded, no push.
+- [x] Diagnose remaining public transport tools764/766/772 without changing their production PHP/DB/visibility: [dated defects, source limits and completion criteria](transport-tools-audit-2026-10-23.md). Pinned7e569 PHP30 observations/two controls and actual public390/1440/JS-off16 observations/18 controls; **not correctness acceptance**. All three200/noindex. No real upstream API search, credentials/config load, ad interaction, cache purge or Google account submission.
+- [ ] Correct EV766 first: unobserved hardcoded `available=true`, unsupported unknown defaults, first-page-only/charger-vs-station counting and missing source/time. Verify the full basic-info/status contracts and actual two-condition data; do not treat the separate AirKorea approval as EV/Opinet approval.
+- [ ] Correct parking772: missing region conditions/filter, fabricated provenance after a second fetch, zero defaults for unknown fees, partial totals and actual negative/stale/invalid calculator flow. Preserve source basis/coverage/time and test actual provider behavior separately from fixtures.
+- [ ] Correct gas764: remove random-price/station-like demo generation (a demo warning already exists), fix valid10–17 string region rejection to Seoul, HTTP/result validation, partial/national aggregation and date/condition lifecycle. Verify service-specific contract/key/use conditions first; do not silently swap keys.
+- [ ] After corrections, obtain separate publisher review and actual user task evidence. Noindex/hiding links are not substitutes for fixing these public flows. Readiness remains **changes required**; the observed defects are not authenticated explanations of Google's rejection.
+
+## Current Decision Rules (continued)
+
 - [x] Owner reports the current rejection is `가치가 별로 없는 콘텐츠` on 2026-10-21. This is owner-reported evidence, not an authenticated account read.
 - [ ] Obtain the review date and account/site restrictions; local Site Kit status may be stale.
 - [x] Recheck basic search signals: all 21 current sitemap URLs return 200, index/follow, and self canonical; robots.txt, ads.txt, and ownership meta are present.
