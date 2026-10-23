@@ -2,6 +2,8 @@
 
 ## Scope and disposition
 
+Subsequent status: diagnosis committed4a69cedf10, then780 corrected; [correction scope, acceptance and remaining URI-cache issue](home-buying-correction-2026-10-23.md). The evidence below is **historical before-change**, not current defects. Old live probes are archived in4a69cedf10, retired from acceptance; tests/home-buying-browser.php checks the corrected public permalink.
+
 Owner requested commit then next. Committed the completed car782 correction as **6018b8d8c0** (`Correct car ownership cost inputs and annual comparisons`), with only12 scoped files, after fresh4726 math/79 deployed-content checks,18 historical diagnostic observations/three controls, seven PHP lints, JS syntax, staged whitespace and secrets checks. Existing auth/discovery edits excluded; no push.
 
 Next bounded work was a **read-only diagnosis** of780, not another blind rewrite, index request or tax certification. Added `tests/home-buying-audit.php` and this evidence/repair plan; production simulator, database, visibility, metadata and other pages remain unchanged. New audit/docs are **uncommitted**. Readiness remains **changes required**. These defects are demonstrated product problems, not proof of Google's exact rejection/index-exclusion reason.

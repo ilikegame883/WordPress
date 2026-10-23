@@ -1,5 +1,5 @@
 <?php
-/** Pinned defect reproduction, NOT acceptance. Optional real browser: php this-file.php [playwright-path]. */
+/** Pinned historical reproduction, NOT acceptance. Old live probe archived in4a69cedf10. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $code = <<<'JS'
 'use strict';
@@ -71,52 +71,7 @@ eq(/<noscript/.test(source),false,'No explicit JavaScript-disabled alternative/i
 eq(/(?:hbs-(?:ltv|dti|dsr|income|saving-month|target-time))/.test(source),false,'No LTV/DTI/DSR eligibility or monthly-saving timeline controls despite body promises');
 console.log(JSON.stringify({mode:'Pinned defect observations, NOT correctness passes or full legal certification',revision,observations:observations.length,referenceControls:controls.length,details:observations,controls,productionWrites:false},null,2));
 
-async function browserProbe(modulePath) {
-    const {chromium}=require(modulePath), browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
-    const url='https://nalkkul.com/'+encodeURIComponent('내집마련-종합-시뮬레이터')+'/', blocked=/googlesyndication|doubleclick|google-analytics|googletagmanager|adfit|coupang|cdn-cgi\/rum/;
-    const records=[],observe=(width,label,value,expected)=>{a.deepEqual(value,expected,label); records.push({width,label,observed:value});};
-    async function context(options){const c=await browser.newContext(options); await c.route('**/*',r=>blocked.test(r.request().url())?r.abort():r.continue()); return c;}
-    try {
-        for(const width of [390,1440]) {
-            const c=await context({viewport:{width,height:980}}),p=await c.newPage(); const errors=[],tx=[];let watch=false;
-            p.on('pageerror',e=>errors.push(e.message)); p.on('request',r=>{if(watch&&!blocked.test(r.url())&&(r.method()==='POST'||/admin-ajax|hbs-price|hbs-cash/.test(r.url()+(r.postData()||''))))tx.push(r.url().split('?')[0]);});
-            const response=await p.goto(url+(width===1440?'?hbs_audit=20261023':''),{waitUntil:'domcontentloaded',timeout:45000}); a.equal(response.status(),200); await p.waitForSelector('#hbs-price');watch=true;
-            const f=k=>p.locator('#hbs-'+k),calc=()=>f('calculate').click(),summary=()=>f('summary').innerText();
-            async function fill(price='50000',cash='20000',area='84') {await f('price').fill(price);await f('cash').fill(cash);await f('area').fill(area);}
-            await fill();await calc();observe(width,'Ordinary result and first12 rows',await f('results').isVisible()&&await f('schedule-body').locator('tr').count()===12,true);
-            await f('more-btn').click();observe(width,'Expand actual360-month schedule',await f('schedule-body').locator('tr').count(),360);
-            const old=await f('total-amount').innerText(); await f('price').fill('60000');observe(width,'Old result visible after price edit',await f('results').isVisible()&&(await f('total-amount').innerText())===old,true);
-            const dialogs=[];p.on('dialog',async d=>{dialogs.push(d.message());await d.dismiss();});await f('price').fill('');await calc();observe(width,'Bad price alert retains preceding result',dialogs.length>0&&await f('results').isVisible()&&(await f('total-amount').innerText())===old,true);
-            await fill();await p.locator('label').filter({has:p.locator('input[name="hbs-repay"][value="equal_principal"]')}).click();await calc();
-            observe(width,'Second repayment method first-month171만원',await f('monthly-amount').innerText(),'171만원');
-            await p.locator('label').filter({has:p.locator('input[name="hbs-repay"][value="bullet"]')}).click();await calc();
-            observe(width,'Bullet final-row includes principal',await f('monthly-amount').innerText(),'88만원');
-            await f('more-btn').click();observe(width,'Bullet final principal and zero balance',await f('schedule-body').locator('tr').last().locator('td').allTextContents(),['360','30,088만원','30,000만원','88만원','0만원']);
-            await p.locator('label').filter({has:p.locator('input[name="hbs-repay"][value="equal_payment"]')}).click();
-            await fill('66000','66000');await p.locator('label').filter({has:p.locator('input[name="hbs-count"][value="2"]')}).click();await calc();observe(width,'Nonregulated two-home6.6억 main tax', (await summary()).includes('1,320만원'),true);
-            await p.locator('label').filter({has:p.locator('input[name="hbs-count"][value="1"]')}).click();await fill('100000','100000','100');await calc();observe(width,'10억 large dwelling rural tax600만원',(await summary()).includes('600만원'),true);
-            await fill();await calc();const apartment=await summary();await f('type').selectOption('officetel');await calc();observe(width,'Officetel selection leaves every tax/fee unchanged',await summary(),apartment);
-            await fill('50000','-100');await calc();observe(width,'Negative cash loan50100만원',await f('loan').inputValue(),'50100');
-            await fill('50000','');await calc();observe(width,'Blank cash loan50000만원',await f('loan').inputValue(),'50000');
-            await fill('50000','50000','-10');await calc();observe(width,'Negative area output says exemption',(await summary()).includes('비과세'),true);
-            await fill('100','0');await calc();observe(width,'Small loan monthly0만원',await f('monthly-amount').innerText(),'0만원');
-            await f('cheong-toggle').click();await f('homeless').selectOption('15');await f('dependents').selectOption('6');await f('savings').selectOption('15');await calc();observe(width,'Maximum score visible81/84',await f('cheong-score').innerText(),'81');
-            await f('homeless').selectOption('-1');await f('dependents').selectOption('-1');await calc();observe(width,'Partial score shown as total16',await f('cheong-score').innerText(),'16');
-            observe(width,'Price input no accessible label',await f('price').evaluate(el=>el.labels.length),0);
-            observe(width,'Repayment native radio display none',await p.locator('input[name="hbs-repay"]').first().evaluate(el=>getComputedStyle(el).display),'none');
-            observe(width,'Collapsed panel no expanded state',await f('cheong-toggle').getAttribute('aria-expanded'),null);
-            observe(width,'Core controls/results horizontal overflow',await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-            observe(width,'Observed page JS errors',errors,[]);observe(width,'Observed calculator POST/API input transmission',tx,[]);
-            await c.close();
-        }
-        const c=await context({viewport:{width:390,height:900},javaScriptEnabled:false}),p=await c.newPage();
-        const response=await p.goto(url+'?hbs_audit_nojs=20261023',{waitUntil:'domcontentloaded',timeout:45000});a.equal(response.status(),200);
-        observe('no-js','Calculation button enabled without script',await p.locator('#hbs-calculate').isEnabled(),true);
-        observe('no-js','No app noscript message',await p.locator('.tg-hbs noscript').count(),0);await c.close();
-        console.log(JSON.stringify({mode:'Current before-change browser observations, NOT acceptance/real-user study',observations:records.length,records,productionWrites:false},null,2));
-    } finally {await browser.close();}
-}
-if(process.argv[2])browserProbe(process.argv[2]).catch(e=>{console.error(e);process.exitCode=1;});
+// Before-change browser expectations are retired. See4a69cedf10; use home-buying-browser.php for acceptance.
 JS;
 $p=proc_open(['node','-',...array_slice($argv,1)],[0=>['pipe','r'],1=>STDOUT,2=>STDERR],$pipes,dirname(__DIR__));
 if(!is_resource($p))exit(1);
