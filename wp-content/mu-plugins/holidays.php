@@ -3,180 +3,13 @@
  * Plugin Name: Thisgun Public Holidays (공휴일)
  * Description: 한국천문연구원 특일정보 API를 활용한 공휴일 조회 (shortcode: [nalkkul_holidays])
  * Author: Nalkkul
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
-
-/* ──────────────────────────────────────────────
- *  1. Built-in Korean holiday data
- * ────────────────────────────────────────────── */
-
-function nalkkul_hol_builtin_data( $year ) {
-    $data = array(
-        2025 => array(
-            array( '2025-01-01', '신정' ),
-            array( '2025-01-28', '설날 전날' ),
-            array( '2025-01-29', '설날' ),
-            array( '2025-01-30', '설날 다음날' ),
-            array( '2025-03-01', '삼일절' ),
-            array( '2025-05-05', '어린이날' ),
-            array( '2025-05-06', '대체공휴일(부처님오신날)' ),
-            array( '2025-06-06', '현충일' ),
-            array( '2025-08-15', '광복절' ),
-            array( '2025-10-05', '추석 전날' ),
-            array( '2025-10-06', '추석' ),
-            array( '2025-10-07', '추석 다음날' ),
-            array( '2025-10-08', '대체공휴일(추석)' ),
-            array( '2025-10-03', '개천절' ),
-            array( '2025-10-09', '한글날' ),
-            array( '2025-12-25', '기독탄신일' ),
-        ),
-        2026 => array(
-            array( '2026-01-01', '신정' ),
-            array( '2026-02-16', '설날 전날' ),
-            array( '2026-02-17', '설날' ),
-            array( '2026-02-18', '설날 다음날' ),
-            array( '2026-03-01', '삼일절' ),
-            array( '2026-03-02', '대체공휴일(삼일절)' ),
-            array( '2026-05-05', '어린이날' ),
-            array( '2026-05-24', '부처님오신날' ),
-            array( '2026-05-25', '대체공휴일(부처님오신날)' ),
-            array( '2026-06-06', '현충일' ),
-            array( '2026-08-15', '광복절' ),
-            array( '2026-08-17', '대체공휴일(광복절)' ),
-            array( '2026-09-24', '추석 전날' ),
-            array( '2026-09-25', '추석' ),
-            array( '2026-09-26', '추석 다음날' ),
-            array( '2026-10-03', '개천절' ),
-            array( '2026-10-05', '대체공휴일(개천절)' ),
-            array( '2026-10-09', '한글날' ),
-            array( '2026-12-25', '기독탄신일' ),
-        ),
-        2027 => array(
-            array( '2027-01-01', '신정' ),
-            array( '2027-02-05', '설날 전날' ),
-            array( '2027-02-06', '설날' ),
-            array( '2027-02-07', '설날 다음날' ),
-            array( '2027-02-08', '대체공휴일(설날)' ),
-            array( '2027-03-01', '삼일절' ),
-            array( '2027-05-05', '어린이날' ),
-            array( '2027-05-13', '부처님오신날' ),
-            array( '2027-06-06', '현충일' ),
-            array( '2027-06-07', '대체공휴일(현충일)' ),
-            array( '2027-08-15', '광복절' ),
-            array( '2027-08-16', '대체공휴일(광복절)' ),
-            array( '2027-10-03', '개천절' ),
-            array( '2027-10-04', '대체공휴일(개천절)' ),
-            array( '2027-10-09', '한글날' ),
-            array( '2027-10-14', '추석 전날' ),
-            array( '2027-10-15', '추석' ),
-            array( '2027-10-16', '추석 다음날' ),
-            array( '2027-12-25', '기독탄신일' ),
-        ),
-    );
-
-    return isset( $data[ $year ] ) ? $data[ $year ] : array();
-}
-
-/* ──────────────────────────────────────────────
- *  2. Fetch holiday data from API with built-in fallback
- * ────────────────────────────────────────────── */
-
-function nalkkul_hol_fetch_year( $year ) {
-    $cache_key = 'nalkkul_holidays_' . intval( $year );
-    $cached = get_transient( $cache_key );
-    if ( false !== $cached ) {
-        return $cached;
-    }
-
-    $holidays = null;
-
-    // Try API first if key is available
-    if ( defined( 'NALKKUL_DATA_GO_KR_KEY' ) && ! empty( NALKKUL_DATA_GO_KR_KEY ) ) {
-        $url = 'http://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo'
-             . '?serviceKey=' . rawurlencode( NALKKUL_DATA_GO_KR_KEY )
-             . '&solYear=' . intval( $year )
-             . '&numOfRows=50'
-             . '&_type=json';
-
-        $resp = wp_remote_get( $url, array( 'timeout' => 15, 'headers' => array( 'User-Agent' => 'Mozilla/5.0' ) ) );
-
-        if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-            $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-            $items = $body['response']['body']['items']['item'] ?? array();
-
-            if ( ! empty( $items ) ) {
-                // If single item, wrap in array
-                if ( isset( $items['locdate'] ) ) {
-                    $items = array( $items );
-                }
-
-                $holidays = array();
-                foreach ( $items as $item ) {
-                    $locdate = strval( $item['locdate'] );
-                    $y = substr( $locdate, 0, 4 );
-                    $m = substr( $locdate, 4, 2 );
-                    $d = substr( $locdate, 6, 2 );
-                    $date_str = $y . '-' . $m . '-' . $d;
-
-                    $holidays[] = array(
-                        'date'      => $date_str,
-                        'name'      => $item['dateName'] ?? '',
-                        'isHoliday' => ( $item['isHoliday'] ?? 'Y' ) === 'Y',
-                        'year'      => intval( $y ),
-                        'month'     => intval( $m ),
-                        'day'       => intval( $d ),
-                    );
-                }
-            }
-        }
-    }
-
-    // Fallback to stored option data
-    if ( empty( $holidays ) ) {
-        $fallback = get_option( 'nalkkul_hol_fallback_' . intval( $year ) );
-        if ( $fallback ) {
-            $holidays = $fallback;
-        }
-    }
-
-    // Fallback to built-in data
-    if ( empty( $holidays ) ) {
-        $builtin = nalkkul_hol_builtin_data( intval( $year ) );
-        if ( ! empty( $builtin ) ) {
-            $holidays = array();
-            foreach ( $builtin as $entry ) {
-                $parts = explode( '-', $entry[0] );
-                $holidays[] = array(
-                    'date'      => $entry[0],
-                    'name'      => $entry[1],
-                    'isHoliday' => true,
-                    'year'      => intval( $parts[0] ),
-                    'month'     => intval( $parts[1] ),
-                    'day'       => intval( $parts[2] ),
-                );
-            }
-        }
-    }
-
-    if ( empty( $holidays ) ) {
-        return new WP_Error( 'no_data', '해당 연도의 공휴일 데이터가 없습니다.' );
-    }
-
-    // Sort by date
-    usort( $holidays, function( $a, $b ) {
-        return strcmp( $a['date'], $b['date'] );
-    } );
-
-    $ttl = defined('NALKKUL_CACHE_HOLIDAYS') ? NALKKUL_CACHE_HOLIDAYS : 86400; set_transient( $cache_key, $holidays, $ttl );
-    update_option( 'nalkkul_hol_fallback_' . intval( $year ), $holidays, false );
-
-    return $holidays;
-}
-
+require_once __DIR__ . '/includes/holidays-data.php';
 /* ──────────────────────────────────────────────
  *  2. Helper functions
  * ────────────────────────────────────────────── */
@@ -194,8 +27,8 @@ function nalkkul_hol_is_weekend( $date_str ) {
 }
 
 function nalkkul_hol_dday( $date_str ) {
-    $today = new DateTime( date( 'Y-m-d' ) );
-    $target = new DateTime( $date_str );
+    $today = nalkkul_hol_today();
+    $target = new DateTimeImmutable( $date_str, new DateTimeZone( 'Asia/Seoul' ) );
     $diff = intval( $today->diff( $target )->format( '%r%a' ) );
     return $diff;
 }
@@ -299,7 +132,7 @@ function nalkkul_hol_styles() {
 
     /* Hero */
     .thol-hero{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);border-radius:16px;padding:32px;color:#fff;text-align:center;margin-bottom:28px;box-shadow:0 4px 20px rgba(102,126,234,.3)}
-    .thol-hero h1{font-size:28px;font-weight:800;margin:0 0 12px}
+    .thol-hero h2{font-size:28px;font-weight:800;margin:0 0 12px;color:inherit}
     .thol-hero-stats{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
     .thol-hero-stat{font-size:14px;opacity:.9}
     .thol-hero-stat strong{font-size:24px;font-weight:700;display:block;opacity:1}
@@ -366,7 +199,7 @@ function nalkkul_hol_styles() {
     }
     @media (max-width:600px){
         .thol-calendar-grid{grid-template-columns:1fr}
-        .thol-hero h1{font-size:22px}
+        .thol-hero h2{font-size:22px}
         .thol-hero{padding:24px 16px}
         .thol-next-holiday{flex-direction:column;text-align:center;gap:10px}
         .thol-cal-hitem{flex-wrap:wrap;gap:8px}
@@ -415,27 +248,42 @@ function nalkkul_hol_styles() {
 
 add_shortcode( 'nalkkul_holidays', 'nalkkul_hol_shortcode' );
 
+// D-day and fallback warnings must not be frozen in a shared HTML cache.
+add_action( 'template_redirect', static function () {
+    if ( is_singular() && has_shortcode( get_post_field( 'post_content', get_queried_object_id() ), 'nalkkul_holidays' ) ) {
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) { define( 'DONOTCACHEPAGE', true ); }
+        nocache_headers();
+        header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
+        header( 'X-Accel-Expires: 0', true );
+    }
+}, 1 );
+
 function nalkkul_hol_shortcode() {
-    $current_year = intval( date( 'Y' ) );
-    $current_month = intval( date( 'n' ) );
+    $today_kst = nalkkul_hol_today();
+    $current_year = (int) $today_kst->format( 'Y' );
+    $current_month = (int) $today_kst->format( 'n' );
 
     // Fetch current year
-    $holidays = nalkkul_hol_fetch_year( $current_year );
-    if ( is_wp_error( $holidays ) ) {
+    $current_data = nalkkul_hol_fetch_year( $current_year );
+    if ( is_wp_error( $current_data ) ) {
         ob_start();
         nalkkul_hol_styles();
         echo '<div class="thol-wrap"><div class="thol-error" style="text-align:center;padding:40px;color:#d32f2f">';
-        echo esc_html( $holidays->get_error_message() );
+        echo esc_html( $current_data->get_error_message() );
+        echo ' <a href="https://astro.kasi.re.kr/kor/life/post/almanac">한국천문연구원 월력요항</a>';
         echo '</div></div>';
         return ob_get_clean();
     }
+    $holidays = $current_data['items'];
 
     // If November or December, also fetch next year
     $next_year_holidays = array();
+    $next_data = null;
     if ( $current_month >= 11 ) {
         $next = nalkkul_hol_fetch_year( $current_year + 1 );
         if ( ! is_wp_error( $next ) ) {
-            $next_year_holidays = $next;
+            $next_data = $next;
+            $next_year_holidays = $next['items'];
         }
     }
 
@@ -445,10 +293,10 @@ function nalkkul_hol_shortcode() {
     $lw_date_map = $lw_data['date_map'];
 
     // Count stats
-    $today = date( 'Y-m-d' );
-    $today_day = intval( date( 'j' ) );
-    $today_month = intval( date( 'n' ) );
-    $today_year = intval( date( 'Y' ) );
+    $today = $today_kst->format( 'Y-m-d' );
+    $today_day = (int) $today_kst->format( 'j' );
+    $today_month = $current_month;
+    $today_year = $current_year;
     $total = count( $holidays );
     $remaining = 0;
     $next_upcoming = null;
@@ -473,17 +321,21 @@ function nalkkul_hol_shortcode() {
     nalkkul_hol_styles();
     ?>
     <div class="thol-wrap">
+        <p class="thol-source" role="status"><?php echo esc_html( nalkkul_hol_provenance( $current_data ) ); ?></p>
+        <p>기준일(KST): <?php echo esc_html( $today ); ?>. 아래 건수는 API의 공휴일 표시(Y)가 있는 서로 다른 날짜 수입니다. 모든 일요일을 더한 공식 연간 공휴일 수나 개인별 휴무일 수가 아닙니다.</p>
+        <?php if ( $current_data['source_state'] === 'fallback' ) : ?><p class="thol-warning">새 응답을 확인하지 못해 최대 7일 이내의 이전 응답을 표시합니다. 수신 시각 이후의 공휴일 지정·변경이 반영되지 않았을 수 있습니다.</p><?php endif; ?>
+        <?php if ( empty( $holidays ) ) : ?><p>정상 응답에서 공휴일 표시(Y) 날짜가 반환되지 않았습니다. 해당 연도에 공휴일이 없다는 법률상 판단이 아닙니다.</p><?php endif; ?>
         <!-- Hero -->
         <div class="thol-hero">
-            <h1><?php echo esc_html( $current_year ); ?>년 공휴일</h1>
+            <h2><?php echo esc_html( $current_year ); ?>년 API 공휴일 달력</h2>
             <div class="thol-hero-stats">
                 <div class="thol-hero-stat">
                     <strong><?php echo esc_html( $total ); ?>일</strong>
-                    총 공휴일
+                    조회된 날짜 수
                 </div>
                 <div class="thol-hero-stat">
                     <strong><?php echo esc_html( $remaining ); ?>일</strong>
-                    남은 공휴일
+                    기준일 이후 날짜 수 (오늘 포함)
                 </div>
                 <?php if ( $next_upcoming ) : ?>
                 <div class="thol-hero-stat">
@@ -523,7 +375,8 @@ function nalkkul_hol_shortcode() {
         <!-- Long Weekends -->
         <?php if ( ! empty( $long_weekends ) ) : ?>
         <div class="thol-lw-section">
-            <div class="thol-lw-title">연휴 안내 (3일 이상 연속 휴일)</div>
+            <div class="thol-lw-title">토·일 휴무 가정의 연속 구간 (3일 이상)</div>
+            <p>받은 공휴일 날짜에 토·일요일을 합친 계산입니다. 모든 사업장·개인의 휴무 보장이나 연차 사용 권리가 아니며, 인접 연도 자료까지 합친 연속 구간은 계산하지 않습니다.</p>
             <div class="thol-lw-list">
                 <?php foreach ( $long_weekends as $lw ) : ?>
                 <div class="thol-lw-card">
@@ -631,11 +484,12 @@ function nalkkul_hol_shortcode() {
             }
         ?>
         <div class="thol-hero" style="margin-top:32px">
-            <h1><?php echo esc_html( $ny ); ?>년 공휴일 미리보기</h1>
+            <h2><?php echo esc_html( $ny ); ?>년 공휴일 미리보기</h2>
+            <p><?php echo esc_html( nalkkul_hol_provenance( $next_data ) ); ?></p>
             <div class="thol-hero-stats">
                 <div class="thol-hero-stat">
                     <strong><?php echo esc_html( count( $next_year_holidays ) ); ?>일</strong>
-                    총 공휴일
+                    조회된 날짜 수
                 </div>
             </div>
         </div>
@@ -684,6 +538,7 @@ function nalkkul_hol_shortcode() {
             <?php endfor; ?>
         </div>
         <?php endif; ?>
+        <?php if ( $current_month >= 11 && ( $next_data === null || empty( $next_year_holidays ) ) ) : ?><p>다음 연도는 자료를 확인할 수 없거나 표시할 날짜가 없어 미리보기를 제공하지 않습니다. 고정 예시 날짜로 대체하지 않습니다.</p><?php endif; ?>
     </div>
     <?php
     return ob_get_clean();
