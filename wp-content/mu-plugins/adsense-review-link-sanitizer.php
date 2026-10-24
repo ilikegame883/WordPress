@@ -24,7 +24,6 @@ add_action( 'template_redirect', function () {
         '/ev-charger/',
         '/parking/',
         '/highway/',
-        '/stock-price/',
         '/travel-safety/',
         '/%ec%9b%8c%eb%93%9c%ed%94%84%eb%a0%88%ec%8a%a4%ec%97%90%ec%84%9c-%ea%b3%b5%ea%b3%b5%eb%8d%b0%ec%9d%b4%ed%84%b0-api-%ed%99%9c%ec%9a%a9%ed%95%98%ea%b8%b0-4-%ec%88%98%ec%9d%b5%ed%99%94/',
     );

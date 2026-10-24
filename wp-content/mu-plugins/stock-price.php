@@ -10,6 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Preserve original implementation; no public hooks while the service is withdrawn.
+if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) { return; }
+
 /* ──────────────────────────────────────────────
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
@@ -120,6 +123,9 @@ function nalkkul_stockprice_format_date( $raw ) {
  * ────────────────────────────────────────────── */
 
 function nalkkul_stockprice_fetch( $itms_nm, $bas_dt = '', $mrkt_cls = '' ) {
+    if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) {
+        return new WP_Error( 'service_retired', '주식 시세·분석 서비스는 현재 제공하지 않습니다.' );
+    }
     if ( mb_strlen( trim( $itms_nm ) ) < 2 || mb_strlen( $itms_nm ) > 50 ) {
         return new WP_Error( 'bad_name', '종목명을 2~50글자로 입력해주세요.' );
     }

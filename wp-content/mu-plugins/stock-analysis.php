@@ -10,6 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Owner-authorized withdrawal: preserve this implementation without registering public/cron hooks.
+if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) { return; }
+
 /* ──────────────────────────────────────────────
  *  1. Constants & Helpers
  * ────────────────────────────────────────────── */
@@ -105,6 +108,9 @@ function nalkkul_sa_fmt_date( $raw, $context = '' ) {
  * Returns array of items sorted by date ascending.
  */
 function nalkkul_sa_fetch_stock( $params = array() ) {
+    if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) {
+        return new WP_Error( 'service_retired', '주식 시세·분석 서비스는 현재 제공하지 않습니다.' );
+    }
     if ( ! defined( 'NALKKUL_DATA_GO_KR_KEY' ) || empty( NALKKUL_DATA_GO_KR_KEY ) ) {
         return new WP_Error( 'no_key', '공공데이터 API 키가 설정되지 않았습니다.' );
     }

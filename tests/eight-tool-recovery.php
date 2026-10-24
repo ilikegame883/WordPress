@@ -15,7 +15,7 @@ foreach ( array( 564, 565, 566, 679, 681, 687 ) as $id ) {
 foreach ( array( 669 => '669-stock-price.php', 673 => '673-zipcode.php' ) as $id => $file ) {
     $post = get_post( $id );
     $source = require dirname( __DIR__ ) . '/content/pages/' . $file;
-    $assert( 'publish' === $post->post_status, "Page $id is published." );
+    $assert( ( $id === 669 ? 'draft' : 'publish' ) === $post->post_status, "Page $id follows current owner disposition (669 withdrawn)." );
     $assert( $source === $post->post_content, "Page $id matches reviewed source." );
     $assert( '1' === get_post_meta( $id, '_yoast_wpseo_meta-robots-noindex', true ), "Page $id was not promoted into search." );
     preg_match_all( '/\[(nalkkul_[a-zA-Z0-9_]+)\b/', $source, $matches );

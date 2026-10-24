@@ -33,7 +33,7 @@ if ( in_array( 'published', $args ?? array(), true ) ) {
     $items = $xml->channel->item; $saved = $items[0];
     $ok( count( $items ) === 1 && (int) $saved->children( 'http://wordpress.org/export/1.2/' )->post_id === 16, 'Backup is only target post' );
     $ok( hash( 'sha256', (string) $saved->children( 'http://purl.org/rss/1.0/modules/content/' )->encoded ) === '266441b2c9e3c4314f74d3fc408eda61b06cf126bbe6f12b48a459e7f667b699', 'Original pre-correction body preserved' );
-    foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098', 737 => 'e76fe99bc6b4a8f89ab6ff4133ccfa1f6720ad71c3805235e2c62f29e5cf3697', 1188 => 'd80fe52f3143140f2d36ad51c3180b7bee1239af37f655060dc2925931a25371' ) as $id => $hash ) { $ok( get_post_status( $id ) === 'publish' && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Other object retained ' . $id ); }
+    foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098', 737 => 'e76fe99bc6b4a8f89ab6ff4133ccfa1f6720ad71c3805235e2c62f29e5cf3697', 1188 => 'd80fe52f3143140f2d36ad51c3180b7bee1239af37f655060dc2925931a25371' ) as $id => $hash ) { $ok( get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ) && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Original body retained;693 now authorized draft ' . $id ); }
     $ok( get_post_status( 1069 ) === 'draft' && get_post_status( 764 ) === 'draft', 'Prior withdrawals remain in effect' );
 }
 WP_CLI::success( "$checks content assertions; no provider/account calls or intentional DB writes." );

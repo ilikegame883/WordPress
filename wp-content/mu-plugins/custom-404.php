@@ -15,7 +15,6 @@ function custom_404_template($template) {
 
     // Build recommended public-data pages HTML.
     $recommended_pages = [
-        ['url' => home_url('/stock-analysis/'), 'label' => '주식 분석 대시보드'],
         ['url' => home_url('/real-estate/'), 'label' => '아파트 실거래가 조회'],
         ['url' => home_url('/air-quality/'), 'label' => '미세먼지 실시간 조회'],
         ['url' => home_url('/hospital/'), 'label' => '병원 찾기'],

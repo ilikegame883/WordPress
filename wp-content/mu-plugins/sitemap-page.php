@@ -31,7 +31,6 @@ function nalkkul_sitemap_render($atts) {
                 array( '💊', '약국 찾기', '지역별 약국 기본정보와 연락처 검색', '/pharmacy/' ),
                 array( '✅', '사업자등록 상태조회', '국세청 공개데이터로 상태 확인', '/biz-check/' ),
                 array( '🏛️', '기업개요 조회', '금융위원회 기업 기본정보 확인', '/company-info/' ),
-                array( '📈', '주식 분석 대시보드', '국내 주식 기술 지표 참고 도구', '/stock-analysis/' ),
             ),
         ),
         array(

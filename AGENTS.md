@@ -20,6 +20,8 @@ The site should be treated as a public-data-based utility site, not a general pe
   - WordPress page title: `주식 분석 대시보드`
   - Current page ID: `693`
 - It is fine to link to this page from menus, hub pages, or related content.
+- Scoped exception, owner decision 2026-10-24: after being explicitly asked about withdrawing693 and the same stock-data public paths, the owner delegated the decision for AdSense preparation. Keep693 and669, plus menus807/806, as drafts with originals retained; stock AJAX, collection and automatic publishing stay closed. This authorizes withdrawal, not redesign, deletion, automatic restoration or removal of unrelated financial tools. Historical development articles may remain with a clear retirement notice and without retired service links. A restoration requires a new owner request and verified applicable source-use scope.
+- The separate unofficial stock/index/exchange-rate sidebar widget was individually examined in the same delegated cleanup: preserve its code/settings/backups but keep its rendering/fetch disabled as well. This is not a legal determination about Yahoo or a withdrawal of the separate exchange-rate calculator.
 
 ## Primary Goal
 
@@ -48,6 +50,7 @@ Prepare nalkkul.com for AdSense review by improving:
 - Use child themes, custom plugins, WordPress settings, or WP-CLI for changes.
 - Before broad database changes, create a database export under `wp-content/ai-backups/`.
 - Do not expose secrets from `wp-config.php`.
+- After changes to public pages, menus, widgets or tool runtime, verify ordinary cached responses as well as the current source. A cache-busting response is diagnostic evidence, not a substitute for ordinary-user verification. Keep WordPress and web-server cache observations separate; invalidate only scoped authorized artifacts, and do not call a zero-file purge or an expected TTL a confirmed successful deployment.
 - A request for diagnosis and an AGENTS.md update authorizes investigation and documentation; it does not itself authorize publishing new content, changing page visibility, or submitting an AdSense review.
 
 ## Evidence Before Conclusions

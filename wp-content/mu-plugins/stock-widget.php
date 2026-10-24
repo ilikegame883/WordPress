@@ -8,10 +8,16 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Withdraw the separate unofficial quote widget too; preserve its implementation and settings.
+if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) { return; }
+
 /* ──────────────────────────────────────────────
  *  1. Fetch stock/exchange data from Yahoo Finance
  * ────────────────────────────────────────────── */
 function nalkkul_get_stock_data() {
+    if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) {
+        return new WP_Error( 'service_retired', '주식 시세·분석 서비스는 현재 제공하지 않습니다.' );
+    }
     $cached = get_transient( 'nalkkul_stock_data' );
     if ( false !== $cached ) {
         return $cached;
@@ -217,6 +223,7 @@ function nalkkul_stock_market_status( $state ) {
  *  6. Render HTML
  * ────────────────────────────────────────────── */
 function nalkkul_stock_render() {
+    if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) { return ''; }
     $data = nalkkul_get_stock_data();
 
     // Symbol display config

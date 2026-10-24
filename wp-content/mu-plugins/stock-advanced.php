@@ -10,6 +10,9 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Do not inject the retired dashboard's UI or browser requests.
+if ( defined( 'NALKKUL_STOCK_SERVICE_WITHDRAWN' ) && NALKKUL_STOCK_SERVICE_WITHDRAWN ) { return; }
+
 add_action( 'wp_footer', function() {
     global $post;
     if ( ! $post || ! has_shortcode( $post->post_content, 'nalkkul_stock_analysis' ) ) {

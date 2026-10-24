@@ -19,9 +19,9 @@ $xml = simplexml_load_file( WP_CONTENT_DIR . '/ai-backups/post-1068-before-20261
 $ok( count( $items ) === 1 && (int) $items[0]->children( 'http://wordpress.org/export/1.2/' )->post_id === 1068, 'One target original in WXR' );
 $ok( (string) $items[0]->children( 'http://wordpress.org/export/1.2/' )->status === 'publish', 'Original publish status preserved in WXR' );
 $ok( hash( 'sha256', (string) $items[0]->children( 'http://purl.org/rss/1.0/modules/content/' )->encoded ) === hash( 'sha256', $p->post_content ), 'Backup body equals untouched original' );
-foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 16 => 'fd66733c6325b28425a39780dc0a466858b46854d44a265ff645c436e065c975', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098' ) as $id => $hash ) { $ok( get_post_status( $id ) === 'publish' && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Protected/other object retained ' . $id ); }
-$dashboard = WPMU_PLUGIN_DIR . '/stock-analysis.php';
-$proc = proc_open( array( 'git', 'show', 'HEAD:wp-content/mu-plugins/stock-analysis.php' ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes, ABSPATH );
+foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 16 => 'fd66733c6325b28425a39780dc0a466858b46854d44a265ff645c436e065c975', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098' ) as $id => $hash ) { $ok( get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ) && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Original body retained;693 now authorized draft ' . $id ); }
+$dashboard = WP_CONTENT_DIR . '/ai-backups/stock-analysis-before-retirement-20261024.txt';
+$proc = proc_open( array( 'git', 'show', '82604338a3:wp-content/mu-plugins/stock-analysis.php' ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes, ABSPATH );
 $original_code = stream_get_contents( $pipes[1] ); fclose( $pipes[1] ); fclose( $pipes[2] ); $exit = proc_close( $proc );
-$ok( $exit === 0 && hash( 'sha256', $original_code ) === hash_file( 'sha256', $dashboard ), 'Protected dashboard code unchanged from HEAD' );
+$ok( $exit === 0 && hash( 'sha256', $original_code ) === hash_file( 'sha256', $dashboard ), 'Pre-withdrawal dashboard implementation preserved; authorized runtime gates covered by stock-retirement.php' );
 WP_CLI::success( "$checks original/withdrawal assertions; no financial provider calls or intentional DB writes." );

@@ -25,12 +25,6 @@ function nalkkul_tool_schema_markup() {
     }
 
     $schemas = array(
-        693 => array(
-            'name' => '주식 기술적 분석 대시보드',
-            'description' => '금융위원회 주식시세정보의 일별 데이터를 바탕으로 KOSPI, KOSDAQ 종목의 이동평균선, RSI, MACD, 볼린저밴드 등을 계산합니다.',
-            'url' => '/stock-analysis/',
-            'category' => 'FinanceApplication',
-        ),
         659 => array(
             'name' => '서울 아파트 실거래가 조회',
             'description' => '국토교통부 공식 데이터 기반 서울 25개 자치구의 아파트 매매 실거래가를 지역별, 기간별로 조회합니다.',

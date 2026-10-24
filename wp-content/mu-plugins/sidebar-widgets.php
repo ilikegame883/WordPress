@@ -25,7 +25,6 @@ class Thisgun_Tools_Widget extends WP_Widget {
         $title = ! empty( $instance['title'] ) ? $instance['title'] : '🔥 인기 도구';
 
         $tools = array(
-            array( 'icon' => '📊', 'label' => '주식 분석',   'url' => '/stock-analysis/' ),
             array( 'icon' => '🏠', 'label' => '부동산',     'url' => '/real-estate/' ),
             array( 'icon' => '🌫️', 'label' => '미세먼지',   'url' => '/air-quality/' ),
             array( 'icon' => '🏥', 'label' => '병원 찾기',   'url' => '/hospital/' ),

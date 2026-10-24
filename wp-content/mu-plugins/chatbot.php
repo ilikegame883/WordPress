@@ -63,7 +63,7 @@ function nalkkul_chatbot_ai() {
     }
 
     // 검색 결과 없으면: AI에게 일반 대화 위임
-    $system_prompt = "당신은 '날꿀닷컴' 사이트(nalkkul.com)의 AI 도우미입니다. 사이트 정체성은 '공공데이터 기반 무료 생활 도구'입니다. 한국어로 간결하게 답변하고, 운세·게임·오락성 서비스보다 주식 분석, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 핵심 도구를 안내하세요. 모르는 건 공식 기관 자료 확인을 권하세요.";
+    $system_prompt = "당신은 '날꿀닷컴' 사이트(nalkkul.com)의 AI 도우미입니다. 사이트 정체성은 '공공데이터 기반 무료 생활 도구'입니다. 한국어로 간결하게 답변하고, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 현재 공개된 도구를 안내하세요. 주식 시세·분석 서비스와 주유소 가격 서비스는 공개 중단되어 제공하지 않습니다. 모르는 건 공식 기관 자료 확인을 권하세요.";
     $system_prompt .= "\n사이트맵: /sitemap-page/ , 문의: admin@nalkkul.com";
 
     $messages = [['role' => 'system', 'content' => $system_prompt]];
@@ -168,6 +168,10 @@ function nalkkul_chatbot_is_public_result($post) {
         return false;
     }
 
+    if ($post->post_status !== 'publish') {
+        return false;
+    }
+
     if (get_post_meta($post->ID, '_yoast_wpseo_meta-robots-noindex', true) === '1') {
         return false;
     }
@@ -176,7 +180,6 @@ function nalkkul_chatbot_is_public_result($post) {
         $allowed_pages = [
             'home',
             'sitemap-page',
-            'stock-analysis',
             'real-estate',
             'rent-price',
             'air-quality',
@@ -1207,7 +1210,7 @@ body.dark-mode .tg-chat-contact-form textarea {
     var knowledgeBase = {
         services: {
             keywords: ["서비스", "뭐 있", "할 수 있", "기능", "도구"],
-            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구를 제공합니다.\n\n- 투자·사업: 주식 분석, 사업자등록 상태, 기업개요\n- 부동산: 서울 아파트 실거래가, 전월세 실거래가\n- 생활 데이터: 미세먼지, 병원, 약국\n\n현재 지원 범위와 데이터 기준은 각 도구 페이지에서 확인할 수 있습니다. 전체 목록은 /sitemap-page/ 에서 확인해 주세요.",
+            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구를 제공합니다.\n\n- 사업 확인: 사업자등록 상태, 기업개요\n- 부동산: 서울 아파트 실거래가, 전월세 실거래가\n- 생활 데이터: 미세먼지, 병원, 약국\n\n현재 지원 범위와 데이터 기준은 각 도구 페이지에서 확인할 수 있습니다. 전체 목록은 /sitemap-page/ 에서 확인해 주세요.",
             buttons: [
                 {text: "정보조회", action: "정보조회"},
                 {text: "부동산", action: "부동산"},
@@ -1216,9 +1219,8 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         finance: {
             keywords: ["금융", "투자", "주식", "증시", "연봉", "대출", "이자", "실수령액"],
-            response: "투자·사업 확인에 가까운 핵심 도구입니다.\n\n- 주식 분석 대시보드 → /stock-analysis/\n- 사업자등록 상태조회 → /biz-check/\n- 기업정보 조회 → /company-info/\n\n투자와 거래 판단은 참고용으로만 활용하고, 중요한 결정 전에는 공식 자료와 전문가 확인을 함께 이용해 주세요.",
+            response: "주식 시세·분석 서비스는 현재 제공하지 않습니다.\n\n현재 이용할 수 있는 사업 확인 도구입니다.\n- 사업자등록 상태조회 → /biz-check/\n- 기업정보 조회 → /company-info/\n\n이 결과는 투자 추천이나 거래 안전성 판정이 아닙니다. 목적에 맞는 공식 자료를 추가로 확인해 주세요.",
             links: [
-                {text: "주식 분석", url: "/stock-analysis/"},
                 {text: "사업자 조회", url: "/biz-check/"},
                 {text: "기업정보", url: "/company-info/"}
             ]
@@ -1260,7 +1262,7 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         greeting: {
             keywords: ["안녕", "하이", "hello", "hi", "반가", "처음"],
-            response: "안녕하세요. 날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n주식 분석, 부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 도구를 안내해드릴 수 있습니다."
+            response: "안녕하세요. 날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n부동산 실거래가, 미세먼지, 병원·약국, 사업자등록 상태조회 같은 도구를 안내해드릴 수 있습니다."
         },
         thanks: {
             keywords: ["감사", "고마", "땡큐", "thank"],
@@ -1273,11 +1275,11 @@ body.dark-mode .tg-chat-contact-form textarea {
         },
         about: {
             keywords: ["사이트", "소개", "누가 만들", "뭐하는", "어떤"],
-            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n정부·공공기관 데이터와 실생활 계산 로직을 활용해 주식, 부동산, 대기질, 병원·약국, 사업자 확인 같은 정보를 쉽게 확인할 수 있도록 운영합니다.\n\n전체 도구: /sitemap-page/"
+            response: "날꿀닷컴은 공공데이터 기반 무료 생활 도구 사이트입니다.\n\n정부·공공기관 데이터와 실생활 계산 로직을 활용해 부동산, 대기질, 병원·약국, 사업자 확인 같은 정보를 쉽게 확인할 수 있도록 운영합니다.\n\n전체 도구: /sitemap-page/"
         },
         help: {
             keywords: ["도움", "도와", "help", "모르겠", "어떻게", "사용법"],
-            response: "이렇게 물어보시면 됩니다.\n\n- \"아파트 실거래가 보고 싶어요\"\n- \"미세먼지 확인\"\n- \"병원 찾기\"\n- \"사업자등록 상태조회\"\n- \"주식 분석 대시보드\"\n- \"대출 계산기\"\n\n아래 버튼으로도 바로 이동할 수 있습니다.",
+            response: "이렇게 물어보시면 됩니다.\n\n- \"아파트 실거래가 보고 싶어요\"\n- \"미세먼지 확인\"\n- \"병원 찾기\"\n- \"사업자등록 상태조회\"\n- \"대출 계산기\"\n\n아래 버튼으로도 바로 이동할 수 있습니다.",
             buttons: [
                 {text: "정보조회", action: "정보조회"},
                 {text: "부동산", action: "부동산"},

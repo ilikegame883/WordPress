@@ -31,7 +31,7 @@ foreach ( array(
     1188 => 'd80fe52f3143140f2d36ad51c3180b7bee1239af37f655060dc2925931a25371',
     1092 => '92a5255945927415a8a679233e3fc2e71d223225d0e1b315539ce0261b3ada3f',
 ) as $id => $hash ) {
-    $ok( get_post_status( $id ) === 'publish' && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Other original retained: ' . $id );
+    $ok( get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ) && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Original body retained;693 now owner-authorized draft: ' . $id );
 }
 $target = rawurldecode( '/' . $p->post_name . '/' ); $references = array(); $anchors = 0;
 foreach ( get_posts( array( 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'numberposts' => -1, 'suppress_filters' => true ) ) as $post ) {
