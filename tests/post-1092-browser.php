@@ -1,0 +1,25 @@
+<?php
+/** Ordinary public review checks; blocks ads/analytics/AJAX, never contacts airline accounts or issues documents. */
+if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
+$code = <<<'JS'
+'use strict';const a=require('node:assert/strict'),{chromium}=require(process.argv[2]);let checks=0;const evidence=[];
+function eq(v,e,m){a.deepEqual(v,e,m);checks++;}function ok(v,m){a.ok(v,m);checks++;}
+const path='/jeju-air-infant-family-cert/',title='제주항공 유아 동반 탑승 후기 — 가족관계증명서 준비부터 좌석 배정까지';
+const blocked=/googlesyndication|doubleclick|google-analytics|googletagmanager|adfit|coupang|cdn-cgi\/rum/;
+(async()=>{const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});try{
+ for(const cfg of[{width:390,js:true},{width:1440,js:true},{width:390,js:false}]){const c=await b.newContext({viewport:{width:cfg.width,height:900},javaScriptEnabled:cfg.js}),p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await c.route('**/*',r=>blocked.test(r.request().url())||r.request().url().includes('admin-ajax.php')?r.abort():r.continue());
+  const r=await p.goto('https://nalkkul.com'+path,{waitUntil:'domcontentloaded',timeout:45000});eq(r.status(),200,'Ordinary article200');eq(await p.locator('h1').count(),1,'One article heading');eq(await p.locator('h1').innerText(),title,'Original title retained');ok((await p.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'),'Existing search exclusion retained');eq(await p.locator('link[rel="canonical"]').count(),0,'Yoast noindex suppression unchanged');ok((await p.locator('meta[name="description"]').getAttribute('content')).includes('개인 좌석 배정 경험과 현재 공식 조건'),'Current description');
+  const article=p.locator('.entry-content'),text=await article.innerText();eq(await article.locator('#nalkkul-infant-1092-correction').count(),1,'One correction notice');ok(await article.locator('#nalkkul-infant-1092-correction').evaluate(e=>!e.previousElementSibling),'Notice precedes original experience');eq(await article.locator('#nalkkul-infant-domestic-guide tbody tr').count(),5,'Five policy distinctions');
+  for(const term of['두 번째 줄 보호자 옆자리','17번째 줄','저만 모바일 탑승권 발급이 막히고','실제 제주항공 카운터에서는 별도로 확인을 요청하지 않았지만','국내선 운임은 무료입니다(성인 1명당 유아 1명)','국제선의 성인 운임 10%와 혼동하지 마세요','유아 동반 고객은 오히려 비상구 좌석 이용 제한 대상','저장한 PDF가 탑승용 증빙으로 인정됐다는 증거가 아닙니다','최소 2시간 전 공항 도착','국내선 탑승수속 마감은 출발 30분 전','야간·주말 운영 여부나 재고를 확인하는 기능은 아닙니다'])ok(text.includes(term),'Preserved experience or sourced guidance visible');
+  for(const old of['국내선은 운임의 10%','만 2세 미만 유아는 성인 운임의 10%','보호자 옆자리 보장','대부분 필요 없음','QR 확인이 가능해서 편하더라고요','야간·주말 운영 약국 조회','가까운 병원 검색','유료 기내 반입이 가능합니다','이 두 가지만 지키면 나머지는 항공사가 알아서'])eq(text.includes(old),false,'Unsupported guidance absent');
+  eq(await article.locator('a[href^="https://www.jejuair.net/"]').count(),3,'Three official airline sources');eq(await article.locator('a[href="https://efamily.scourt.go.kr/index.jsp"]').count(),1,'Actual certificate issuing system');eq(await article.locator('a[href*="/gas-price/"]').count(),0,'Withdrawn gas service not reintroduced');eq(await article.locator('form').count(),0,'No booking/private-data form');eq(errors,[],'No browser exceptions');evidence.push({...cfg,status:r.status(),fastcgi:r.headers()['x-fastcgi-cache']||null,edge:r.headers()['cf-cache-status']||null});await c.close();
+ }
+ const c=await b.newContext(),rest=await c.request.get('https://nalkkul.com/wp-json/wp/v2/posts/1092');eq(rest.status(),200,'Public noindex article remains accessible');const data=await rest.json();eq(data.title.rendered,title,'REST title retained');ok(data.content.rendered.includes('nalkkul-infant-domestic-guide'),'REST current correction');eq(data.content.rendered.includes('국내선은 운임의 10%'),false,'Old fare error absent from REST');
+ const map=await c.request.get('https://nalkkul.com/post-sitemap.xml');eq(map.status(),200,'Post sitemap accessible');eq((await map.text()).includes(path),false,'Noindex review not promoted to sitemap');
+ for(const path of['/content/posts/1092-infant-flight-correction.php','/scripts/deploy-post-1092-20261024.php','/tests/post-1092-content.php','/tests/post-1092-browser.php'])eq((await c.request.get('https://nalkkul.com'+path)).status(),404,'CLI artifact inaccessible');for(const name of['nalkkul-before-post-1092-20261024.sql','post-1092-before-20261024.xml'])eq((await c.request.get('https://nalkkul.com/wp-content/ai-backups/'+name)).status(),403,'Private original blocked');await c.close();
+ console.log(JSON.stringify({checks,evidence,scope:'Ordinary390/1440/JS-off/REST/sitemap/privacy. Ads/analytics/AJAX blocked; no airline login, booking, document issuance or medical/user-experience certification. Not AdSense approval.'},null,2));
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+JS;
+$process = proc_open( array( 'node', '-', ...array_slice( $argv, 1 ) ), array( 0 => array( 'pipe', 'r' ), 1 => STDOUT, 2 => STDERR ), $pipes, dirname( __DIR__ ) );
+if ( ! is_resource( $process ) ) { exit( 1 ); }
+fwrite( $pipes[0], $code ); fclose( $pipes[0] ); exit( proc_close( $process ) );

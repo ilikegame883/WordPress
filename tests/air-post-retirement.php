@@ -29,9 +29,9 @@ foreach ( array(
     737 => 'e76fe99bc6b4a8f89ab6ff4133ccfa1f6720ad71c3805235e2c62f29e5cf3697',
     1186 => '8196f9a0abb6d5dd4f41a6cf39c91d8d7164582ae529913dca42bfdfb48b76c5',
     1188 => 'd80fe52f3143140f2d36ad51c3180b7bee1239af37f655060dc2925931a25371',
-    1092 => '92a5255945927415a8a679233e3fc2e71d223225d0e1b315539ce0261b3ada3f',
+    1092 => 'ec25823cf9fcba209158cd0d0676bb7307302ddff486a8725db58d20f132491c', // Separate backed-up airline correction; see post-1092-content.php.
 ) as $id => $hash ) {
-    $ok( get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ) && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Original body retained;693 now owner-authorized draft: ' . $id );
+    $ok( get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ) && hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash, 'Retained current body;693 authorized draft/1092 separately corrected: ' . $id );
 }
 $target = rawurldecode( '/' . $p->post_name . '/' ); $references = array(); $anchors = 0;
 foreach ( get_posts( array( 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'numberposts' => -1, 'suppress_filters' => true ) ) as $post ) {

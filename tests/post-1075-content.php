@@ -29,7 +29,8 @@ if ( in_array( 'published', $args ?? array(), true ) ) {
     $ok( get_post_meta( 1075, '_yoast_wpseo_meta-robots-noindex', true ) === '1', 'Existing noindex retained, no sitemap promotion' );
     $ok( get_post_meta( 1075, '_yoast_wpseo_metadesc', true ) === '기존 사진과 구매·사용감 기록을 보존하고, 확인되지 않은 AI 상담의 진단·병용·용법 권고를 제외했습니다. 개인 후기는 치료 효과나 약 선택의 근거가 아닙니다.', 'New description does not advertise a treatment recommendation' );
 }
-foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 1092 => '92a5255945927415a8a679233e3fc2e71d223225d0e1b315539ce0261b3ada3f', 60 => '074eec9184288ebf3a83d95b090695447bb9a185d832b59fe4112f383d91ccaf', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098' ) as $id => $hash ) { $ok( hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash && get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ), 'Unrelated body/status retained ' . $id ); }
+//1092 is now the separately reviewed airline correction; original/experience continuity is checked in post-1092-content.php.
+foreach ( array( 693 => '946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5', 1092 => 'ec25823cf9fcba209158cd0d0676bb7307302ddff486a8725db58d20f132491c', 60 => '074eec9184288ebf3a83d95b090695447bb9a185d832b59fe4112f383d91ccaf', 654 => 'a8f3a922445a87d028e157008cf4757064c227437e1aed6c39760ce5800f8098' ) as $id => $hash ) { $ok( hash( 'sha256', get_post_field( 'post_content', $id ) ) === $hash && get_post_status( $id ) === ( $id === 693 ? 'draft' : 'publish' ), 'Retained current body/status ' . $id ); }
 //1079 was subsequently corrected as a separate, backed-up task; do not freeze its old policy errors.
 $housing = simplexml_load_file( WP_CONTENT_DIR . '/ai-backups/post-1079-before-20261024.xml', SimpleXMLElement::class, LIBXML_NONET );
 $housing_before = (string) $housing->channel->item[0]->children( 'http://purl.org/rss/1.0/modules/content/' )->encoded;
