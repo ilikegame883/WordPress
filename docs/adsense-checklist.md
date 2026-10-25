@@ -8,6 +8,10 @@ The current rules below and `AGENTS.md` supersede historical indexing prerequisi
 
 ## 2026-10-25 Latest Handoff
 
+- [x] **직전12파일 `c8a11860f4` 커밋**, 사용자auth/discovery/개인백업 제외·push 없음. 이어 [QR410·비밀번호411](qr-password-correction-2026-10-25.md)을 정정했다. QR은 명시적 외부전송 안내·체크·생성만 요청/자동전송·썸네일 재요청 제거/옛기록 보존·명시삭제/오래된결과·실패·복사 처리. 비밀번호는 crypto불가·예외·빈선택에서0출력/약한fallback·해독시간·안전보장 제거.297처리안내와2본문·설명만DB변경,기존공개/noindex/메뉴·원플러그인보존.
+- [x] **35source/110격리/128최종일반23:02:53/51페이지23:03:08 통과**.실제공개QR2종의응답·다운로드PNG독립디코딩/390·1440·JS-off·privacy양URI새본문/백업403·CLI404.실제사용자기록/계정비밀번호없음.대상WP캐시실제삭제와ordinaryMISS/HIT/EXPIRED반영확인,서버/전역purge·잔여대기없음.중간비밀번호30초·BMI관측45초timeout도기록했고뒤일반검사성공을영구가용성으로확대하지않음.23:02공개99=98개200/프로필예상302,noindex79/maps20유지.
+- [ ] **최신 준비상태 changes required, 이번후속미커밋.** 범위기록34/독립완료전7(412/416/417/418/419/420/594)로갱신.기존고정목록의입력/UTF8/오래된결과·지원범위,298약관현서비스표시·글보장/실측근거,게시자/현재계정확인이남음.이전QR/비밀번호미검토·후속12파일미커밋은아래역사상태이며반복하지않는다.새기능·글양산·일괄삭제·자동재신청없음.
+
 - [x] **844+일정판단13파일 `df50a1a09c` 커밋 완료.** fresh106/47/exchange48/stock121/surface74(233anchors)/WHOIS48/land36/gas38/bus25/highway23/realestate40,PHP6/JS2/staged whitespace·시크릿 통과. 이전208일반브라우저는 커밋 때 재실행하지 않음. 사용자auth/discovery/개인백업 제외·push 없음. 아래844미커밋 기록은 과거 상태다.
 - [x] **[한정된 최종 점검](adsense-final-review-2026-10-25.md) 진행:**99publish 일반URL98개200/프로필1개예상302,미노출shortcode0.대표미세먼지694일반브라우저 통과(서울40·인천43/시각미확인1,22:00측정),9도구 일반390px 일괄관측. UI/숫자/전달·문구 불일치를 고정 목록으로 정리했으며9도구합격·게시자검수 인증이 아님.
 - [x] **417/418 입력 이름 HTML실행만 수정.** 원본22재현→교정32격리/44ordinary390·1440/21본문계약. 두handle만MU의versioned안전자산으로연결,원renderer·원본JS·저장형식·계산·본문·공개/noindex/메뉴·사용자데이터 유지. 원본2백업600/403,대상캐시0→0/실제ordinaryMISS/no-store/새자산확인,대기없음. GPA4.3/NP학점·DDayN일/저장오류까지수정했다고하지않는다.
