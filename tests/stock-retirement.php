@@ -81,8 +81,8 @@ foreach ( array(
 }
 $references = array(); $links = 0;
 $posts = get_posts( array( 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'numberposts' => -1, 'suppress_filters' => true ) );
-$ok( count( $posts ) === 101, '101 public objects after2 service withdrawals, not GSC count' );
-$ok( count( array_filter( $posts, static fn( $p ) => get_post_meta( $p->ID, '_yoast_wpseo_meta-robots-noindex', true ) === '1' ) ) === 81, '81 existing noindex public objects' );
+$ok( count( $posts ) === 100 && get_post_status( 674 ) === 'draft', '100 public objects after separate bus674 withdrawal, not GSC count' );
+$ok( count( array_filter( $posts, static fn( $p ) => get_post_meta( $p->ID, '_yoast_wpseo_meta-robots-noindex', true ) === '1' ) ) === 80 && get_post_meta( 674, '_yoast_wpseo_meta-robots-noindex', true ) === '1', '80 remaining noindex objects;674 original setting retained' );
 foreach ( $posts as $p ) {
     $d = new DOMDocument(); $prior = libxml_use_internal_errors( true ); $d->loadHTML( '<?xml encoding="UTF-8">' . $p->post_content, LIBXML_NONET ); libxml_clear_errors(); libxml_use_internal_errors( $prior );
     foreach ( ( new DOMXPath( $d ) )->query( '//a[@href][not(ancestor::pre) and not(ancestor::code)]' ) as $a ) {
