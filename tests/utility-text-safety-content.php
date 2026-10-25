@@ -14,7 +14,8 @@ foreach(array(417=>array('D-day 계산기','dday-calculator','dday','052ee4ee9b1
     parse_str(wp_parse_url($actual,PHP_URL_QUERY),$q);$ok(($q['ver']??'')===(string)filemtime(WP_CONTENT_DIR.'/mu-plugins/assets/utility-safe-'.$asset.'.js'),'Filemtime version'.$id);
     $callback=$GLOBALS['shortcode_tags']['nalkkul_'.$asset.'_calc'];$ok(is_array($callback)&&get_class($callback[0])==='Thisgun_Tools','Original renderer retained'.$id);
 }
-foreach(array('nalkkul-bmi-calc','nalkkul-unit-converter','nalkkul-char-counter','nalkkul-password-gen','nalkkul-qrcode-gen')as$handle){$url=content_url('/plugins/original-example.js?ver=1');$ok(apply_filters('script_loader_src',$url,$handle)===$url,'Unrelated handle unchanged '.$handle);}
+// Unit/counter handles now have their own explicitly tested utility-values overrides.
+foreach(array('nalkkul-bmi-calc','nalkkul-unrelated-example','nalkkul-unknown-tool','nalkkul-password-gen','nalkkul-qrcode-gen')as$handle){$url=content_url('/plugins/original-example.js?ver=1');$ok(apply_filters('script_loader_src',$url,$handle)===$url,'Unrelated handle unchanged '.$handle);}
 $ok(get_post_status(693)==='draft'&&hash('sha256',get_post_field('post_content',693))==='946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5','Protected693 original');
 $ok(hash_file('sha256',WP_CONTENT_DIR.'/plugins/thisgun-tools/thisgun-tools.php')==='244f2a2cecc698841d3b099e56f8361539e22056635f3ac731ff5c568837b5db','Legacy main plugin unchanged');
 WP_CLI::success("$checks utility-text contracts; no provider call or intentional DB writes. Scope is text safety, not full tool/AdSense certification.");

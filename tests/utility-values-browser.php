@@ -1,0 +1,44 @@
+<?php
+/** php tests/utility-values-browser.php <playwright> [isolated]; fresh synthetic contexts, no ads or real user text/palette. */
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+$code=<<<'JS'
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{spawnSync}=require('node:child_process'),{chromium}=require(process.argv[2]);let checks=0;const evidence=[],isolated=process.argv.includes('isolated');
+const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;},ok=(v,m)=>{assert.ok(v,m);checks++;};
+const blocked=/googlesyndication|doubleclick|google-analytics|googletagmanager|adfit|coupang|cdn-cgi\/rum/;
+const targets=[{id:412,path:'color-converter',tag:'color_converter',kind:'color'},{id:419,path:'char-counter',tag:'char_counter',kind:'counter'},{id:420,path:'unit-converter',tag:'unit_converter',kind:'unit'}];
+function fixture(t){const r=spawnSync('wp',['eval','echo do_shortcode("[nalkkul_'+t.tag+']");'],{encoding:'utf8',maxBuffer:1e6});assert.equal(r.status,0);return r.stdout+'<script>'+fs.readFileSync('wp-content/mu-plugins/assets/utility-values-core.js','utf8')+'</script><script>'+fs.readFileSync('wp-content/mu-plugins/assets/utility-'+t.kind+'.js','utf8')+'</script>';}
+(async()=>{const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});try{
+ for(const width of[390,1440])for(const t of targets){const c=await b.newContext({viewport:{width,height:1050},timezoneId:'Asia/Seoul'});let requests=0;
+  await c.route('**/*',r=>{if(blocked.test(r.request().url()))return r.abort();if(['xhr','fetch'].includes(r.request().resourceType())||r.request().method()==='POST')requests++;return r.continue();});
+  if(isolated)await c.route('**/'+t.path+'/',r=>r.fulfill({status:200,contentType:'text/html;charset=utf-8',body:fixture(t)}));
+  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));const r=await p.goto('https://nalkkul.com/'+t.path+'/',{waitUntil:'domcontentloaded',timeout:45000});eq(r.status(),200,'HTTP200');
+  if(t.kind==='color'){
+   eq(await p.evaluate(()=>localStorage.getItem('tg_cc_palette')),null,'Opening page does not write initial palette');await p.locator('#tg-cc-hex').fill('#FF0000');eq(await p.locator('#tg-cc-rgb').inputValue(),'rgb(255, 0, 0)','Red RGB');eq(await p.locator('#tg-cc-hsl').inputValue(),'hsl(0, 100%, 50%)','Red HSL');
+   await p.locator('#tg-cc-rgb').fill('-1,2,3');eq(await p.locator('#tg-cc-hex').inputValue(),'','Negative input not converted');ok(await p.locator('[data-copy="tg-cc-hex"]').isDisabled(),'Invalid disables copy');eq(await p.locator('#tg-cc-complementary button').count(),0,'Invalid clears old swatches');
+   await p.locator('#tg-cc-rgb').fill('1,2,3oops');eq(await p.locator('#tg-cc-hex').inputValue(),'','Suffix not accepted');await p.locator('#tg-cc-hsl').fill('hsl(120, 100%, 50%)');eq(await p.locator('#tg-cc-hex').inputValue(),'#00FF00','HSL green');
+   await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('fixture denied'))}}));await p.locator('[data-copy="tg-cc-hex"]').click();await p.waitForFunction(()=>document.querySelector('#tg-cc-status').textContent.includes('복사하지 못'));checks++;
+   await p.locator('#tg-cc-hex').fill('#00F');ok(await p.locator('[data-copy="tg-cc-hex"]').isDisabled(),'Three digit unsupported explicit');
+   const broken='{"not":"a palette"}';await p.evaluate(raw=>{localStorage.setItem('tg_cc_palette',raw);localStorage.setItem('unrelated-fixture','keep');},broken);await p.reload({waitUntil:'domcontentloaded'});await p.locator('#tg-cc-hex').fill('#112233');eq(await p.evaluate(()=>localStorage.getItem('tg_cc_palette')),broken,'Malformed palette not overwritten');eq(await p.evaluate(()=>localStorage.getItem('unrelated-fixture')),'keep','Other storage preserved');ok((await p.locator('#tg-cc-status').innerText()).includes('읽지 못'),'Malformed storage explained');eq(await p.locator('#tg-cc-preview').innerText(),'#112233','Current conversion works without saving');
+   await p.evaluate(()=>localStorage.setItem('tg_cc_palette','["#ABCDEF"]'));await p.reload({waitUntil:'domcontentloaded'});eq(await p.evaluate(()=>localStorage.getItem('tg_cc_palette')),'["#ABCDEF"]','Opening retains exact legacy bytes');
+   await p.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='tg_cc_palette')throw new DOMException('Fixture quota','QuotaExceededError');return set.call(this,k,v);};});await p.locator('#tg-cc-hex').fill('#010203');eq(await p.evaluate(()=>localStorage.getItem('tg_cc_palette')),'["#ABCDEF"]','Quota failure retains original');ok((await p.locator('#tg-cc-status').innerText()).includes('저장에 실패'),'Quota explained');
+  }
+  if(t.kind==='counter'){
+   for(const [text,chars,bytes]of[['가 A😀','4','9'],['😀','1','4'],['e\u0301','2','3'],['👨‍👩‍👧‍👧','7','25'],['a\nb','3','3'],['','0','0']]){await p.locator('#cc-text').fill(text);eq(await p.locator('#cc-chars').innerText(),chars,'Codepoint count');eq(await p.locator('#cc-bytes').innerText(),bytes,'UTF8 count');}
+   await p.locator('#cc-text').fill('a\n\nb');eq(await p.locator('#cc-paragraphs').innerText(),'2','Blank-line paragraph');eq(await p.locator('#cc-words').innerText(),'2','Whitespace words');eq(await p.locator('#cc-sns').count(),0,'No unsupported live SNS quota');
+   await p.evaluate(()=>Object.defineProperty(window,'TextEncoder',{configurable:true,value:undefined}));await p.locator('#cc-text').fill('😀');eq(await p.locator('#cc-bytes').innerText(),'계산 불가','No fake bytes when unsupported');
+  }
+  if(t.kind==='unit'){
+   await p.locator('#uc-value').fill('1');await p.locator('#uc-from').selectOption('m');await p.locator('#uc-to').selectOption('cm');await p.locator('button[onclick="convertUnit()"]').click();eq(await p.locator('#uc-result-value').innerText(),'100','1m to100cm');
+   await p.locator('#uc-value').fill('2');ok(!await p.locator('#uc-result').isVisible(),'Editing invalidates result');await p.locator('#uc-value').press('Enter');eq(await p.locator('#uc-result-value').innerText(),'200','Enter 2m to200cm');await p.locator('#uc-to').selectOption('km');ok(!await p.locator('#uc-result').isVisible(),'Unit changes invalidate');await p.locator('button[onclick="convertUnit()"]').click();eq(await p.locator('#uc-result-value').innerText(),'0.002','2m in km');await p.locator('button[onclick="swapUnits()"]').click();ok(!await p.locator('#uc-result').isVisible(),'Swap invalidates');
+   for(const [cat,from,to,value,expected]of[['weight','lb','g','1','453.59237'],['temperature','F','C','32','0'],['volume','gallon','cup','1','16'],['speed','kmh','ms','36','10'],['data','KiB','B','1','1024']]){await p.locator('#uc-tabs [data-cat="'+cat+'"]').click();await p.locator('#uc-value').fill(value);await p.locator('#uc-from').selectOption(from);await p.locator('#uc-to').selectOption(to);await p.locator('button[onclick="convertUnit()"]').click();eq(await p.locator('#uc-result-value').innerText(),expected,'Declared '+cat+' conversion');}
+   await p.locator('#uc-value').fill('');await p.locator('button[onclick="convertUnit()"]').click();ok(!await p.locator('#uc-result').isVisible(),'Empty hides old output');ok((await p.locator('#uc-status').innerText()).includes('숫자'),'Empty error');await p.locator('#uc-tabs [data-cat="temperature"]').click();await p.locator('#uc-value').fill('-1');await p.locator('#uc-from').selectOption('K');await p.locator('button[onclick="convertUnit()"]').click();ok(!await p.locator('#uc-result').isVisible(),'Invalid Kelvin rejected');ok((await p.locator('#uc-status').innerText()).includes('절대영도'),'Temperature scope error');
+  }
+  eq(errors,[],'No page exceptions');eq(requests,0,'No unblocked calculation XHR/fetch/POST; ad/RUM aborted separately');
+  if(!isolated){eq(await p.locator('h1').count(),1,'One H1');ok((r.headers()['cache-control']||'').includes('no-store'),'Scoped ordinary no-store');eq(await p.locator('script[src*="utility-'+t.kind+'.js"]').count(),1,'Actual MU script');eq(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No horizontal overflow');}
+  evidence.push({id:t.id,width,mode:isolated?'isolated renderer':'ordinary public page',http:r.status(),fastcgi:r.headers()['x-fastcgi-cache']||null});await c.close();
+ }
+ console.log(JSON.stringify({checks,evidence,observedKST:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'medium'}).format(new Date()),scope:'Fresh synthetic contexts, no real text/palette/ads/account writes; isolated and ordinary declared-function checks only, not standards/legal/publisher/AdSense certification.'},null,2));
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+JS;
+$p=proc_open(array('node','-',...array_slice($argv,1)),array(0=>array('pipe','r'),1=>STDOUT,2=>STDERR),$pipes,dirname(__DIR__));if(!is_resource($p)){exit(1);}fwrite($pipes[0],$code);fclose($pipes[0]);exit(proc_close($p));

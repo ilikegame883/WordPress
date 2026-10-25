@@ -1,0 +1,14 @@
+<?php
+/** wp eval-file tests/utility-values-content.php — readonly scope checks, no provider or intentional DB writes. */
+if(!defined('WP_CLI')||!WP_CLI){http_response_code(404);exit;}
+$checks=0;$ok=static function($v,$m)use(&$checks){if(!$v){WP_CLI::error($m);}++$checks;};$root=dirname(__DIR__);
+foreach(array(412=>array('색상 코드 변환기','color-converter','color_converter','color','nalkkul-color-converter'),419=>array('글자수 세기','char-counter','char_counter','counter','nalkkul-char-counter'),420=>array('단위 변환기','unit-converter','unit_converter','unit','nalkkul-unit-converter'))as$id=>$a){
+    list($title,$slug,$tag,$kind,$handle)=$a;$p=get_post($id);$body=require $root.'/content/pages/'.$id.'-'.$slug.'.php';$ok($p->post_content===$body,'Exact body'.$id);$ok($p->post_title===$title&&$p->post_name===$slug&&$p->post_status==='publish','Title/slug/status'.$id);$ok(get_post_meta($id,'_yoast_wpseo_meta-robots-noindex',true)==='1','Noindex retained'.$id);$ok(!str_contains($body,'<h1>'),'No duplicate H1'.$id);
+    $cb=$GLOBALS['shortcode_tags']['nalkkul_'.$tag];$ok(is_array($cb)&&get_class($cb[0])===($id===412?'Thisgun_Utilities':'Thisgun_Tools'),'Original renderer callback retained'.$id);
+    $html=do_shortcode('[nalkkul_'.$tag.']');$ok(str_contains($html,'role="status"')&&str_contains($html,'<noscript>'),'State/JS-off guidance'.$id);$ok(in_array('nalkkul-values-core',wp_scripts()->registered[$handle]->deps,true),'Core dependency'.$id);
+    $src=apply_filters('script_loader_src',content_url('/plugins/example.js'),$handle);$ok(str_contains($src,'/mu-plugins/assets/utility-'.$kind.'.js?ver='),'Scoped versioned source'.$id);
+}
+foreach(array('plugins/thisgun-utilities/assets/color-converter.js'=>'abdf88a97d06cbd5c825a2024b0fe3b44931ebf3a774928cc87698c161676f26','plugins/thisgun-tools/assets/char-counter.js'=>'275c017dc1dc1b902b9a1f239dbcfb0b8dc26eaf7fb9518c455e204a3a714317','plugins/thisgun-tools/assets/unit-converter.js'=>'a53464d46e7c0c6734914774f18210b5af5e158bbb180a555ff090fd1c4b0c2b')as$f=>$sha){$ok(hash_file('sha256',WP_CONTENT_DIR.'/'.$f)===$sha,'Original ignored source retained');}
+foreach(array('color-before-20261025.txt'=>'abdf88a97d06cbd5c825a2024b0fe3b44931ebf3a774928cc87698c161676f26','counter-before-20261025.txt'=>'275c017dc1dc1b902b9a1f239dbcfb0b8dc26eaf7fb9518c455e204a3a714317','unit-before-20261025.txt'=>'a53464d46e7c0c6734914774f18210b5af5e158bbb180a555ff090fd1c4b0c2b')as$f=>$sha){$p=WP_CONTENT_DIR.'/ai-backups/'.$f;$ok(hash_file('sha256',$p)===$sha&&(fileperms($p)&0777)===0600,'Private source backup');}
+$ok(get_post_status(693)==='draft'&&hash('sha256',get_post_field('post_content',693))==='946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5','Protected693 retained');
+WP_CLI::success("$checks values content/source contracts; no provider query or intentional writes. Not publisher/standards/AdSense certification.");

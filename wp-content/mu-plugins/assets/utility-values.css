@@ -1,0 +1,12 @@
+#nalkkul-color-tool .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#nalkkul-color-tool .grid-2>* { min-width:0; }
+#nalkkul-color-tool .inline-group input { min-width:0; }
+#nalkkul-color-tool .color-swatch { padding:0; }
+#nalkkul-color-tool .btn:disabled { opacity:.5; cursor:not-allowed; }
+#tg-char-counter textarea { width:100%; box-sizing:border-box; resize:vertical; min-height:160px; }
+#tg-char-counter,#tg-unit-converter,#nalkkul-color-tool { overflow-wrap:anywhere; }
+#uc-tabs .tg-tab { font:inherit; border:0; cursor:pointer; }
+#tg-unit-converter .tg-big-number { overflow-wrap:anywhere; font-size:clamp(1.3rem,5vw,2.6rem); }
+#tg-unit-converter select { min-width:0; }
+#tg-unit-converter .tg-result { display:none; }
+@media(max-width:600px){#nalkkul-color-tool .grid-2 {grid-template-columns:1fr;}#nalkkul-color-tool .inline-group {flex-wrap:wrap;}#nalkkul-color-tool .inline-group input {flex-basis:160px;}}
