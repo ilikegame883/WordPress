@@ -1,0 +1,25 @@
+<?php
+/** php tests/utility-text-safety.php <playwright-path> [before|isolated]; fresh browser storage, synthetic names only. */
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+$code=<<<'JS'
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),{spawnSync}=require('node:child_process'),{chromium}=require(process.argv[2]);
+const before=process.argv.includes('before'),isolated=before||process.argv.includes('isolated'),blocked=/googlesyndication|doubleclick|google-analytics|googletagmanager|adfit|coupang|cdn-cgi\/rum/;let checks=0;const evidence=[];
+const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;},ok=(v,m)=>{assert.ok(v,m);checks++;};
+function markup(tag){const r=spawnSync('wp',['eval','echo do_shortcode("['+tag+']");'],{encoding:'utf8',maxBuffer:2e6});assert.equal(r.status,0,'Read-only shortcode fixture');return r.stdout;}
+(async()=>{const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});try{
+ for(const width of[390,1440])for(const t of[{id:417,slug:'dday-calculator',tag:'nalkkul_dday_calc',asset:'dday',old:'dday-input-before-20261025.txt'},{id:418,slug:'gpa-calculator',tag:'nalkkul_gpa_calc',asset:'gpa',old:'gpa-input-before-20261025.txt'}]){
+  const c=await b.newContext({viewport:{width,height:950},timezoneId:'Asia/Seoul'});await c.route('**/*',r=>blocked.test(r.request().url())?r.abort():r.continue());
+  if(isolated){const html=markup(t.tag)+'<script>'+fs.readFileSync(before?'wp-content/ai-backups/'+t.old:'wp-content/mu-plugins/assets/utility-safe-'+t.asset+'.js','utf8')+'</script>';await c.route('**/'+t.slug+'/',r=>r.fulfill({status:200,contentType:'text/html;charset=utf-8',body:html}));}
+  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));const r=await p.goto('https://nalkkul.com/'+t.slug+'/',{waitUntil:'domcontentloaded'});eq(r.status(),200,'HTTP200');
+  const name='<img src="data:," onerror="window.__utilitySafety=1">';
+  if(t.id===417){await p.locator('#dc-name').fill(name);await p.locator('#dc-date').fill('2030-01-02');await p.locator('button[onclick="addDday()"]').click();await p.waitForTimeout(100);eq(await p.locator('#dc-list img').count(),before?1:0,'D-day name not interpreted as an image after correction');eq(await p.locator('#dc-event-name').innerText(),name,'Detail remains literal');const record=await p.evaluate(()=>JSON.parse(localStorage.getItem('nalkkul_ddays')));eq(record,[{name,date:'2030-01-02'}],'New context record preserved exactly, no migration/reset');if(!before){eq(await p.locator('#dc-list .dday-name').innerText(),name,'List retains exact name');await p.reload({waitUntil:'domcontentloaded'});eq(await p.locator('#dc-list .dday-name').innerText(),name,'Stored legacy-compatible name safe after reload');}}
+  else{await p.locator('.subj-name').fill(name);await p.locator('button[onclick="calcGPA()"]').click();await p.waitForTimeout(100);eq(await p.locator('#gc-detail img').count(),before?1:0,'GPA name not interpreted as an image after correction');eq(await p.locator('#gc-gpa').innerText(),'4.50','Existing 4.5 arithmetic unchanged');if(!before){eq(await p.locator('#gc-detail tr').first().locator('td').first().innerText(),name,'Exact name preserved');await p.locator('.subj-grade').selectOption('0');await p.locator('button[onclick="calcGPA()"]').click();eq(await p.locator('#gc-gpa').innerText(),'0.00','F calculation unchanged');await p.locator('.subj-grade').selectOption('P');await p.locator('button[onclick="calcGPA()"]').click();eq(await p.locator('#gc-detail tr').first().locator('td').nth(2).innerText(),'P','Existing P display unchanged (credit rules separately pending)');}}
+  eq(await p.evaluate(()=>window.__utilitySafety||0),before?1:0,'Harmless browser-only execution marker');eq(errors,[],'No unrelated page exception');
+  if(!isolated){ok((r.headers()['cache-control']||'').includes('no-store'),'Only corrected tool HTML no-store');eq(await p.locator('script[src*="/mu-plugins/assets/utility-safe-'+t.asset+'.js"]').count(),1,'Actual scoped safety asset loaded');eq(await p.locator('script[src*="/thisgun-tools/assets/'+t.asset+'-calc.js"]').count(),0,'Unsafe original is preserved on disk but not loaded');}
+  evidence.push({id:t.id,width,mode:before?'original-source isolated defect reproduction':isolated?'corrected-source isolated fixture':'ordinary public page',http:r.status(),fastcgi:r.headers()['x-fastcgi-cache']||null});await c.close();
+ }
+ console.log(JSON.stringify({checks,evidence,observedKST:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'medium'}).format(new Date()),scope:'Only text rendering safety and limited existing calculations, not a full D-day/GPA feature, grade-policy, AdSense or publisher certification. All records are synthetic and confined to fresh browser contexts.'},null,2));
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+JS;
+$p=proc_open(array('node','-',...array_slice($argv,1)),array(0=>array('pipe','r'),1=>STDOUT,2=>STDERR),$pipes,dirname(__DIR__));if(!is_resource($p)){exit(1);}fwrite($pipes[0],$code);fclose($pipes[0]);exit(proc_close($p));

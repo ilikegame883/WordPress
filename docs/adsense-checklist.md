@@ -8,6 +8,11 @@ The current rules below and `AGENTS.md` supersede historical indexing prerequisi
 
 ## 2026-10-25 Latest Handoff
 
+- [x] **844+일정판단13파일 `df50a1a09c` 커밋 완료.** fresh106/47/exchange48/stock121/surface74(233anchors)/WHOIS48/land36/gas38/bus25/highway23/realestate40,PHP6/JS2/staged whitespace·시크릿 통과. 이전208일반브라우저는 커밋 때 재실행하지 않음. 사용자auth/discovery/개인백업 제외·push 없음. 아래844미커밋 기록은 과거 상태다.
+- [x] **[한정된 최종 점검](adsense-final-review-2026-10-25.md) 진행:**99publish 일반URL98개200/프로필1개예상302,미노출shortcode0.대표미세먼지694일반브라우저 통과(서울40·인천43/시각미확인1,22:00측정),9도구 일반390px 일괄관측. UI/숫자/전달·문구 불일치를 고정 목록으로 정리했으며9도구합격·게시자검수 인증이 아님.
+- [x] **417/418 입력 이름 HTML실행만 수정.** 원본22재현→교정32격리/44ordinary390·1440/21본문계약. 두handle만MU의versioned안전자산으로연결,원renderer·원본JS·저장형식·계산·본문·공개/noindex/메뉴·사용자데이터 유지. 원본2백업600/403,대상캐시0→0/실제ordinaryMISS/no-store/새자산확인,대기없음. GPA4.3/NP학점·DDayN일/저장오류까지수정했다고하지않는다.
+- [ ] **준비상태 changes required.** 남은범위는①QR외부자동전달/안내·비밀번호난수실패/과장보장②잘못된입력/UTF8/오래된결과·실제지원범위③공개글의보장·통계/727운영성과근거④현재계정제약과게시자확인이다.30글은제목·도입의예비분류만해전체검토완료로표시하지않음.새기능·글양산·임의대기조건추가없이이목록으로재심사여부판정.소스/검사6+기록6의후속12파일미커밋,Google제출없음.
+
 ### 승인 일정 질문에 대한 판단 — 구현·재신청 지시 아님
 
 - 현재 판단은 **changes required**. 실제 오류를 고친 것은 유효하지만 테스트·커밋 수로 ‘저가치 콘텐츠’ 심사가 해결됐다고 판단하지 않는다. 기록상 최근 독립 검토 미완료9페이지/30글은 남은 검토 범위이지 Google의 승인 숫자 기준이 아니다.
