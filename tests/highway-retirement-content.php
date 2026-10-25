@@ -1,0 +1,24 @@
+<?php
+/** wp eval-file tests/highway-retirement-content.php; no provider requests or intentional writes. */
+if(!defined('WP_CLI')||!WP_CLI){http_response_code(404);exit;}
+$checks=0;$ok=static function($v,$label)use(&$checks){if(!$v){WP_CLI::error($label);}$checks++;};
+$xml=simplexml_load_file(WP_CONTENT_DIR.'/ai-backups/highway-768-before-20261025.xml',SimpleXMLElement::class,LIBXML_NONET);
+$saved=array();foreach($xml->channel->item as$item){$saved[(int)$item->children('http://wordpress.org/export/1.2/')->post_id]=$item;}
+$ok(count($saved)===2&&!array_diff(array_keys($saved),array(768,823)),'Exactly original768/823');
+foreach($saved as$id=>$item){$p=get_post($id);$w=$item->children('http://wordpress.org/export/1.2/');$ok((string)$w->status==='publish'&&$p->post_status==='draft','Original publish preserved/current draft:'.$id);$ok($p->post_title===(string)$item->title&&$p->post_name===(string)$w->post_name&&$p->post_content===(string)$item->children('http://purl.org/rss/1.0/modules/content/')->encoded,'Original title/slug/body retained:'.$id);}
+$ok(hash('sha256',get_post_field('post_content',768))==='254d1dbc01aa08b6dc1e500bbe9511d746eb46140e304f1433dd84a8d7c648b2','Original768 body exact');
+$ok(get_post_meta(768,'_yoast_wpseo_meta-robots-noindex',true)==='1'&&get_post_meta(823,'_menu_item_url',true)==='https://nalkkul.com/highway/','Original metadata retained');
+$ok(hash_file('sha256',WP_CONTENT_DIR.'/ai-backups/highway-traffic-before-20261025.txt')==='276ad6ac75e22ba0e4c211f728b255a0ea7f6e8df75cea3d0f001b720a5d4f72','Entire original module retained');
+foreach(array('nalkkul-before-highway-768-20261025.sql','highway-768-before-20261025.xml','highway-traffic-before-20261025.txt')as$name){$file=WP_CONTENT_DIR.'/ai-backups/'.$name;$ok(is_file($file)&&filesize($file)>400&&(fileperms($file)&0777)===0600,'Private600 archive:'.$name);}
+foreach(array('wp_ajax_','wp_ajax_nopriv_')as$prefix){global$wp_filter;$callbacks=array();foreach($wp_filter[$prefix.'nalkkul_hw_search']->callbacks??array()as$priority){foreach($priority as$cb){$callbacks[]=$cb['function'];}}$ok($callbacks===array('nalkkul_hw_retired_response'),'Only410 handler:'.$prefix);}
+$ok(!has_action('init','nalkkul_hw_setup_page')&&!function_exists('nalkkul_hw_setup_page')&&!function_exists('nalkkul_hw_toll_data'),'No auto page/menu recreation or exposed fixed dataset');
+$ok(get_option('nalkkul_hw_page_created')==='1','Existing setup flag retained, not toggled to recreate');
+$attempts=0;$block=static function()use(&$attempts){$attempts++;return new WP_Error('blocked','No network');};add_filter('pre_http_request',$block,-100);$notice=do_shortcode('[nalkkul_highway]');remove_filter('pre_http_request',$block,-100);
+$ok($notice==='<p role="status">고속도로 통행료 조회 서비스는 현재 제공하지 않습니다.</p>'&&$attempts===0,'Legacy embed inert/no provider request');
+$posts=get_posts(array('post_type'=>array('post','page'),'post_status'=>'publish','numberposts'=>-1,'suppress_filters'=>true));
+$ok(count($posts)===99&&count(array_filter($posts,static fn($p)=>get_post_meta($p->ID,'_yoast_wpseo_meta-robots-noindex',true)==='1'))===79,'Current public99/noindex79, not Google counts');
+$refs=array();foreach($posts as$p){$d=new DOMDocument();$prev=libxml_use_internal_errors(true);$d->loadHTML('<?xml encoding="utf-8" ?>'.$p->post_content,LIBXML_NONET);libxml_clear_errors();libxml_use_internal_errors($prev);foreach((new DOMXPath($d))->query('//a[@href][not(ancestor::code) and not(ancestor::pre)]')as$link){$url=$link->getAttribute('href');$host=wp_parse_url($url,PHP_URL_HOST);if($host&&!in_array(strtolower($host),array('nalkkul.com','www.nalkkul.com'),true)){continue;}parse_str(wp_parse_url($url,PHP_URL_QUERY)??'',$q);if(rtrim(rawurldecode(wp_parse_url($url,PHP_URL_PATH)??''),'/')==='/highway'||in_array((string)($q['p']??$q['page_id']??''),array('768'),true)){$refs[]=$p->ID;}}if(has_shortcode($p->post_content,'nalkkul_highway')){$refs[]=$p->ID;}}
+$ok($refs===array(),'No public-body recommendations/IDs/embeds');
+$menus=array();foreach(wp_get_nav_menus()as$m){foreach(wp_get_nav_menu_items($m->term_id)?:array()as$i){if((int)$i->object_id===768||str_contains($i->url,'/highway/')){$menus[]=$i->ID;}}}$ok($menus===array(),'No active custom or object menu points to768');
+foreach(array(693=>'946861c5130513dfb63de708d07e45a1674a1223d725cde6d967df0c92a85ca5',674=>'92fae3d8c0fb54c24b28a0bf73a1675e79abb1ce8b800d6c358dc2afb8655ed4',655=>'7ab656fa62527f4122bb731c5ae51b6e602551acb83581372fba1bdccabf9894',660=>'bf935884e651553d70dbc056e917b63aa737fa3458797e0cb3708f527d2de5fc')as$id=>$sha){$ok(hash('sha256',get_post_field('post_content',$id))===$sha,'Protected/prior body retained:'.$id);}
+WP_CLI::success("$checks highway content/closure checks; no provider calls/intentional DB writes, not publisher or AdSense certification.");

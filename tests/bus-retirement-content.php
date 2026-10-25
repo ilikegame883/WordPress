@@ -25,7 +25,7 @@ $ok( do_shortcode( '[nalkkul_bus]' ) === '<p role="status">버스 도착정보 �
 remove_filter( 'pre_http_request', $block, -100 );
 $ok( $attempts === 0 && ! function_exists( 'nalkkul_bus_ajax_search_stops' ) && ! function_exists( 'nalkkul_bus_ajax_arrival' ), 'Original callable provider handlers removed from runtime' );
 $posts = get_posts( array( 'post_type'=>array( 'post','page' ), 'post_status'=>'publish', 'numberposts'=>-1, 'suppress_filters'=>true ) );
-$ok( count( $posts ) === 100 && count( array_filter( $posts, static fn( $post ) => get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true ) === '1' ) ) === 80, 'Current published100/noindex80, not Google counts' );
+$ok( count( $posts ) === 99 && count( array_filter( $posts, static fn( $post ) => get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true ) === '1' ) ) === 79 && get_post_status( 768 ) === 'draft' && get_post_meta( 768, '_yoast_wpseo_meta-robots-noindex', true ) === '1', 'Current published99/noindex79 after separate768 withdrawal, not Google counts' );
 $references = array();
 foreach ( $posts as $post ) {
     $dom = new DOMDocument(); $prev = libxml_use_internal_errors( true ); $dom->loadHTML( '<?xml encoding="utf-8" ?>' . $post->post_content, LIBXML_NONET ); libxml_clear_errors(); libxml_use_internal_errors( $prev );

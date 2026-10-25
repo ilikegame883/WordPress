@@ -50,8 +50,8 @@ if ( in_array( 'full-surface', $args??array(), true ) ) {
             if(curl_errno($h)||!in_array($code,array(200,302),true)){$unavailable[]=$id;}
             if(is_string($html)){
                 $d=new DOMDocument();$prev=libxml_use_internal_errors(true);$d->loadHTML('<?xml encoding="utf-8" ?>'.$html,LIBXML_NONET);libxml_clear_errors();libxml_use_internal_errors($prev);
-                foreach((new DOMXPath($d))->query('//a[@href]')as$link){$href=$link->getAttribute('href');$host=wp_parse_url($href,PHP_URL_HOST);if($host&&!in_array(strtolower($host),array('nalkkul.com','www.nalkkul.com'),true)){continue;}parse_str(wp_parse_url($href,PHP_URL_QUERY)??'',$q);if(rtrim(rawurldecode(wp_parse_url($href,PHP_URL_PATH)??''),'/')==='/bus-arrival'||in_array((string)($q['p']??$q['page_id']??''),array('674'),true)){$stale[]=$id;}}
-                if(str_contains($html,'id="tg-bus-city"')||str_contains($html,'id="tg-bus-stop-name"')){$stale[]=$id;}
+                foreach((new DOMXPath($d))->query('//a[@href]')as$link){$href=$link->getAttribute('href');$host=wp_parse_url($href,PHP_URL_HOST);if($host&&!in_array(strtolower($host),array('nalkkul.com','www.nalkkul.com'),true)){continue;}parse_str(wp_parse_url($href,PHP_URL_QUERY)??'',$q);if(in_array(rtrim(rawurldecode(wp_parse_url($href,PHP_URL_PATH)??''),'/'),array('/bus-arrival','/highway'),true)||in_array((string)($q['p']??$q['page_id']??''),array('674','768'),true)){$stale[]=$id;}}
+                if(str_contains($html,'id="tg-bus-city"')||str_contains($html,'id="tg-bus-stop-name"')||str_contains($html,'id="tg-hw-highway"')||str_contains($html,'id="tg-hw-keyword"')){$stale[]=$id;}
             }
             curl_multi_remove_handle($multi,$h);curl_close($h);
         }
@@ -60,6 +60,6 @@ if ( in_array( 'full-surface', $args??array(), true ) ) {
     }
     WP_CLI::log(wp_json_encode(array('objects'=>count($posts),'literal_uris'=>$done,'http_codes'=>$codes,'stale_ids'=>array_values(array_unique($stale)),'unavailable_ids'=>array_values(array_unique($unavailable)))));
     $ok($unavailable===array(),'All current ordinary inventory routes reachable;302 reported notfollowed');
-    $ok($stale===array(),'No bus674 links/forms in ordinary percent-case variants');
+    $ok($stale===array(),'No bus674/highway768 links/forms in ordinary percent-case variants');
 }
 WP_CLI::success( "$checks actual closure/privacy/sitemap/route checks; optional inventory is link/form hygiene, not whole-site functionality or AdSense certification." );
